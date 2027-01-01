@@ -16,6 +16,7 @@ use lib $Bin;
 use t_Common qw/oops/; # strict, warnings, Carp
 ###use t_TestCommon ':silent', qw/bug/; # Test2::V0 etc.
 use t_TestCommon qw/bug/; # Test2::V0 etc.
+use t_DDITestUtil qw/ $pkgname getPkgVar verifConfig setPkgVar callPkgNew /;
 
 use Data::Dumper::Interp;
 
@@ -28,10 +29,10 @@ sub check_vars(@) {
 #diag dvis '%changed\n';
   no strict 'refs';
   foreach my $name (@VARNAMES) {
-    my $exp = exists($changed{$name}) ? vis($changed{$name}) : vis($defaults{$name});
-    my $got = vis( ${"Data::Dumper::Interp::${name}"} );
-#warn dvis '## $lno $name $exp $got %changed\n';
-    is($got, $exp, "Line $lno: Global $name = $exp");
+    my $exp = exists($changed{$name}) ? $changed{$name} : $defaults{$name};
+    my $got = verifConfig($name); # checks that $Varname matches visnew->Object() result
+#warn dvis '## $lno $name $exp $got %changed %defaults\n';
+    is($got, $exp, ivis 'Line $lno: Global $name = $exp');
   }
 }
 

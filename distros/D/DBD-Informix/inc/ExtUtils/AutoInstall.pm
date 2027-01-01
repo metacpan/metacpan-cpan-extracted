@@ -695,7 +695,7 @@ sub _install_cpan {
 
             $obj->force('install') if $args{force};
 
-            my $rv = $obj->install || eval { 
+            my $rv = $obj->install || eval {
                 $CPAN::META->instance(
                     'CPAN::Distribution',
                     $obj->cpan_file,

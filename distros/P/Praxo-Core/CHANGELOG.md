@@ -2,6 +2,70 @@
 
 ## Unreleased
 
+## 0.23.1 - 2027-01-01
+
+Source tag `perl/v0.23.1`.
+
+- Resolve SPEC 0.5.0 correlation fixtures from `PRAXO_SPEC_ROOT` with repository-relative fallbacks, skip cleanly when unavailable, and pass the source tree to packaged archive validation so CPAN consumer tests exercise repository fixtures.
+
+- Add lifecycle-v1 observer hooks and OTLP lifecycle adapter with bounded explicit export; preserve correlation object identity and fix legacy timeout/error propagation. Lifecycle tests run in the normal suite.
+
+## 0.23.0 - 2026-12-31
+
+Source tag `perl/v0.23.0`.
+
+- Add native SPEC `0.5.0` execution-correlation profile support to
+  `Praxo::ExecutionCorrelation` with helpers `Praxo::Correlation::Model`,
+  `Praxo::Correlation::Transitions`, `Praxo::Correlation::Propagation`, and
+  `Praxo::Correlation::Mapping`: snapshot/ref/causal validation and untrusted
+  handling, run/action/attempt/retry/resume/link/ref/context/project
+  transitions, strict W3C trace/observation codecs, envelope/worker/MCP
+  `_meta` codecs and adoption, product mappings, and
+  `AGENT_CORRELATION_INVALID` / `AGENT_CORRELATION_CONFLICT` errors.
+- Add native Perl runner tests consuming all 56 hand vectors and COR-01..24 in
+  `tests/correlation_profile.pl`, `tests/correlation_cor.pl`, and
+  `tests/correlation_cor_extra.pl`; update `MANIFEST` for the new modules.
+- Published API snapshot `api/0.22.0.txt` is intentionally left unchanged until
+  the next version bump. New exported symbols recorded for that bump:
+  - `Praxo::ExecutionCorrelation`: `spec_version`, `invalid_code`,
+    `conflict_code`, `propagation_kind`, `propagation_version`, `mcp_meta_key`,
+    `ref_types`, `causal_edges`, `product_types`, `canonical_json`,
+    `error_code`, `validate_id`, `validate_ref`, `project_ref`, `validate_link`,
+    `validate_snapshot`, `validate_snapshot_untrusted`, `validate_traceparent`,
+    `format_traceparent`, `validate_tracestate`, `encode_observation`,
+    `decode_observation`, `encode_envelope`, `decode_envelope`, `encode_worker`,
+    `decode_worker`, `encode_mcp_meta`, `decode_mcp_meta`, `adopt_context`,
+    `adopt_worker_context`, `adopt_mcp_context`, `start_run`, `start_action`,
+    `start_attempt`, `authorize_retry`, `resume_run`, `add_causal_link`,
+    `add_domain_ref`, `resolve_context`, `project`, `map_ref`,
+    `map_nomivela_evidence`, `map_eidovela_context`, `map_symbivela_record`,
+    `map_rheovela_record`, `map_aegivela_record`, `map_harmovela_envelope`,
+    `map_ontovela_assertion`, `map_ontovela_effect`, `map_kelivela_record`.
+  - `Praxo::Correlation::Model`: `spec_version`, `invalid_code`,
+    `conflict_code`, `propagation_kind`, `propagation_version`, `mcp_meta_key`,
+    `ref_types`, `causal_edges`, `ref_fields`, `ref_field_types`,
+    `snapshot_fields`, `snapshot_string_fields`, `max_snapshot_bytes`,
+    `max_envelope_bytes`, `max_domain_refs`, `max_causal_links`,
+    `max_worker_domain_refs`, `max_propagation_links`, `max_tracestate_bytes`,
+    `max_tracestate_members`, `own_run_source`, `effect_certainties`,
+    `world_state_kinds`, `world_basis_statuses`, `real_basis_kinds`, `invalid`,
+    `conflict`, `has_control`, `is_trimmed`, `is_object`, `is_bool`,
+    `bool_value`, `valid_id`, `valid_session_id`, `validate_ref`, `project_ref`,
+    `validate_link`, `ref_key`, `key_string`, `link_key`, `validate_snapshot`,
+    `deep_copy`, `canonical_json`, `wire_bytes`, `byte_len`.
+  - `Praxo::Correlation::Transitions`: `start_run`, `start_action`,
+    `start_attempt`, `authorize_retry`, `resume_run`, `add_causal_link`,
+    `add_domain_ref`, `resolve_context`, `project`.
+  - `Praxo::Correlation::Propagation`: `validate_traceparent`,
+    `format_traceparent`, `validate_tracestate`, `encode_observation`,
+    `decode_observation`, `encode_envelope`, `decode_envelope`, `encode_worker`,
+    `decode_worker`, `encode_mcp_meta`, `decode_mcp_meta`, `adopt_context`,
+    `adopt_worker_context`, `adopt_mcp_context`.
+  - `Praxo::Correlation::Mapping`: `product_types`, `map_ref`,
+    `map_nomivela_evidence`, `map_eidovela_context`, `map_symbivela_record`,
+    `map_rheovela_record`, `map_aegivela_record`, `map_harmovela_envelope`,
+    `map_ontovela_assertion`, `map_ontovela_effect`, `map_kelivela_record`.
+
 ## 0.22.0 - 2026-12-28
 
 Source tag `perl/v0.22.0`.

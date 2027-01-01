@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::DocSchema;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 1;
 
@@ -20,7 +20,8 @@ DBIx::QuickORM::Manual::DocSchema - The schema used by the examples in the docum
 
 Every example in this distribution's documentation runs against this schema
 unless it says otherwise. Examples that need more tables use
-L<DBIx::QuickORM::Manual::DocSchema::Extended>.
+L<DBIx::QuickORM::Manual::DocSchema::Extended>. Where databases differ, the SQL
+in the examples is for PostgreSQL, unless the page is about another database.
 
 =head1 DIALECT AGNOSTIC SCHEMA
 
@@ -84,8 +85,13 @@ L<DBIx::QuickORM::Manual::DocSchema::Extended>.
 
     1;
 
-This code only writes the SQL to create the tables. Once they exist, the ORM
-builds itself by scanning the database.
+C<build_sql()> returns the SQL for one database. This page shows it for
+SQLite, PostgreSQL, MariaDB, MySQL, and DuckDB. C<build_sql()> also returns it
+for Oracle, SQL Server, and Firebird. For Exasol it croaks, because Exasol has
+no unique constraints.
+
+With C<< build_schema => 1 >>, C<new()> creates the tables in an empty
+database, then scans them:
 
     my $sql = My::ORM->build_sql(dialect => 'postgresql', pretty => 1);
     my $orm = My::ORM->new(
@@ -97,32 +103,36 @@ builds itself by scanning the database.
         build_schema => 1,
     );
 
+Once the tables exist, leave out C<build_schema>, because creating them again
+croaks. The ORM then reads the tables, fields, and keys from the database. From
+the code above it uses only the C<type> of each column.
+
 =head1 GENERATED RESULT: SQLite
 
 =for highlighter language=sql
 
-    CREATE TABLE "users" (
-        "id"         integer         PRIMARY KEY,
+    CREATE TABLE `users` (
+        `id`         integer         PRIMARY KEY,
 
-        "uuid"       uuid                                                     UNIQUE,
-        "name"       text                                         NOT NULL,
-        "email"      varchar(255)                                             UNIQUE,
-        "prefs"      json,
-        "created"    datetime        DEFAULT CURRENT_TIMESTAMP    NOT NULL
+        `uuid`       uuid                                                     UNIQUE,
+        `name`       text                                         NOT NULL,
+        `email`      varchar(255)                                             UNIQUE,
+        `prefs`      json,
+        `created`    datetime        DEFAULT CURRENT_TIMESTAMP    NOT NULL
     );
 
-    CREATE TABLE "posts" (
-        "id"         integer    PRIMARY KEY,
+    CREATE TABLE `posts` (
+        `id`         integer    PRIMARY KEY,
 
-        "user_id"    integer                       NOT NULL,
-        "title"      text                          NOT NULL,
-        "status"     text       DEFAULT 'draft'    NOT NULL,
-        "views"      integer    DEFAULT '0'        NOT NULL,
+        `user_id`    integer                       NOT NULL,
+        `title`      text                          NOT NULL,
+        `status`     text       DEFAULT 'draft'    NOT NULL,
+        `views`      integer    DEFAULT '0'        NOT NULL,
 
-        CHECK ("status" IN ('draft', 'published')),
-        FOREIGN KEY ("user_id") REFERENCES "users" ("id")
+        CHECK (`status` IN ('draft', 'published')),
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
     );
-    CREATE INDEX "posts_user_id_idx" ON "posts" ("user_id");
+    CREATE INDEX `posts_user_id_idx` ON `posts` (`user_id`);
 
 =head1 GENERATED RESULT: PostgreSQL
 

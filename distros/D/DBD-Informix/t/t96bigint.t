@@ -1,10 +1,10 @@
 #!/usr/bin/perl
 #
-#   @(#)$Id: t96bigint.t,v 2014.1 2014/04/21 06:38:37 jleffler Exp $
+# File:        t96bigint.t
+# Description: Test handling of BIGINT/BIGSERIAL
 #
-#   Test handling of BIGINT/BIGSERIAL
-#
-#   Copyright 2008-14 Jonathan Leffler
+# Copyright 2008-2014 Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 
 use strict;
 use warnings;

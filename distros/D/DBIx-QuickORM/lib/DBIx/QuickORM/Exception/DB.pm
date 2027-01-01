@@ -2,7 +2,7 @@ package DBIx::QuickORM::Exception::DB;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Object::HashBase qw{
     <kind
@@ -67,15 +67,24 @@ For more details see L<DBIx::QuickORM::Manual::Errors>.
 
 =item $kind = $err->kind
 
-Returns the kind of error as a string, as the dialect classified it.
-
-B<NOTES:>
+Returns the kind of error as a string, or undef if the dialect cannot tell. The
+kinds have the same names on every database:
 
 =over 4
 
-=item 1.
+=item * C<unique_violation> - Another row has the same value in a unique key or primary key.
 
-The kind is one of C<deadlock>, C<serialization_failure>, C<lock_timeout>, C<unique_violation>, C<foreign_key_violation>, C<not_null_violation>, C<check_violation>, or undef if the dialect cannot tell.
+=item * C<foreign_key_violation> - The row points at a row that does not exist, or other rows still point at this one.
+
+=item * C<not_null_violation> - A C<NOT NULL> field has no value.
+
+=item * C<check_violation> - A C<CHECK> constraint refused the row.
+
+=item * C<deadlock> - Two transactions waited for each other's locks.
+
+=item * C<serialization_failure> - The transaction conflicts with changes that another transaction made.
+
+=item * C<lock_timeout> - The statement did not get a lock in time, or the SQLite database was locked.
 
 =back
 
@@ -99,7 +108,7 @@ Returns the driver's native error code, which DBI returns from C<err()>.
 
 =item $text = $err->errstr
 
-Returns the driver's error text, which DBI returns from C<errstr()>.
+Returns the driver's error text, which DBI returns from C<errstr()>. If the driver returns it as UTF-8 bytes, it is decoded.
 
 =item $sql = $err->statement
 

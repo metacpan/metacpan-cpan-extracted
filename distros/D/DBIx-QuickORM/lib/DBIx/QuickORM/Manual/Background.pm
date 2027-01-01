@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Background;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 =pod
 
@@ -10,15 +10,48 @@ our $VERSION = '0.000041';
 
 =head1 NAME
 
-DBIx::QuickORM::Manual::Background - Queries that run while your code goes on: async, aside, and forked.
+DBIx::QuickORM::Manual::Background - Background queries (async, aside, and forked), lost connections, and processes that fork.
 
 =head1 DESCRIPTION
 
 C<async()>, C<aside()>, and C<forked()> make a handle's query run in the
-background.
+background, while your code goes on.
+
+This page also shows how to connect again after the connection to the database
+is lost (L</LOST CONNECTIONS>), and how to use the ORM in a process that forks
+(L</FORKING YOUR OWN PROCESS>).
 
 See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
 documentation uses.
+
+=head1 CHOOSING A MODE
+
+=over 4
+
+=item * C<async()> - Use it when your code has other work to do that needs no database. The query runs on the ORM's own connection, which cannot run another query at the same time. Inside a transaction, the query sees the transaction's writes.
+
+=item * C<aside()> - Use it when your code sends other queries in the meantime. The query runs on a second connection, which the ORM opens for it. It sees only committed rows.
+
+=item * C<forked()> - Use it in place of C<aside()> on a database that has no async queries, such as SQLite. The query runs in a child process, on a connection of its own. It sees only committed rows.
+
+=back
+
+C<async()> and C<aside()> currently work on PostgreSQL, MySQL, and MariaDB.
+Other dialects may add support later. C<forked()> works on every database
+except DuckDB and in-memory SQLite, which allow no second connection.
+
+C<aside()> and C<forked()> need that second connection, so they croak in these
+cases too:
+
+=over 4
+
+=item * The handle reads a temporary table or view, which exists only on the connection that made it.
+
+=item * The ORM was given a C<dbh>, so it cannot open a second connection.
+
+=item * A transaction is open, unless the handle has C<no_cache()>, C<bare()>, or C<replica()> (L</TRANSACTIONS>).
+
+=back
 
 =head1 ASYNC
 
@@ -46,17 +79,13 @@ In all three modes the first read starts the query, and reading the rows waits f
 
 =item 2.
 
-An C<async()> query runs on the ORM's own connection. Until you collect its rows, any other query on that connection croaks.
+An C<async()> query runs on the ORM's own connection. Any other query on that connection croaks until C<ready()> returns true or you read a row.
 
 =item 3.
 
 While the query is pending, C<find()> still works if the row is in the row cache (L<DBIx::QuickORM::Manual::Caching>).
 
 =item 4.
-
-C<async()> currently works on PostgreSQL, MySQL, and MariaDB. Other dialects may add support later.
-
-=item 5.
 
 If you drop the handle and its iterators before collecting the rows, the ORM gives the query up. PostgreSQL cancels it, and MySQL and MariaDB wait for it and discard the rows. On PostgreSQL, giving the query up aborts an open transaction.
 
@@ -72,20 +101,6 @@ the second connection closes once the rows are read.
     my $count = $orm->handle('users')->count;          # the ORM's connection is free meanwhile
     my @posts = $aside->all;                           # the second connection closes
 
-B<NOTES:>
-
-=over 4
-
-=item 1.
-
-C<aside()> currently works on PostgreSQL, MySQL, and MariaDB. Other dialects may add support later.
-
-=item 2.
-
-Inside a transaction, an C<aside()> query can start and be read only if the handle keeps its rows out of the row cache, which C<no_cache()>, C<bare()>, and C<replica()> do (L</TRANSACTIONS>).
-
-=back
-
 =head1 FORKED
 
 C<forked()> runs the query in a child process, on the child's own connection.
@@ -97,23 +112,13 @@ databases than C<async()> and C<aside()>.
     my $count  = $orm->handle('users')->count;
     my @posts  = $forked->all;                           # the child sent the rows and exited
 
-B<NOTES:>
+If the child fails, reading the rows throws its error as
+C<The forked query failed: ...>.
 
-=over 4
-
-=item 1.
-
-C<forked()> needs a second connection to the database, so it does not work on DuckDB or on in-memory SQLite databases.
-
-=item 2.
-
-Inside a transaction, a C<forked()> query can start and be read only if the handle keeps its rows out of the row cache, which C<no_cache()>, C<bare()>, and C<replica()> do (L</TRANSACTIONS>).
-
-=item 3.
-
-If the child fails, reading the rows throws its error as C<The forked query failed: ...>.
-
-=back
+We recommend that you install L<Atomic::Pipe::XS>. The child sends its rows
+through L<Atomic::Pipe>, which then uses the faster XS code by itself. Expect
+a small gain at most, because the query, the fork, and copying the rows take
+most of the time.
 
 =head1 ONE QUERY PER HANDLE
 
@@ -176,7 +181,7 @@ An aside or forked query started before the transaction may return rows as they 
 
 =item 2.
 
-With C<no_cache()>, an aside or forked query can start and be read inside a transaction. Its rows are not added to the row cache, and they do not include the transaction's uncommitted writes.
+With C<no_cache()>, C<bare()>, or C<replica()>, an aside or forked query can start and be read inside a transaction. Its rows are not added to the row cache, and they do not include the transaction's uncommitted writes.
 
 =item 3.
 
@@ -217,9 +222,17 @@ A pending iterator from the parent cannot be read in the child.
 
 The child cannot reconnect, and croaks, if the ORM was given a C<dbh>, or if the database is DuckDB or an in-memory SQLite database.
 
+=item 4.
+
+On Firebird, a child that ends with C<exit()> breaks the parent's connection, because L<DBD::Firebird> then frees the statements that the child inherited. End the child with C<POSIX::_exit()>, or call C<disconnect()> on the ORM before the fork.
+
 =back
 
 =head1 LOST CONNECTIONS
+
+A program that runs for a long time can lose its database connection, for
+example when the server restarts or a firewall drops an idle connection. With
+C<ping_after>, the ORM notices that and connects again.
 
     my $orm = DBIx::QuickORM->new(
         connect    => sub { DBI->connect($dsn, $user, $pass, {RaiseError => 1}) },
@@ -237,35 +250,43 @@ B<NOTES:>
 
 =item 1.
 
-The ORM does not ping unless you pass C<ping_after>, and never pings inside a transaction or while an async query is pending.
+Without C<ping_after>, the ORM does not notice that the connection is lost. Every query then croaks until you call C<reconnect()>.
 
 =item 2.
 
-If a query fails, the ORM pings before the next query outside a transaction, without waiting for C<ping_after> seconds of idle time. A lost connection therefore costs a busy process one failed query.
+If a query fails, the ORM pings before the next query outside a transaction, without waiting for C<ping_after> seconds of idle time. A lost connection therefore costs a busy process one failed query. With C<< ping_after => 0 >>, the ORM pings before every query outside a transaction. Such a query then fails only if the connection is lost while the query runs.
 
 =item 3.
 
-If the connection is lost inside a transaction, the next query there fails. The transaction ends when its block dies, or when you roll it back, and the first query after it pings.
+The ORM never pings inside a transaction, or while an async query is pending.
 
 =item 4.
 
-C<disconnect()> and C<reconnect()> also work inside a transaction. The transaction is rolled back, committing it croaks, and rolling it back does nothing. If the transaction of a C<txn()> block ended this way, the block croaks when it returns.
+If the connection is lost inside a transaction, the next query there fails. The transaction ends when its block dies, or when you roll it back, and the first query after it pings.
 
 =item 5.
 
-Rows read before are not canonical on the new connection. Call C<refresh()> on a row before writing it.
+C<disconnect()> and C<reconnect()> also work inside a transaction. The transaction is rolled back, committing it croaks, and rolling it back does nothing. If the transaction of a C<txn()> block ended this way, the block croaks when it returns.
 
 =item 6.
 
-Closing the old connection drops its temporary tables and views, and cancels any pending async query.
+Rows read before are not canonical on the new connection. Call C<refresh()> on a row before writing it.
 
 =item 7.
 
-C<disconnect()> and C<reconnect()> croak if the ORM was given a C<dbh>, or on DuckDB or an in-memory SQLite database. C<new()> croaks if given both C<dbh> and C<ping_after>.
+Closing the old connection drops its temporary tables and views, and cancels any pending async query.
 
 =item 8.
 
+C<disconnect()> and C<reconnect()> croak if the ORM was given a C<dbh>, or on DuckDB or an in-memory SQLite database. C<new()> croaks if given both C<dbh> and C<ping_after>.
+
+=item 9.
+
 On DuckDB or an in-memory SQLite database, C<new()> takes C<ping_after>, but if a ping fails the query croaks, since the database cannot be opened again.
+
+=item 10.
+
+To move to another server when the first one is down, see L<DBIx::QuickORM::Manual::Failover>.
 
 =back
 
@@ -289,10 +310,6 @@ C<maybe_async()>, C<maybe_aside()>, and C<maybe_forked()> leave the handle as it
 C<can_async()>, C<can_aside()>, and C<can_forked()> tell you first whether the mode can run.
 
 =item 3.
-
-If the ORM was given a C<dbh>, it cannot open a second connection, so C<aside()> and C<forked()> croak.
-
-=item 4.
 
 L<DBIx::QuickORM::Manual::Dialects> lists what each database supports.
 

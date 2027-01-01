@@ -64,28 +64,51 @@ do_for_pg {
 
     # where
     {
+        my $users = $orm->handle('users');
+        my $posts = $orm->handle('posts');
+
+        my $alice  = $users->where({name  => 'Alice'});                      # "name" = ?
+        my $silent = $users->where({email => undef});                        # "email" IS NULL
+        my $mailed = $users->where({email => {'!='  => undef}});             # "email" IS NOT NULL
+        my $like   = $users->where({name  => {-like => 'A%'}});              # "name" LIKE ?
+        my $range  = $posts->where({views => {'>='  => 10, '<' => 100}});    # both conditions
+        my $listed = $users->where({id    => [1, 2, 3]});                    # "id" IN ( ?, ?, ? )
+        my $others = $users->where({id    => {-not_in => [1, 2]}});          # "id" NOT IN ( ?, ? )
+        my $either = $users->where([{name => 'Alice'}, {name => 'Bob'}]);    # "name" = ? OR "name" = ?
+
+        # ( "id" = ? OR "email" IS NULL ) AND "name" = ?
+        my $mixed = $users->where({
+            name => 'Alice',
+            -or  => [{id => 1}, {email => undef}],
+        });
+
         use DBIx::QuickORM::Value qw/sql/;
 
-        my $users  = $orm->handle('users');
-        my $alice  = $users->where({name => 'Alice'});
-        my $either = $users->where([{name => 'Alice'}, {name => 'Bob'}]);    # an arrayref is OR
-        my $lower  = $users->where(sql('lower(name) = ?', 'alice'));         # SQL with binds
-        my $silent = $users->where('email IS NULL');                         # SQL used as written
+        my $null  = $users->where('email IS NULL');                          # a string, used as written
+        my $lower = $users->where(sql('lower(name) = ?', 'alice'));          # with a bind
 
         my @old = $users->where({created => {'<' => sql("now() - interval '30 days'")}})->all;
 
-        is(names($alice->all),            ['Alice'],        "a hashref");
-        is([sort @{names($either->all)}], ['Alice', 'Bob'], "an arrayref is OR");
-        is(names($lower->all),            ['Alice'],        "sql() with a bind");
-        is(names($silent->all),           ['Amy'],          "a string of SQL");
-        is(\@old,                         [],               "sql() as a value");
+        is(names($alice->all),            ['Alice'],               "a hashref");
+        is(names($silent->all),           ['Amy'],                 "undef is IS NULL");
+        is([sort @{names($mailed->all)}], ['Alice', 'Bob'],        "IS NOT NULL");
+        is([sort @{names($like->all)}],   ['Alice', 'Amy'],        "LIKE");
+        is($range->count,                 2,                       "both operators apply");
+        is([sort @{names($listed->all)}], ['Alice', 'Amy', 'Bob'], "a list of values is IN");
+        is(names($others->all),           ['Bob'],                 "NOT IN");
+        is([sort @{names($either->all)}], ['Alice', 'Bob'],        "an arrayref is OR");
+        is(names($mixed->all),            ['Alice'],               "an OR beside another condition");
+        is(names($null->all),             ['Amy'],                 "a string of SQL");
+        is(names($lower->all),            ['Alice'],               "sql() with a bind");
+        is(\@old,                         [],                      "sql() as a value");
+
+        is($users->where({id => []})->count,              0, "an empty list matches no rows");
+        is($users->where({id => {-not_in => []}})->count, 3, "and every row with -not_in");
     }
 
-    # where: arrays and subqueries
+    # where: subqueries
     {
         my $users = $orm->handle('users');
-
-        my @some = $users->where({id => [1, 2, 3]})->all;    # "id" IN ( ?, ?, ? )
 
         my $posters = $orm->handle('posts')->fields(['user_id'])->where({views => {'>' => 100}});
 
@@ -94,7 +117,6 @@ do_for_pg {
 
         $orm->handle('posts')->where({user_id => $users->fields(['id'])->where({name => 'Spam'})})->delete;
 
-        is(scalar(@some),                3,  "an arrayref of values is IN");
         is(\@popular,                    [], "no post has over 100 views");
         is(scalar(@quiet),               3,  "so NOT IN gives every user");
         is($orm->handle('posts')->count, 4,  "no user is named Spam, so nothing was deleted");
@@ -103,8 +125,8 @@ do_for_pg {
     # and, or
     {
         my $alice   = $orm->handle('users')->where({name => 'Alice'});
-        my $emailed = $alice->and({email => {'!=' => undef}});           # both conditions
-        my $either  = $alice->or({name => 'Bob'});                       # either condition
+        my $emailed = $alice->and({email => {'!=' => undef}});              # both conditions
+        my $either  = $alice->or({name => 'Bob'});                          # either condition
 
         # (name = 'Amy' OR name = 'Bob') AND email IS NOT NULL
         my $amy_or_bob = $orm->handle('users')->where(q{name = 'Amy' OR name = 'Bob'})->and({email => {'!=' => undef}});
@@ -116,19 +138,30 @@ do_for_pg {
 
     # order_by
     {
+        use DBIx::QuickORM::Value qw/sql/;
+
         my @by_name = $orm->handle('users')->order_by('name')->all;
         my @newest  = $orm->handle('users')->order_by([{-desc => 'created'}, 'name'])->all;
+        my @no_case = $orm->handle('users')->order_by(sql('LOWER(name)'))->all;
 
         is(names(@by_name), ['Alice', 'Amy', 'Bob'], "by name");
         is(scalar(@newest), 3,                       "by a list of orders");
+        is(names(@no_case), ['Alice', 'Amy', 'Bob'], "by an expression");
     }
 
     # limit, offset
     {
         my @page_3 = $orm->handle('users')->order_by('name')->limit(20)->offset(40)->all;
 
-        is(\@page_3,                                                                 [],      "past the last row");
-        is(names($orm->handle('users')->order_by('name')->limit(1)->offset(1)->all), ['Amy'], "limit and offset");
+        my $last = 0;
+        while (my @part = $orm->handle('posts')->where({id => {'>' => $last}})->order_by('id')->limit(1000)->all) {
+            # ... use the rows in @part
+            $last = $part[-1]->field('id');
+        }
+
+        is($last,                                                                    $orm->handle('posts')->order_by({-desc => 'id'})->one->field('id'), 'the walk ends at the last key');
+        is(\@page_3,                                                                 [],                                                                 "past the last row");
+        is(names($orm->handle('users')->order_by('name')->limit(1)->offset(1)->all), ['Amy'],                                                            "limit and offset");
     }
 
     # fields
@@ -204,7 +237,7 @@ do_for_pg {
         use DBIx::QuickORM::Value qw/sql/;
 
         # one row per user with more than two posts, holding user_id
-        my @busy = $orm->handle('posts')->group_by('user_id')->having(sql('COUNT(*) > ?', 2))->all;
+        my @busy = $orm->handle('posts')->group_by('user_id')->having(sql('COUNT(*) > 2'))->all;
 
         my @read = $orm->handle('posts')->group_by('user_id')->fields({
             user_id     => 'user_id',
@@ -236,11 +269,30 @@ do_for_pg {
         is($data->{name}, 'Alice',        "of the row");
     }
 
+    # Row objects, hashrefs, and the row cache
+    {
+        my $users = $orm->handle('users');
+
+        my $data  = $users->data_only;                                    # hashrefs, copied from the row cache
+        my $apart = $users->no_cache;                                     # row objects that stay out of the row cache
+        my $bare  = $users->bare;                                         # hashrefs that stay out of the row cache
+        my $fresh = $users->ignore_cache;                                 # find() reads the database, even for a row in the row cache
+
+        my %get = (data => $data, apart => $apart, bare => $bare, fresh => $fresh);
+        my %row = map { $_ => ($get{$_}->order_by('id')->all)[0] } keys %get;
+
+        is({map { $_ => (ref($row{$_}) eq 'HASH'           ? 1 : 0) } keys %row}, {data => 1, apart => 0, bare => 1, fresh => 0}, "which handles return hashrefs");
+        is({map { $_ => ($orm->is_canon(users => $row{$_}) ? 1 : 0) } keys %row}, {data => 0, apart => 0, bare => 0, fresh => 1}, "which rows are canonical");
+        for my $name (qw/data apart bare/) {
+            like(dies { $orm->update_row(users => $row{$name}, {name => 'x'}) }, qr/no longer canonical/, "updating a row from $name croaks");
+        }
+    }
+
     # data_only
     {
         my @data = $orm->handle('users')->data_only->all;
         my $name = $data[0]->{name};
-        $data[0]->{name} = 'Changed';                                     # changes nothing the ORM holds
+        $data[0]->{name} = 'Changed';    # changes nothing the ORM holds
 
         is(ref($data[0]), 'HASH', "rows are hashrefs");
         ok(length($name), "holding the row data");
@@ -259,12 +311,20 @@ do_for_pg {
     {
         my $fresh = $orm->handle('users')->no_cache;
         my @seen  = $fresh->all;                       # as fetched, not canonical
-        my $user  = $fresh->find($id);                 # find still returns the canonical row
-
-        my @canon = $fresh->cache->all;                # canonical rows
+        my $user  = $fresh->where({id => $id})->one;    # the same for one row
 
         ok(!$seen[0]->is_canon, "no_cache rows are not canonical");
-        ok($user->is_canon,     "find gives the canonical row");
+        ok(!$user->is_canon,    "nor is a single row");
+
+        my $held = $orm->find(users => $id);
+        $orm->handle('users')->where({id => $id})->no_cache->one;
+        ok($held->is_canon, "and a row object you have stays canonical");
+        $db->connect->do('UPDATE users SET email = ? WHERE id = ?', undef, 'elsewhere@example.org', $id);
+        ok($fresh->find($id, cache => 0)->is_canon, "find still adds its row to the row cache");
+        ok(!$held->is_canon,                        "so a row object you have can become stale");
+
+        my @canon = $fresh->cache->all;                 # canonical rows
+
         ok($canon[0]->is_canon, "cache brings the row cache back");
     }
 
@@ -482,6 +542,17 @@ do_for_pg {
         is($orm->handle('posts')->count, 1, "and deletes only the matching rows");
     }
 
+    # Finding and writing single rows
+    {
+        my $users = $orm->handle('users')->row_class('My::User');
+
+        my $user = $users->find($id);
+        my $new  = $users->insert({name => 'Hal'});
+
+        is([map { $_->greeting } $user, $new], ['Hello, Alice', 'Hello, Hal'], "find() and insert() build rows of the handle's class");
+        $new->delete;
+    }
+
     # insert
     {
         my $post = $orm->handle('posts')->insert({user_id => $id, title => 'Draft'});
@@ -490,12 +561,15 @@ do_for_pg {
 
     # insert_many
     {
-        my $posts = $orm->handle('posts')->insert_many([
-            {user_id => $id, title => 'Post 1'},
-            {user_id => $id, title => 'Post 2'},
-        ]);    # an arrayref of the new rows
+        my $count = $orm->handle('posts')->insert_many(
+            [
+                {user_id => $id, title => 'Post 1'},
+                {user_id => $id, title => 'Post 2'},
+            ],
+            count => 1,
+        );    # 2
 
-        is([map { $_->field('title') } @$posts], ['Post 1', 'Post 2'], "insert_many gives the rows");
+        is($count, 2, "how many rows went in");
     }
 
     # upsert

@@ -23,9 +23,10 @@ use JSON::PP;
 
 use Role::Tiny::With;
 with 'Amazon::S3::Lite::Lifecycle';
+with 'Amazon::S3::Lite::Notification';
 with 'Amazon::S3::Lite::Policies';
 
-our $VERSION = '1.4.0';
+our $VERSION = '1.5.0';
 
 ########################################################################
 sub new {
@@ -2610,6 +2611,50 @@ L</put_bucket_lifecycle_rule>. Returns a true value on success.
 Deletes all of the bucket's lifecycle rules. Returns a true value on
 success.
 
+=head2 put_bucket_notification
+
+  $s3->put_bucket_notification(
+    $bucket,
+    id         => 'resize-images',
+    type       => 'lambda',
+    lambda_arn => $function_arn,
+    events     => 's3:ObjectCreated:*',
+    filters    => { prefix => 'uploads/' },
+  );
+
+Adds a notification to the bucket, or replaces the one that has the same
+C<id>. The bucket's other notifications are kept, including the ones that
+go to an SNS topic or to EventBridge. Returns a true value on success.
+
+The options are the same as for L</put_bucket_notification_configuration>,
+except that C<id> is required, and there is one more:
+
+=over 4
+
+=item replaces
+
+A list of ids to remove in the same request. Use it to give a notification
+another C<id>. If you add the new one first AWS refuses it because it
+overlaps with the old one.
+
+=back
+
+AWS doesn't accept two notifications for the same event if their prefixes
+and suffixes overlap. It also checks that the targets of B<all> of the
+bucket's notifications exist, so one that was left behind by a deleted
+function has to be deleted first.
+
+I<AWS can only replace all of the notifications at once, so this reads them
+and writes them back. Don't change a bucket's notifications from two places
+at the same time.>
+
+=head2 delete_bucket_notification
+
+  $s3->delete_bucket_notification($bucket, $id);
+
+Deletes one notification and keeps the others. Returns false if the bucket
+has no such notification.
+
 =head2 put_bucket_notification_configuration
 
   # Lambda trigger
@@ -2627,8 +2672,9 @@ success.
     filters   => { prefix => 'uploads/', suffix => '.csv' },
   );
 
-Sets the bucket notification configuration for C<$bucket>, routing
-S3 events to a Lambda function or SQS queue.
+Replaces B<all> of the bucket's notifications with this one, routing
+S3 events to a Lambda function or SQS queue. To keep the others use
+L</put_bucket_notification>.
 
 Options:
 
@@ -2721,7 +2767,8 @@ Croaks on failure.
 
 Removes all notification configurations from C<$bucket> by sending an
 empty C<NotificationConfiguration> document to S3. After this call S3
-will no longer deliver any events for the bucket.
+will no longer deliver any events for the bucket. To remove one
+notification use L</delete_bucket_notification>.
 
 Returns true on success. Croaks on failure.
 

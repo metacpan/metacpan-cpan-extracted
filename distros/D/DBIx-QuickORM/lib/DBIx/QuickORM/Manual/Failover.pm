@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Failover;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 =pod
 
@@ -17,8 +17,9 @@ DBIx::QuickORM::Manual::Failover - Moving the main connection to another server 
 The ORM sends every write, and every read that is not on a replica handle, to
 its main connection. With C<pool>, you can list more than one server that
 the main connection may use. When its server goes down, the ORM opens the
-main connection on the first server in the failover order that connects.
-Nothing in your code changes.
+main connection on the first server in the failover order that connects. Your
+queries stay the same, but the first query after the loss can fail
+(L</WHEN THE ORM SWITCHES>).
 
 To send reads to a replica while the primary is up, see
 L<DBIx::QuickORM::Manual::Replicas>.
@@ -55,7 +56,7 @@ looks for another server only when it opens a new main connection:
 
 =over 4
 
-=item * Before a query, if C<ping_after> is set and the ping fails. Without C<ping_after>, the ORM does not notice that the server went away, and every query fails until you call C<reconnect()>.
+=item * Before a query, if C<ping_after> is set and a ping fails.
 
 =item * When you call C<reconnect()>, after C<disconnect()>, or when C<ensure_connected()> finds the main connection closed or its ping fails.
 
@@ -63,16 +64,34 @@ looks for another server only when it opens a new main connection:
 
 =back
 
-Each time, it tries the nodes from the top of the list, so once the first
-primary is back, the next new main connection goes to it. An ORM pinned to a
-node with C<reconnect($name)> tries only that node. If no node
+The ORM pings when the connection has been idle for C<ping_after> seconds, and
+before the first query after one that failed. What happens to your queries when
+the server goes down depends on C<ping_after>:
+
+=over 4
+
+=item * If the connection was idle for that long, no query fails. The ping finds the dead server first.
+
+=item * If your program was busy, one query croaks. The next one runs on the new server.
+
+=item * With C<< ping_after => 0 >>, the ORM pings before every query outside a transaction. A query then croaks only if the server goes down while the query runs, or during a transaction. The ping costs one round trip for each query.
+
+=item * Without C<ping_after>, every query fails until you call C<reconnect()>, because the ORM does not notice that the server went away.
+
+=back
+
+The ORM does not ping while an async query is pending.
+
+To open the main connection, the ORM tries the nodes from the top of the list,
+so once the first primary is back, the next new main connection goes to it. An
+ORM pinned to a node with C<reconnect($name)> tries only that node. If no node
 connects, the call croaks with each node's error, and the next call tries
 again.
 
-A node is skipped only when the ORM cannot connect to it. If a node connects
-but the ORM's session setup fails there, such as a time zone the server
-rejects, the call croaks without trying the next node, since the same
-setting would fail there too.
+The ORM skips a node only when it cannot connect to it. If it connects but
+cannot set up the session, for example because the server rejects the
+C<time_zone>, the call croaks. The ORM does not try the next node, because the
+same setting would fail there too.
 
 The ORM never switches inside a transaction. If the server goes away during a
 transaction, the transaction fails. With C<ping_after>, the ORM switches
@@ -141,9 +160,8 @@ first in the list, and writes go there again.
 
 =head1 CONNECT TIMEOUTS
 
-Set a connect timeout in each node's DSN. Without one, the ORM waits on a dead
-server until the connection attempt fails. PostgreSQL has no connect timeout
-by default, so that wait has no limit.
+Set a connect timeout in each node's DSN. PostgreSQL has none by default, so the
+ORM waits on a dead server for as long as the connection attempt takes.
 
     my $dsn = 'dbi:Pg:dbname=app;host=db-east;connect_timeout=5';
 

@@ -8,6 +8,7 @@ use Scalar::Util qw/blessed/;
 use DateTime;
 use DBIx::QuickORM;
 use DBIx::QuickORM::Test;
+use DBIx::QuickORM::Value qw/inflated/;
 
 my $FILE = __FILE__;
 
@@ -160,8 +161,11 @@ do_for_all_dbs {
         is($cols->handle->no_cache->where({user_id => 1})->only->{label}, 'x', "and it takes rows, its defaults filled");
         $cols->drop;
 
+        is(scalar($orm->temp_tables), 3, "In scalar context, temp_tables() returns how many there are");
+
         $_->drop for $t, $c, $raw;
-        is([$orm->temp_tables], [], "Dropped, they are gone");
+        is([$orm->temp_tables],       [], "Dropped, they are gone");
+        is(scalar($orm->temp_tables), 0,  "and there are none");
     };
 
     subtest rows_and_types => sub {
@@ -197,7 +201,7 @@ do_for_all_dbs {
             dies {
                 $orm->temp_table(sub { $_[0]->add_column('x', {db_type => {mariadb => 'int'}}) })
             },
-            qr/The column 'x' has no type for/,
+            qr/^The column 'x' of the temporary table '\w+' has no type for/,
             "A hash without this database's key croaks"
         ) unless $family eq 'MariaDB';
         $t->drop;
@@ -215,7 +219,7 @@ do_for_all_dbs {
             dies {
                 $orm->temp_table(sub { $_[0]->add_column('m', {db_type => 'integer', indexed => {any => \'CREATE INDEX q ON x (m)'}}) })
             },
-            qr/which a temporary table cannot take/,
+            qr/which does not work for a temporary table/,
             "but not a full statement"
         );
     };
@@ -314,8 +318,10 @@ do_for_all_dbs {
         );
         ok(!$orm->db_map->table_ref('rolled'), "A table created in a transaction that rolls back leaves the map");
         ok(!$in_db->('rolled'),                "and the database, on $family too");
-        like(dies { $t->handle },             qr/The temporary table 'rolled' no longer exists: rolled back/,                                                   "Its object says why");
-        like(dies { $orm->handle('rolled') }, qr/The table 'rolled' is not in the database map \(it was a temporary table or view, which ended: rolled back\)/, "So does a handle");
+        like(dies { $t->handle },                                    qr/The temporary table 'rolled' no longer exists: rolled back/,                                                   "Its object says why");
+        like(dies { $orm->handle('rolled') },                        qr/The table 'rolled' is not in the database map \(it was a temporary table or view, which ended: rolled back\)/, "So does a handle");
+        like(dies { $orm->follow_fk(rolled => {id => 1}, 'users') }, qr/The table 'rolled' is not in the database map \(it was a temporary table/,                                     "and follow_fk() from its rows");
+        like(dies { $orm->$_(rolled => {id => 1}) },                 qr/The table 'rolled' is not in the database map \(it was a temporary table/,                                     "and $_()") for qw/insert is_canon canon_status/;
         ok(lives { $simple->('rolled')->drop }, "The name can be used again");
 
         $orm->txn(sub { $t = $simple->('kept') });
@@ -323,7 +329,10 @@ do_for_all_dbs {
 
         $orm->txn(sub { $t->handle->insert({id => 1, n => 1}) });
         my $txn = $orm->txn;
+        $orm->find(kept => 1);
         $t->drop;
+        like(dies { $orm->find(kept => 1, cache => 0) }, qr/The table 'kept' is not in the database map/, "find() no longer knows a table dropped in the transaction");
+        ok(!defined($txn->failed),           "and sends no query for it, which would fail the transaction");
         ok(!$orm->db_map->table_ref('kept'), "Dropped in a transaction, it leaves the map at once");
         like(dies { $simple->('kept') }, qr/The temporary table 'kept' was dropped in a transaction still open/, "and its name cannot be reused until the transaction ends");
         $txn->rollback;
@@ -500,6 +509,19 @@ do_for_all_dbs {
         $_->drop for $t, $b, $rc;
     };
 
+    subtest 'bytes from a query' => sub {
+        skip_all "only SQLite copies a BLOB column without its type" unless $set->{family} eq 'SQLite';
+        my ($uuid, $bytes) = ('0190a6e8-1d2c-7c3b-9f00-000000000001', "\x89PNG\r\n\x1a\n");
+        $dbh->do("CREATE TABLE photos (uuid BLOB NOT NULL PRIMARY KEY, body BLOB)");
+        my $orm = DBIx::QuickORM->new(dbh => $dbh, rescan => 1);
+        $orm->insert(photos => {uuid => $uuid, body => $bytes});
+
+        my $copy = $orm->temp_table($orm->handle('photos'), pk => ['uuid']);
+        is($orm->find($copy->name => $uuid)->field('body'), $bytes, "a row is found by a UUID stored as bytes");
+        is($copy->handle->where({body => $bytes})->count,   1,      "and by its bytes");
+        $copy->drop;
+    };
+
     subtest fill => sub {
         my $t = $orm->temp_table(sub {
             my $t = shift;
@@ -515,14 +537,75 @@ do_for_all_dbs {
         $b->drop;
     };
 
+    subtest failed_creation_leaves_nothing => sub {
+        # SQLite and DuckDB make a helper table or a sequence for the identity column before they make the table.
+        my $checked = sub {
+            my ($check) = @_;
+            $orm->temp_table(
+                sub {
+                    my $t = shift;
+                    $t->add_column('id',   {db_type => 'integer',     primary_key => 1});
+                    $t->add_column('n',    {db_type => 'integer',     identity    => 1}) if $identity && !$mysql;    # the MySQL family numbers only a key
+                    $t->add_column('code', {db_type => 'varchar(20)', check       => \$check});
+                    $t->add_index('code');
+                },
+                name => 'left_over',
+            );
+        };
+        my $filled = sub {
+            my @fill = @_;
+            $orm->temp_table(sub { $_[0]->add_column('id', {db_type => 'integer', primary_key => 1})->fill(\[@fill]) }, name => 'left_over');
+        };
+        my %try = (
+            'a syntax error in a check' => [sub { $checked->('code >') },                                          sub { $checked->("code <> 'x'") }],
+            'a fill with a double key'  => [sub { $filled->('SELECT 1 UNION ALL SELECT 1') },                      sub { $filled->('SELECT 1') }],
+            'a bind without a type'     => [sub { $filled->('SELECT id FROM users WHERE id = ?', inflated([1])) }, sub { $filled->('SELECT id FROM users WHERE id = ?', 1) }],
+        );
+
+        # Some drivers would send this name's one byte as it is, and the drop would then miss the table.
+        my $latin = "caf\xe9";
+        my $made  = sub { $orm->temp_table(\['SELECT 1 AS id'], name => $latin, pk => [$_[0]]) };
+        like(dies { $made->('nope') }, qr/^'pk' names the field 'nope'/, "A wrong pk croaks after the table was made");
+        ok(lives { $made->('id')->drop }, "and leaves no table, also under a name with a Latin-1 character") or diag $@;
+
+        for my $why (sort keys %try) {
+            my ($bad, $good) = @{$try{$why}};
+            for my $where ('', ' in a transaction') {
+                ok(dies { $where ? $orm->txn($bad) : $bad->() }, "$why croaks$where");
+                ok(!$in_db->('left_over'),                       "and leaves no table in the database");
+                ok(lives { $good->()->drop },                    "so the corrected call works") or diag $@;
+            }
+            next unless $savepoints;
+            $orm->txn(sub {
+                ok(dies { $orm->txn($bad) }, "$why croaks in a nested transaction");
+                ok(lives { $good->() },      "and the outer one can use the name") or diag $@;
+            });
+            $orm->temp('left_over')->drop;
+        }
+
+        $orm->txn(sub {
+            my ($bad, $good) = @{$try{'a bind without a type'}};
+            ok(dies { $bad->() },   "An error found before the statement is sent does not end the transaction");
+            ok(lives { $good->() }, "and the corrected call works in it") or diag $@;
+        });
+        $orm->temp('left_over')->drop;
+
+        $dbh->do('CREATE TEMPORARY TABLE left_over (id INTEGER)');
+        $dbh->do('INSERT INTO left_over (id) VALUES (7)');
+        ok(dies { $try{$_}->[1]->() }, "The name of a table made with raw SQL croaks") for sort keys %try;
+        is($dbh->selectall_arrayref('SELECT id FROM left_over'), [[7]], "and that table keeps its rows");
+        $dbh->do('DROP TABLE left_over');
+    };
+
     subtest handle_kept => sub {
         my $h = $orm->handle('users')->where({id => 1});
         my $t = $h->temp_table(name => 'kept_h', pk => ['id']);
         ref_is($h->temp_table, $t, "Without arguments the handle gives back the table it keeps");
-        like(dies { $h->temp_table(name => 'other') },                 qr/already keeps the temporary table 'kept_h', which still exists/, "Arguments croak while it exists");
-        like(dies { $h->temp_table(rebuild => 1) },                    qr/the temporary table 'kept_h' still exists/,                      "and so does rebuild");
-        like(dies { $orm->handle('users')->temp_table(rebuild => 1) }, qr/this handle has no temporary table to rebuild/,                  "rebuild needs a kept table");
-        like(dies { $h->temp_table(rebuild => 1, name => 'x') },       qr/takes no 'name' or 'pk'/,                                        "and takes no other options");
+        like(dies { $h->temp_table(name => 'other') },                 qr/already keeps the temporary table 'kept_h', which still exists/,                 "Arguments croak while it exists");
+        like(dies { $h->temp_table(rebuild => 1) },                    qr/the temporary table 'kept_h' still exists/,                                      "and so does rebuild");
+        like(dies { $orm->handle('users')->temp_table(rebuild => 1) }, qr/this handle has no temporary table to rebuild/,                                  "rebuild needs a kept table");
+        like(dies { $h->temp_table(rebuild => 1, name => 'x') },       qr/takes no 'name' or 'pk'/,                                                        "and takes no other options");
+        like(dies { $h->temp_table(nope => 1) },                       qr/^temp_table\(\) got unknown option\(s\): nope\. It takes: name, pk, rebuild at/, "Unknown options croak");
 
         my $clone = $h->order_by('id');
         isnt($clone->temp_table->name, 'kept_h', "A clone builds its own");
@@ -555,7 +638,7 @@ do_for_all_dbs {
             qr/takes 'pk' only with \\%columns, a handle, or a SELECT/,
             "A builder declares its own key"
         );
-        like(dies { $orm->temp_table(nope => 1, name => 'x') }, qr/got unknown option\(s\): nope/, "Unknown options croak");
+        like(dies { $orm->temp_table(nope => 1, name => 'x') }, qr/got unknown option\(s\): nope\. It takes: name, pk at/, "Unknown options croak");
     };
 
     subtest stale_handles => sub {
@@ -565,10 +648,24 @@ do_for_all_dbs {
         $t->drop;
         like(dies { $h->all }, qr/The temporary table 'stale' no longer exists: dropped/,                       "A handle made before its table ended croaks clearly");
         like(dies { $j->all }, qr/The temporary table or view 'stale' this join was made for no longer exists/, "and so does a join");
+        like(dies { $h->fields({m => [MAX => 'id']})->one }, qr/'stale' no longer exists: dropped/, "and so does a computed field");
 
         my $new = $simple->('stale');
-        like(dies { $h->all }, qr/The temporary table 'stale' no longer exists: it was replaced by another temporary table or view of the same name/, "It never reads a newer table that took the name");
-        ok(lives { $new->handle->all }, "while a new handle reads the new one");
+        $new->handle->insert({id => 2, n => 20});
+        my @via = (via => {id => 'id'});
+        my %use = (
+            all       => sub { $h->all },
+            one       => sub { $h->where({id => 2})->one },
+            find      => sub { $h->find(2) },
+            insert    => sub { $h->insert({id => 3}) },
+            update    => sub { $h->update({id => 4}) },
+            join      => sub { $h->join('users', @via) },
+            left_join => sub { $h->left_join('users', @via) },
+            rejoin    => sub { $j->join('users', as => 'u2', @via) },
+        );
+        my $line = qr/\Q${\ __FILE__}\E line \d+/;
+        like(dies { $use{$_}->() }, qr/'stale' .*was replaced by another.*$line/s, "$_() of an old handle never uses a newer table that took the name, and names the caller") for sort keys %use;
+        is([$new->handle->all], [{id => 2, n => 20}], "while a new handle reads the new one, which has the same rows as before");
         $new->drop;
     };
 
@@ -608,6 +705,16 @@ do_for_all_dbs {
             qr/fill\(\) cannot name a join's columns/,
             "A join croaks"
         );
+
+        my $ids  = $orm->handle(\'SELECT id FROM users WHERE id = 1');
+        my $from = sub {
+            my $h = shift;
+            return $orm->temp_table(sub { $_[0]->add_column('id', {db_type => 'integer'})->fill($h) });
+        };
+        like(dies { $from->($ids) }, qr/fill\(\) cannot tell which fields the handle selects\. Call fields\(\) on the handle/, "A handle on a query croaks");
+        my $filled = $from->($ids->fields(['id']));
+        is([map { $_->{id} } $filled->handle->all], [1], "until it has fields()");
+        $filled->drop;
     };
 
     subtest temp_dsl => sub {
@@ -740,7 +847,7 @@ do_for_all_dbs {
         skip_all "fork is emulated with threads on Windows" if $Config{d_pseudofork};
         my $pid = fork // die "Could not fork: $!";
         unless ($pid) {
-            my $ok = !$other->db_map->table_ref($t->name) && !eval { $t->handle; 1 } && $@ =~ m/connection the ORM has since replaced/;
+            my $ok = !$other->db_map->table_ref($t->name) && !eval { $t->handle; 1 } && $@ =~ m/is gone, because the ORM replaced the connection/;
             POSIX::_exit($ok ? 0 : 1);
         }
         waitpid($pid, 0);

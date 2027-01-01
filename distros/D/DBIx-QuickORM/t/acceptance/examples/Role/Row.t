@@ -191,11 +191,11 @@ do_for_pg {
             $ann->cas_update({name => 'Ann B'}) or die "Ann changed since we read her\n";
         });
 
-        my $saved = $ann->cas_update({prefs => {theme => 'light'}}, cas => ['name']);
+        my $saved = $ann->cas_update({email => 'ann.b@example.com'}, cas => ['name']);
 
-        ok($saved, "the prefs write went through");
+        ok($saved, "the email write went through");
         my $now = $orm->handle('users')->no_cache->where({id => $id})->only;
-        is([$now->field('name'), $now->field('prefs')], ['Ann B', {theme => 'light'}], "both writes reached the database");
+        is([$now->field('name'), $now->field('email')], ['Ann B', 'ann.b@example.com'], "both writes reached the database");
     }
 
     # delete
@@ -234,10 +234,12 @@ do_for_pg {
 
     # update with sql() and load
     {
+        use DBIx::QuickORM::Value qw/sql/;
+
         $user->update(
             {
                 name    => 'Ann Lee',
-                created => sql('NOW()'),
+                created => sql('CURRENT_TIMESTAMP'),
             },
             read_back => 'off',
         )->load;
@@ -352,14 +354,15 @@ do_for_pg {
 
     # insert_fk / insert_many_fk
     {
-        my $post  = $user->insert_fk('posts', {title => 'One'});                      # user_id is filled in
-        my $posts = $user->insert_many_fk('posts', {title => 'A'}, {title => 'B'});
+        my $post = $user->insert_fk('posts', {title => 'One'});    # user_id is filled in
 
+        my $count  = $user->insert_many_fk('posts', count => 1, {title => 'A'}, {title => 'B'});    # 2
         my $linked = $user->insert_fk('posts', link => {id => 'user_id'}, {title => 'Linked'});
 
-        is($post->field('user_id'),                $id,        "insert_fk fills the link field");
-        is([map { $_->field('user_id') } @$posts], [$id, $id], "insert_many_fk fills it in every row");
-        is($linked->field('user_id'),              $id,        "with a link");
+        is($post->field('user_id'),                                                    $id, "insert_fk fills the link field");
+        is($count,                                                                     2,   "how many rows insert_many_fk wrote");
+        is($linked->field('user_id'),                                                  $id, "with a link");
+        is($orm->handle('posts')->where({user_id => $id, title => ['A', 'B']})->count, 2,   "insert_many_fk fills the link field in every row");
     }
 };
 

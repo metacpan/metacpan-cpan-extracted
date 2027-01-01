@@ -1,5 +1,8 @@
 (Recent) Revision history for Perl extension Data-Dumper-Interp
 
+8.010 - Include "(W)" in addrvis() result if it is a weak reference.
+        Don't use Moose 'lazy' option, suspecting it is buggy in some versions
+        (the 'dd' object is not created before the first delegated method is called)
 8.009 - Fix portability regressions; simplify code using builting::compat
 8.005 - Rework Maxdepth and Refaddr handling to work correctly, including in the
         interior or blessed containers (when Objects is disabled).  Formerly

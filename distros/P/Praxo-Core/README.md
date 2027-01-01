@@ -43,8 +43,8 @@ reference implementation.
 
 ## Package
 
-- `SPEC_VERSION`: `0.4.0`
-- Core version: `0.22.0`
+- `SPEC_VERSION`: `0.5.0`
+- Core version: `0.23.1`
 - Tier: core
 - License: MIT
 - Dependencies: Perl core modules only (`JSON::PP`, `File::Spec`, `Cwd`)
@@ -112,7 +112,7 @@ python language/perl/tests/run_spec04_artifact_consumer.py
 
 ## Native execution contract 0.4.0
 
-Source `0.22.0` is staged at `perl/v0.22.0`; CPAN publishes
+Source `0.22.0` is released at `perl/v0.23.1`; CPAN publishes
 `Praxo-Core` `0.21.0`. Use `Praxo::Candidate::Options` and
 `Praxo::Candidate::Runner->new($options)->run($session, $prompt)` for governed
 Agent runs; `Praxo::Agent` remains the permissive compatibility entry.
@@ -161,6 +161,10 @@ one admitted task from the bounded queue. `cancel($handle)` cascades without
 refund of admission or started operations. `task` and `snapshot` return copies.
 `reserve($handle, $unit, $tool, $optional_id)`, `dispatch($id)`, `release($id)`
 and `call($handle, $unit, $tool)` expose the same atomic reservation boundaries.
+
+No legacy ungoverned `SubagentManager` public symbol is exposed; the synchronous
+`subagent_run` helper seam remains as documented, and governed delegation is
+available through `Praxo::Contract04::Delegation`.
 
 Delegation requires Perl ithreads and `threads::shared`. Concurrent admissions
 share a locked root ledger; Agent workers drain synchronously and tool batches
@@ -298,7 +302,7 @@ delivery. Use HTTPS and filter sensitive event data first.
 
 ## Release
 
-Tag shape: `perl/v0.22.0`. The source targets `SPEC_VERSION` `0.4.0` and is published on CPAN. CPAN
+Tag shape: `perl/v0.23.1`. The source targets `SPEC_VERSION` `0.5.0` and is published on CPAN. CPAN
 publication uses `.github/workflows/release-perl.yml`; see
 [PUBLISHING.md](PUBLISHING.md).
 

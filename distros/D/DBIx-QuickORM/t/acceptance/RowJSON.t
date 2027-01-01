@@ -16,7 +16,6 @@ package RJT::ORM {
     orm {
         table people => sub {
             omit 'note';
-            type prefs => 'JSON';    # MariaDB reports JSON as longtext
             schema {
                 column id    => sub { db_type 'integer'; primary_key };
                 column uuid  => sub { type 'UUID' };
@@ -120,6 +119,16 @@ do_for_all_dbs {
     subtest override => sub {
         my $ann = $orm->handle('people')->row_class('RJT::Person')->find(1);
         is($ann->TO_JSON->{flag}, 1, "A row class can override TO_JSON()");
+    };
+
+    subtest text_of_16_characters => sub {
+        my $dbh = $db->connect;
+        $dbh->do('CREATE TABLE phones (id INTEGER NOT NULL PRIMARY KEY, device_uuid TEXT)');
+
+        my $phones = DBIx::QuickORM->new(rescan => 1, dbh => $dbh);
+        my $data   = {id => 1, device_uuid => '9774d56d682e549c'};
+        is($phones->db_map->field(phones => 'device_uuid')->{orm_type}, 'DBIx::QuickORM::Type::UUID', "The name gives a text field the UUID type");
+        is($phones->insert(phones => $data)->TO_JSON,                   $data,                        "$FAMILY: TO_JSON() does not take its 16 characters for the bytes of a UUID");
     };
 
     # The MySQL family's TIMESTAMP is its timestamp with time zone, an instant read in the session zone.

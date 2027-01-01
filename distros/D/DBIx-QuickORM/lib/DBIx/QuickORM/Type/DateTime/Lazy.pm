@@ -2,8 +2,9 @@ package DBIx::QuickORM::Type::DateTime::Lazy;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
+use Carp qw/croak/;
 use Scalar::Util qw/blessed/;
 
 use overload(
@@ -11,6 +12,12 @@ use overload(
     'bool' => sub { 1 },
     '<=>'  => \&_compare,
     'cmp'  => \&_compare,
+    # These answer for undef, which _compare() refuses. DateTime also has its own eq and ne, and Perl would call those
+    # before it tries cmp above.
+    '==' => \&_equal,
+    'eq' => \&_equal,
+    '!=' => sub { !_equal(@_) },
+    'ne' => sub { !_equal(@_) },
 );
 
 =pod
@@ -46,25 +53,29 @@ B<NOTES:>
 
 =item 1.
 
-Comparisons (C<==>, C<< < >>, C<eq>, C<lt>, C<sort>, ...) accept a DateTime or another lazy value. Croaks if compared with anything else.
+You can compare a lazy value with a DateTime or with another lazy value, using C<==>, C<< < >>, C<eq>, C<lt>, C<sort>, and the rest. If you compare it with any other defined value, the comparison croaks.
 
 =item 2.
 
-If the DateTime is on the left, DateTime runs its own comparison, which croaks. Put the lazy value first.
+No date equals C<undef>, the value of a NULL field. So C<==> and C<eq> return false, and C<!=> and C<ne> return true. The other operators croak for C<undef>. To sort rows with missing dates, use C<order_by()>, or take out the rows without a date first.
 
 =item 3.
 
-In a string, a lazy value becomes the same text that C<string()> returns. In a boolean test it is always true.
+Put the lazy value on the left. With the DateTime on the left, only C<==> and C<!=> work as they should. DateTime runs its own comparison for the other operators. C<< < >> and C<< <=> >> then croak. C<eq>, C<ne>, C<lt>, and C<cmp> compare the text, which can give a wrong answer without an error. To compare in either order, use C<datetime_ref()>.
 
 =item 4.
 
-Every reader of a row shares one lazy value, so never change the DateTime returned by C<datetime_ref()>.
+In a string, a lazy value becomes the same text that C<string()> returns. In a boolean test it is always true.
 
 =item 5.
 
-A lazy value is a blessed closure, so dumps show only a code reference.
+Every reader of a row shares one lazy value, so never change the DateTime returned by C<datetime_ref()>.
 
 =item 6.
+
+A lazy value is a blessed closure, so dumps show only a code reference.
+
+=item 7.
 
 If the text does not parse, building the DateTime croaks. Fetching the row does not.
 
@@ -228,9 +239,7 @@ Croaks if the stored value cannot be parsed as a date or time.
 
 =item 3.
 
-If the value is infinite, it returns C<infinity> or C<-infinity>, whatever the
-kind. PostgreSQL, DuckDB, and SQLite C<infinity> text parses to an infinite
-value.
+If the value is infinite, it returns C<infinity> or C<-infinity>, whatever the kind. For the databases that return infinite values, see L<DBIx::QuickORM::Type::DateTime/"READING VALUES">.
 
 =back
 
@@ -238,15 +247,16 @@ value.
 
 =cut
 
-sub string {
-    my $self = shift;
-    my $dt   = $self->();
+sub string { $_[0]->_text($_[0]->(), $_[0]->('kind'), 'T') }
+
+# The text of a DateTime as the given kind, with $between between the date and the time.
+sub _text {
+    my $class = shift;
+    my ($dt, $kind, $between) = @_;
     return $dt->isa('DateTime::Infinite::Past') ? '-infinity' : 'infinity' if $dt->is_infinite;
+    return $dt->ymd                                                        if $kind eq 'date';
 
-    my $kind = $self->('kind');
-    return $dt->ymd if $kind eq 'date';
-
-    my $out = $dt->ymd . 'T' . $dt->hms;
+    my $out = $dt->ymd . $between . $dt->hms;
     $out .= sprintf('.%09d', $dt->nanosecond) =~ s/0+$//r          if $dt->nanosecond;
     $out .= DateTime::TimeZone->offset_as_string($dt->offset, ':') if $kind eq 'timestamptz';
     return $out;
@@ -291,8 +301,12 @@ sub TO_JSON {
     return DBIx::QuickORM::Type::DateTime->TO_JSON($_[0]);
 }
 
+# No date equals undef.
+sub _equal { defined($_[1]) && !_compare(@_) }
+
 sub _compare {
     my ($self, $other, $swap) = @_;
+    croak "Cannot tell which date is earlier, since one of them is undef. To sort rows with missing dates, use order_by(), or take out the rows without a date first" unless defined $other;
     $other = $other->() if blessed($other) && $other->isa(__PACKAGE__);
     my $c = DateTime->compare($self->(), $other);
     return $swap ? -$c : $c;

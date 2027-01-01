@@ -105,8 +105,7 @@ for my $file (@ARGV) {
     my $annotation = '';
     while (my $seq = $reader->getRead()) {
         my $print = 0;
-        my $comments = '';
-        $comments .= $opt_comment_separator . $seq->{comment} if defined $seq->{comment};
+        my $comments = comment_suffix($seq->{comment}, $opt_comment_separator);
 
         if ($opt_search_in_comm) {
             next if not defined $seq->{comment};
@@ -254,7 +253,7 @@ fu-grep - Extract sequences using patterns
 
 =head1 VERSION
 
-version 1.7.2
+version 1.7.3
 
 =head1 SYNOPSIS
 

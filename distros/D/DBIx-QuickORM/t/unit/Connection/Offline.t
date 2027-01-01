@@ -23,7 +23,7 @@ subtest construction => sub {
 
 subtest stand_in => sub {
     my $conn = $class->new(dialect => $dialect, db_map => $map);
-    like(dies { $conn->dbh->prepare('SELECT 1') }, qr/An offline ORM has no database, so it cannot prepare/, "The handle croaks for any method");
+    like(dies { $conn->dbh->prepare('SELECT 1') }, qr/^An offline ORM has no database\. It builds SQL, but it cannot send any \(prepare\(\) was called on its handle\)/, "The handle croaks for any method");
     ok(!$conn->dbh->can('prepare'), "and can nothing");
 };
 

@@ -33,14 +33,14 @@ sub orm {
 subtest where_sql => sub {
     my $conn = orm()->connection;
     my ($sql, $binds) = $conn->_where_sql({b => 2, a => undef, c => 'x'});
-    is($sql,   '"a" IS NULL AND "b" = ? AND "c" = ?', "Fields in order; undef becomes IS NULL");
+    is($sql,   '`a` IS NULL AND `b` = ? AND `c` = ?', "Fields in order; undef becomes IS NULL");
     is($binds, [[b => 2], [c => 'x']],                "Binds carry their field");
 };
 
 subtest statement_cache => sub {
     my $orm    = orm();
     my $conn   = $orm->connection;
-    my $cached = sub { [sort grep { !m/^SELECT 1/ } map { (split m/!\001/)[0] } keys %{$conn->dbh->{CachedKids} // {}}] };
+    my $cached = sub { [sort map { m/^(?!SELECT 1)(.*)!\001/s ? $1 : () } keys %{$conn->dbh->{CachedKids} // {}}] };    # only those of prepare_cached()
 
     $orm->insert(things => {id => 1, name => 'a'});
     $orm->insert(things => {id => 2, name => 'b'});
@@ -50,10 +50,10 @@ subtest statement_cache => sub {
     is(
         $cached->(),
         [
-            'DELETE FROM "things" WHERE "id" = ?',
-            'INSERT INTO "things" ("id", "name") VALUES (?, ?)',
-            'SELECT "id", "name", "other" FROM "things" WHERE "id" = ?',
-            'UPDATE "things" SET "name" = ? WHERE "id" = ? RETURNING "id", "name", "other"',
+            'DELETE FROM `things` WHERE `id` = ?',
+            'INSERT INTO `things` (`id`, `name`) VALUES (?, ?)',
+            'SELECT `id`, `name`, `other` FROM `things` WHERE `id` = ?',
+            'UPDATE `things` SET `name` = ? WHERE `id` = ? RETURNING `id`, `name`, `other`',
         ],
         "Each single-row primitive's statement is prepared once per shape and reused"
     );
@@ -65,7 +65,7 @@ subtest statement_cache => sub {
     $orm->insert(things => {id => 4, name => DBIx::QuickORM::Value::sql("'e' || ?", 'f')});
     $orm->update_row(things => {id => 4}, {name => DBIx::QuickORM::Value::sql("'g'")}, enforce_canon => 0);
     $orm->insert_many(things => [{id => 5}, {id => 6}]);
-    is(scalar(@{$cached->()}), 4,        "Neither SQL holding sql() text nor a bulk insert is cached");
+    is(scalar(@{$cached->()}), 4,        "Neither SQL holding sql() text nor a bulk insert goes through prepare_cached()");
     is($conn->{statements},    \%shapes, "nor is their SQL kept");
 };
 
@@ -74,11 +74,13 @@ subtest failed_statement_leaves_cache => sub {
 
         package ConnPrimT::NoRerun;
         our @ISA = ('DBIx::QuickORM::Dialect::SQLite');
+        our $KIND;
         sub reruns_failed_statements { 0 }
+        sub error_kind               { my $self = shift; $KIND // $self->SUPER::error_kind(@_) }
     }
     my $orm    = orm(dialect => 'ConnPrimT::NoRerun');
     my $conn   = $orm->connection;
-    my $insert = 'INSERT INTO "things" ("id", "name") VALUES (?, ?)';
+    my $insert = 'INSERT INTO `things` (`id`, `name`) VALUES (?, ?)';
     my $held   = sub {
         scalar grep { (split m/!\001/)[0] eq $insert } keys %{$conn->dbh->{CachedKids} // {}};
     };
@@ -86,8 +88,14 @@ subtest failed_statement_leaves_cache => sub {
     $orm->insert(things => {id => 1, name => 'a'});
     is($held->(), 1, "The insert is cached");
 
+    my $bulk = sub {
+        scalar grep { !m/!\001/ } keys %{$conn->dbh->{CachedKids} // {}};    # prepare_cached() puts this mark in its keys
+    };
+    $orm->insert_many(things => [{id => 20, name => 'h'}, {id => 21, name => 'i'}]);
+    is($bulk->(), 1, "and a bulk insert is kept for the next call");
+
     like(dies { $orm->insert(things => {id => 1, name => 'b'}) }, qr/UNIQUE/, "A failing insert dies with the driver's error");
-    is($held->(), 0, "and leaves the cache when the driver cannot run it again");
+    is([$held->(), $bulk->()], [0, 0], "and both are dropped when the driver cannot run a failed statement again");
 
     $orm->insert(things => {id => 2, name => 'c'});
     is($held->(), 1, "The next insert prepares it again");
@@ -95,6 +103,25 @@ subtest failed_statement_leaves_cache => sub {
     eval { die "earlier\n" };
     $orm->insert(things => {id => 3, name => 'd'});
     is($@, "earlier\n", "A statement that runs leaves an earlier \$\@ alone");
+
+    $conn->dbh->do('PRAGMA foreign_keys = ON');
+    $conn->dbh->do('CREATE TABLE links (id INTEGER PRIMARY KEY, thing INTEGER REFERENCES things (id) DEFERRABLE INITIALLY DEFERRED)');
+    my $fails_late = sub {
+        $orm->insert(things => {id => 4, name => 'e'});
+        $orm->do('INSERT INTO links (id, thing) VALUES (1, 77)');
+    };
+    like(dies { $orm->txn($fails_late) }, qr/FOREIGN KEY/, "A constraint that is checked at the COMMIT fails there");
+    is($held->(), 0, "and the insert leaves the cache too, since Exasol reports its own failure that late");
+
+    {
+        local $ConnPrimT::NoRerun::KIND = 'serialization_failure';
+        $orm->insert(things => {id => 5, name => 'f'});
+        $orm->insert_many(things => [{id => 22, name => 'j'}, {id => 23, name => 'k'}]);
+        ok(dies { $conn->dbh->do('SELECT * FROM nowhere') }, "A collision with another transaction fails a statement");
+        is([$held->(), $bulk->()], [1, 1], "and the other statements stay for the retry");
+        ok(dies { $orm->insert(things => {id => 5, name => 'g'}) }, "but the statement that failed");
+        is($held->(), 0, "leaves it");
+    }
 
     my $keeps = orm();
     $keeps->insert(things => {id => 1, name => 'a'});
@@ -119,9 +146,9 @@ subtest handle_statement_cache => sub {
     is(
         $added->(),
         [
-            'SELECT "id", "name", "other" FROM "things" WHERE ( "id" = ? )',
-            'SELECT "id", "name", "other" FROM "things" WHERE ( "id" = ? ) LIMIT 1',
-            'SELECT COUNT(*) AS "count" FROM "things" WHERE ( "name" IS NULL )',
+            'SELECT COUNT(*) AS `count` FROM `things` WHERE ( `name` IS NULL )',
+            'SELECT `id`, `name`, `other` FROM `things` WHERE ( `id` = ? )',
+            'SELECT `id`, `name`, `other` FROM `things` WHERE ( `id` = ? ) LIMIT 1',
         ],
         "Each shape is prepared once and reused for new values",
     );
@@ -134,7 +161,7 @@ subtest handle_statement_cache => sub {
     is(scalar(() = $orm->handle('things')->where({id => DBIx::QuickORM::Value::sql('> ?', 4)})->all), 2, "and sql()");
     is($added->(), [], "Pagination, IN lists, raw SQL and sql() add no cached statement");
 
-    my $sql  = 'SELECT "id", "name", "other" FROM "things" WHERE ( "id" = ? )';
+    my $sql  = 'SELECT `id`, `name`, `other` FROM `things` WHERE ( `id` = ? )';
     my $held = $conn->dbh->prepare_cached($sql);
     $held->execute(1);
     is([map { $_->{name} } $orm->handle('things')->where({id => 2})->all], ['n2'], "A cached statement left active is not reused by a handle read of the same SQL");
@@ -186,15 +213,15 @@ subtest update_read_back => sub {
 
     my $plain = $orm->insert(trimmed => {id => 10, a => 'x'});
     $orm->update_row(trimmed => $plain, {a => 'y'});
-    is($sql[-1], 'UPDATE "trimmed" SET "a" = ? WHERE "id" = ? RETURNING "a", "id"', "An update of a row holding only default fields reads back the default fields");
+    is($sql[-1], 'UPDATE `trimmed` SET `a` = ? WHERE `id` = ? RETURNING `a`, `id`', "An update of a row holding only default fields reads back the default fields");
 
     my $wide = $orm->insert(trimmed => {id => 11, a => 'x', b => 'held'});
     $orm->update_row(trimmed => $wide, {a => 'y'});
-    is($sql[-1], 'UPDATE "trimmed" SET "a" = ? WHERE "id" = ? RETURNING "a", "id", "b"', "One holding a field beyond them reads it back too");
+    is($sql[-1], 'UPDATE `trimmed` SET `a` = ? WHERE `id` = ? RETURNING `a`, `id`, `b`', "One holding a field beyond them reads it back too");
 
     my $writes = $orm->insert(trimmed => {id => 12, a => 'x'});
     $orm->update_row(trimmed => $writes, {b => 'new'});
-    is($sql[-1], 'UPDATE "trimmed" SET "b" = ? WHERE "id" = ? RETURNING "a", "id", "b"', "And so does one writing such a field");
+    is($sql[-1], 'UPDATE `trimmed` SET `b` = ? WHERE `id` = ? RETURNING `a`, `id`, `b`', "And so does one writing such a field");
 
     my $other = orm(default_fields => {trimmed => ['b']});
     is($other->connection->_default_fields('trimmed'), ['b', 'id'], "Each ORM's Connection keeps its own default fields");
@@ -220,6 +247,7 @@ subtest arguments => sub {
     like(dies { $orm->update_row(undef, {id => 1}, {name => 1}) },                                                                          qr/^A table name is required/,                               "A table is required");
     like(dies { $orm->update_row('things', 'x', {name => 1}) },                                                                             qr/^Expected row data \(a hashref\) or a row object, got x/, "row_data must be row data");
     like(dies { $orm->update_row('things', {id => 1}, {name => 1}, cas => 'name', enforce_canon => 0) },                                    qr/^'cas' must be an arrayref of field names/,               "cas must be an arrayref");
+    like(dies { $orm->update_row('things', {id => 1}, {name => 1}, cas => 0, enforce_canon => 0) },                                         qr/^'cas' must be an arrayref of field names/,               "and a false value is no way to leave it out");
     like(dies { $orm->refresh_row('things', {id => 1}, fields => 'name') },                                                                 qr/^'fields' must be an arrayref of field names/,            "fields must be an arrayref");
     like(dies { $orm->connection->select(DBIx::QuickORM::Source::Table->new(table => 'things', db_map => $orm->db_map), 'SELECT 1', 'x') }, qr/^'binds' must be an arrayref/,                            "binds must be an arrayref");
 };
@@ -230,6 +258,29 @@ subtest refresh_missing_row => sub {
     $orm->connection->dbh->do('DELETE FROM things');
     is($orm->refresh_row('things', {id => 1}, cache => 0), undef, "A row the database no longer has is undef");
     is($orm->refresh_row('things', {id => 1}, db    => 0), undef, "and is dropped from the lookup table");
+};
+
+# A plain value for a single key field takes a shorter way than the same key in a hash.
+subtest refresh_by_value => sub {
+    my $dbh = DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1});
+    $dbh->do("CREATE TABLE $_ (id TEXT PRIMARY KEY, name TEXT)") for qw/plain typed/;
+    my $conn = DBIx::QuickORM->new(dbh => $dbh, types => {typed => {id => 'UUID'}})->connection;
+
+    my %key = (plain => 'x', typed => '01a2c013-8b4d-7c59-80cc-620bb924b48c');
+    for my $table (sort keys %key) {
+        my $key = $key{$table};
+        my $row = $conn->insert($table => {id => $key, name => 'a'});
+        ref_is($conn->refresh_row($table, $key), $row, "$table: a plain value finds the cached row");
+        ref_is($conn->refresh_row($table, $key, raw => 1), $row, "$table: with raw");
+        ref_is($conn->refresh_row($table, $key, db  => 0), $row, "$table: and with db => 0");
+        like(dies { $conn->refresh_row($table, $key, casche => 0) }, qr/^Unknown argument\(s\) to refresh_row\(\): casche\. It takes: cache, db, fields, raw at/, "$table: an unknown argument croaks");
+
+        $dbh->do("UPDATE $table SET name = 'b'");
+        is($conn->refresh_row($table, $key, cache => 0), {id => $key, name => 'b'}, "$table: cache => 0 reads the database");
+        $dbh->do("DELETE FROM $table");
+        is($conn->refresh_row($table, $key, cache => 0), undef, "$table: a row the database no longer has is undef");
+        is($conn->refresh_row($table, $key, db    => 0), undef, "$table: and leaves the lookup table");
+    }
 };
 
 subtest row_class_resolution => sub {
@@ -257,6 +308,16 @@ subtest key_field_not_in_map => sub {
         like(dies { $c->refresh_row(t => 1) }, qr/^The table 't' has no field 'id'/, "A table record with its fields $name croaks for a plain key");
         is($bare->table_ref('t'), {name => 't', pk => ['id'], %$extra}, "and is left as it was");
     }
+};
+
+# The ORM still knows a column that another program dropped. SQLite reads an unknown name in double quotes as a string,
+# and find() gives each column its name itself, so it would return the name as the value.
+subtest dropped_column => sub {
+    my $orm = orm();
+    $orm->insert(things => {id => 1, name => 'x'});
+    $orm->clear_cache;
+    $orm->connection->dbh->do('ALTER TABLE things DROP COLUMN name');
+    like(dies { $orm->find(things => 1) }, qr/no such column: name/, "find() fails when the table no longer has a column that it reads");
 };
 
 done_testing;

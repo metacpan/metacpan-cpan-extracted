@@ -7,7 +7,7 @@ build_requires:
   Test::More: '0.98'
   Types::Standard: '0'
 configure_requires:
-  Module::Build::Tiny: '0.035'
+  ExtUtils::MakeMaker: '6.64'
 dynamic_config: 0
 generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150010'
 license: perl
@@ -28,7 +28,7 @@ no_index:
 provides:
   Function::Return:
     file: lib/Function/Return.pm
-    version: v0.151.1
+    version: v0.151.2
 requires:
   Attribute::Handlers: '0'
   B::Hooks::EndOfScope: '0.23'
@@ -41,7 +41,7 @@ resources:
   bugtracker: https://github.com/kfly8/p5-Function-Return/issues
   homepage: https://github.com/kfly8/p5-Function-Return
   repository: https://github.com/kfly8/p5-Function-Return.git
-version: v0.151.1
+version: v0.151.2
 x_authority: cpan:KFLY
 x_contributors:
   - 'Mohammad S Anwar <mohammad.anwar@yahoo.com>'

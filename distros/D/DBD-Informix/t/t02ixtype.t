@@ -1,12 +1,12 @@
 #!/usr/bin/perl
 #
-#   @(#)$Id: t02ixtype.t,v 2014.1 2014/04/21 06:38:37 jleffler Exp $
+# File:        t02ixtype.t
+# Description: Test ix_types attribute
 #
-#   Test ix_types attribute
-#
-#   Copyright 2000    Informix Software Inc
-#   Copyright 2002-03 IBM
-#   Copyright 2008-14 Jonathan Leffler
+# Copyright 2000      Informix Software Inc
+# Copyright 2002-2003 IBM
+# Copyright 2008-2014 Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 
 use DBD::Informix::TestHarness;
 use DBD::Informix qw(:ix_types);

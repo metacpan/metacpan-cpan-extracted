@@ -3,7 +3,7 @@ package PETSGI;
 use strict;
 use warnings;
 
-our $VERSION = '0.003';
+our $VERSION = '0.008';
 
 sub run {
     my ($class, %args) = @_;
@@ -58,12 +58,27 @@ locally, or visit L<http://petsgi.org/shared-hosting/> for downloadable
 single-file CGI examples that need no CPAN installation on the hosting
 account. The synopsis below is a CGI for the X16 serial card.
 
+On a stock Commodore 64 Ultimate or a C64 with Ultimate-II+, use
+L<PETSGI-UCI.PRG|https://petsgi.org/uci/> to run CGI-generated BASIC V2
+programs in RAM. Install via FTP or load the disk image. PETSGI.PRG
+uses the same network to fetch data, display pages and submit forms.
+See L<PETSGI::Manual::Ultimate> for installation and hardware tests.
+
 =head1 BETA STATUS
 
-PETSGI 0.003 is a beta release. Keywords may be added, renamed, or removed.
+PETSGI 0.008 is a hardware preview. Keywords may be added, renamed, or removed.
 Their meaning and the steps for setting up an application may change from
 release to release. Check F<Changes> and the documentation for the version
 you install.
+
+The native C128 Santa and Guestbook examples work without a RAM
+expansion unit (REU). Their optional C<CACHE.PRG> clients use an
+embedded 8502 routine to fetch, validate and display list pages across
+BASIC LOADs in 40 or 80 columns. Enabling the cache overwrites 16 KiB
+of REU bank 0 (C<$C000-$FFFF>). Use only a disposable region. See
+L<PETSGI::Manual::Meatloaf> for the opt-in procedure, read-only
+C<REUBENCH.PRG> diagnostic and hardware tests. The Meatloaf firmware
+and IEC protocol are unchanged.
 
 =head1 WHY PETSGI?
 
@@ -141,9 +156,18 @@ URL. This emulator integration is not the official ESP32 firmware.
 =item Additional experimental IEC targets
 
 VIC-20 (unexpanded), C64, C64 Ultimate in C64-compatible mode, and
-C128 in native 40-column mode have hello, conference, status and
+C128 in native mode have hello, conference, status and
 non-persistent read/write diagnostics. Their HTTP contracts and
 generated PRGs are tested; physical interoperability is unverified.
+C64/GO64 and native C128 also have Santa and Guestbook forms; the native
+C128 adapts to 40/80 columns. Stock VICE tests exercise the BASIC
+client separately from the Meatloaf transport. The range responses work
+around a split-read corruption observed on physical hardware. Santa's C64 edition includes a festive ledger, letter
+and workshop; both native C128 displays and C64 lists support partial
+screen repaint on cursor movement. Stock VICE fixtures verify LOAD and
+form routing to IEC device 10 with a separate device 8 disk unchanged.
+For setup, see L<PETSGI::Manual::Meatloaf>. The source archive includes
+F<docs/HARDWARE-TESTING.md> with physical acceptance commands.
 
 =back
 
@@ -190,6 +214,11 @@ The page, navigation and reader keyword reference.
 =item L<PETSGI::Manual::Cookbook>
 
 Recipes for executable BASIC pages, menus and readers.
+
+=item L<PETSGI::Manual::Ultimate>
+
+C64 Ultimate and C64 with Ultimate-II+. Native TCP, optional Conference
+cache, server setup, Guestbook attribution and physical checks.
 
 =item L<PETSGI::Manual::Meatloaf>
 

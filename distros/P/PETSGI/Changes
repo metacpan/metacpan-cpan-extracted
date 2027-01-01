@@ -1,5 +1,94 @@
 Revision history for PETSGI
 
+0.008 2026-12-31
+    - Add a festive C64 Santa ledger, Christmas tree, letter and
+      workshop views. Repaint only the changed selection rows in C64
+      lists; native C128 lists update the selection, preview and cached
+      page without clearing the entire screen. Preserve both displays.
+    - Document physical Meatloaf USB serial console setup, persistent
+      IEC device assignment, timezone, storage precedence and PuTTY.
+      Keep a real drive on 8 and use Meatloaf on 10. Add dual-drive
+      stock VICE fixtures that verify the exact form command bytes and
+      receipt retrieval on 10 without changing the unit-8 disk.
+    - Include a device-10 hardware test checklist covering native
+      C128 40/80, GO64 and optional 1764 diagnostics/cache; do not infer
+      physical firmware or REU acceptance from emulator evidence.
+    - Add PETSGI-UCI.PRG for both Ultimates. A resident loader fetches
+      restricted, tokenized BASIC V2 programs and runs them in memory.
+      Add two read-only CGIs, FTP instructions, a program verifier and
+      VICE tests for repeated page changes and rejected transfers.
+    - Add the 0.008 Ultimate hardware preview for Commodore 64 Ultimate
+      and C64 with Ultimate-II+. Ship the local 6510 client sources, TCP
+      transport, launcher and disk builder, compact GET and POST binding,
+      per-machine routes and setup guides. Keep the REU cache optional.
+    - Reuse shared Santa and Guestbook data, show Ultimate origins and
+      look up uncertain transactions by full token without resubmission.
+    - Add VICE client and REU fixtures with private databases, compiled
+      6502 register tests and opt-in read-only reference-server checks.
+
+
+    0.007 development improvements included in this release:
+    - Show all 18 verified Meatloaf shortcodes in the C64, C128 and X16
+      reference guides and browser views. Keep private deployments separate.
+    - Send C64/GO64 and C128 Santa and Guestbook writes with Meatloaf
+      HTTP commands on secondary address 2. Read the status before
+      closing, check the receipt without resubmitting, and discard
+      stale negative receipt snapshots once a save commits.
+    - Give the native C128 Guestbook a Christmas mailbox, a selected
+      postcard and decorated signing and receipt screens in BASIC 7.
+      Retain both displays, the optional 1764 and the C64 client.
+    - Give native BASIC 7 Santa a festive 40/80-column ledger, Christmas
+      trees, two-check indicators, letter and form screens, and colored
+      workshop readiness bar. Keep the same SQLite data, IEC transaction
+      and optimized optional REU engine. Add stock VICE previews.
+    - Add short, backward-compatible reference-host routes /ml/, /x16/
+      and /pet/ with shorter X16 launcher defaults and platform guides.
+    - Speed up optional native C128 Santa and Guestbook cache hits with
+      one 2560-byte REU read, 8502 validation, direct VIC-IIe/VDC drawing
+      and selection recovery. Start a new session after upgrading.
+    - Add read-only REUBENCH.PRG, separate lookup and through-redraw
+      timing, stock VICE tests and a reproducible embedded engine build.
+      Keep the 16 KiB opt-in region and existing IEC and HTTP interfaces.
+
+0.006 2026-12-24
+    - Add experimental, explicitly opt-in C128 1764 cache for Santa
+      and Guestbook list pages across BASIC LOADs, with a bounded
+      16 KiB lease, one-use handoff, generation and integrity checks,
+      local hit/miss/replacement/slot timing statistics, and read-only
+      REUCACHE.PRG inspector. Ordinary applications and firmware unchanged.
+
+0.005 2026-12-24
+    - Add opt-in BASIC 7 tokenization (including prefix tokens, DATA/REM
+      handling and native C128 load address); preserve legacy compiler bytes.
+    - Native C128 Santa and Guestbook use a bounded two-page snapshot,
+      local search and preview, independent 40/80-column windows, GETKEY
+      and guarded transport errors. Shared database and wire ABI unchanged.
+    - Add C128 BENCH.PRG for separate BASIC memory pools and local search
+      timing, including 80-column-only FAST/SLOW, and REU.PRG for an opt-in
+      read-only four-bank 1764 FETCH probe. Private VICE-only disposable
+      image STASH/FETCH/restore test; no public expansion writes or
+      firmware changes. Standard applications require no external RAM.
+
+0.004 2026-12-23
+    - Add inclusive single HTTP byte ranges, exact Content-Length, ETag and
+      bounded generated IEC screen snapshots to address split-read PRG
+      corruption seen on official Meatloaf hardware. No firmware changes.
+    - Add native C64/GO64 and C128 BASIC Santa and Guestbook CGIs with
+      sequential form writes, shared database models, two Santa checks,
+      revision/nonce validation, receipt pages, and 40/80-column C128 views.
+    - Add additive guestbook platform/interface attribution from configured
+      endpoints; historical messages remain unknown. Preserve idempotency.
+    - Add exact-size 255 through 16384-byte diagnostic PRGs, application-first
+      portal navigation, searchable application directory and developer guide.
+    - Document server deployment, private database migration, stock VICE
+      evidence and physical S3 acceptance checklist.
+    - Add a read-only native C128 Perl128 0.03 distribution CGI and
+      browser catalog, including p8vi 0.7.0, original and enhanced disk
+      images, checksums and reproducible deployment. Byte ranges are
+      originally scoped to this endpoint; 0.004 adds support to Meatloaf GETs. Enforce matching
+      ABI 3 PRGs, canonical tool names and checksums; retain original images.
+      Reference server HTTPS is available alongside unchanged plain HTTP.
+
 0.003 2026-12-20
     - Add a shareable network-device directory with PETdisk MAX, Meatloaf
       and X16 serialcard pages, upstream and technical wiki links, and

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Replicas;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 =pod
 
@@ -67,6 +67,14 @@ A replica is chosen for each query, not once for the handle.
 
 Methods that write croak on a replica handle. Call C<no_replica()> on it first.
 
+=item 3.
+
+C<find()> looks in the row cache first, and returns a copy that is not canonical. It reads the replica if the row is not in the row cache, or if the cached row lacks one of the table's default fields.
+
+=item 4.
+
+C<aside()> and C<forked()> on a replica handle open their own connection to the replica.
+
 =back
 
 =head1 REPLICAS LAG
@@ -99,11 +107,23 @@ Under the default C<enforce_canon> and the default C<Identity> lookup table, C<u
 
 =item 2.
 
-If you call C<cache()> after C<replica()>, the rows are added to the row cache and become canonical. Use it only when you know the replica is current.
+If you call C<cache()> after C<replica()>, the rows are added to the row cache and become canonical. Use it only when you know the replica is current. Inside a transaction, a read from such a handle croaks.
 
 =item 3.
 
-Inside a transaction, a replica read normally does not see the transaction's uncommitted writes. There are two exceptions. When C<find()> returns a copy of a row from the row cache, the copy may hold an uncommitted change. When the ORM has no replica nodes, or every replica is down, the read runs on the main connection inside the transaction, so it sees those writes. An C<aside()> or C<forked()> query opens its own connection, so it still does not see them.
+A C<cache()> or C<no_cache()> call made before C<replica()> has no effect on the replica handle. C<no_cache()> applies again after C<no_replica()>.
+
+=item 4.
+
+Inside a transaction, a replica read does not see the transaction's uncommitted writes, with two exceptions:
+
+=over 4
+
+=item * The row is in the row cache. C<find()> then returns a copy of it, which may hold an uncommitted change.
+
+=item * The ORM has no replica nodes, or every replica is down. The read then runs on the main connection, inside the transaction, so it sees the writes. An C<aside()> or C<forked()> query still opens its own connection, so it does not see them.
+
+=back
 
 =back
 
@@ -111,13 +131,16 @@ Inside a transaction, a replica read normally does not see the transaction's unc
 
 If a replica fails to connect, a strategy (C<first>, C<any>, or C<rr>) warns
 once and skips that replica for 30 seconds. When every replica in the
-strategy's list is down, the query runs on the main connection. If you name a
-single replica and it is down, the query croaks instead. A replica that
-connects but fails the ORM's session setup is not skipped. The query croaks.
+strategy's list is down, the query runs on the main connection. The same is
+true when the ORM has no replica nodes. Rows read that way are still not
+canonical.
 
-Set a connect timeout in each replica's DSN. PostgreSQL waits without limit by
-default, so without a timeout, a query that tries a dead replica waits as long
-as the connection attempt does.
+If you name a single replica and it is down, the query croaks instead. A
+replica that connects but fails the ORM's session setup is not skipped. The
+query croaks.
+
+Set a connect timeout in each replica's DSN. PostgreSQL has none by default, so
+a query that tries a dead replica hangs until the connection attempt fails.
 
     my $timed = DBIx::QuickORM->new(
         pool => [

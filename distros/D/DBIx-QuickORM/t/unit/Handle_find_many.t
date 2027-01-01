@@ -37,7 +37,7 @@ subtest order_and_misses => sub {
     my ($sql, $rows) = selects(sub { $users->find_many([3, 99, 1, 2]) });
     is(ids($rows),    [3, undef, 1, 2], "one slot per key, in input order, undef for a miss");
     is(scalar(@$sql), 1,                "one query for all the keys");
-    like($sql->[0], qr/WHERE "id" IN \(\?, \?, \?, \?\)$/, "an IN list of the keys");
+    like($sql->[0], qr/WHERE `id` IN \(\?, \?, \?, \?\)$/, "an IN list of the keys");
 
     ($sql, $rows) = selects(sub { $users->find_many([]) });
     is($rows, [], "an empty list returns an empty arrayref");
@@ -98,7 +98,7 @@ subtest compound => sub {
     my $row   = $pairs->find([4, 4]);
     my ($sql, $rows) = selects(sub { $pairs->find_many([{a => 2, b => 2}, [3, 3], $row, [1, 2]], cache => 0) });
     is([map { $_ && $_->field('v') } @$rows], [2, 3, 4, undef], "every key form, and a miss");
-    like($sql->[0], qr/WHERE \("a" = \? AND "b" = \?\) OR \("a" = \? AND "b" = \?\)/, "ORed groups of the key fields");
+    like($sql->[0], qr/WHERE \(`a` = \? AND `b` = \?\) OR \(`a` = \? AND `b` = \?\)/, "ORed groups of the key fields");
 
     ($sql, $rows) = selects(sub {
         $pairs->find_many([map { [$_, $_] } 1 .. 1200], cache => 0);
@@ -166,14 +166,14 @@ subtest transaction => sub {
 };
 
 subtest refusals => sub {
-    like(dies { $users->find_many(1) },                                      qr/^find_many\(\) takes an arrayref of keys/,                               "keys must be an arrayref");
-    like(dies { $users->find_many([1], 'cache') },                           qr/^Odd number of options to find_many\(\)/,                                "options come in pairs");
-    like(dies { $users->find_many([1], bogus => 1) },                        qr/^Unknown argument\(s\) to find_many\(\): bogus/,                         "croaks on an unknown option");
-    like(dies { $users->where({id => 1})->find_many([1]) },                  qr/^find_many\(\) works on the whole table, but the handle has a where/,    "croaks on a handle with where()");
-    like(dies { $users->order_by('id')->find_many([1]) },                    qr/^find_many\(\) works on the whole table, but the handle has a order_by/, "croaks on a handle with order_by()");
-    like(dies { $users->find_many([undef]) },                                qr/missing or undef/,                                                       "croaks on an undef key");
-    like(dies { $orm->handle('loose')->find_many([1]) },                     qr/has no primary key/,                                                     "croaks on a table without a primary key");
-    like(dies { $users->join('pairs', via => {id => 'a'})->find_many([1]) }, qr/^find_many\(\) needs a handle on a table/,                               "croaks on a join");
+    like(dies { $users->find_many(1) },                                      qr/^find_many\(\) takes an arrayref of keys/,                                             "keys must be an arrayref");
+    like(dies { $users->find_many([1], 'cache') },                           qr/^Odd number of options to find_many\(\)/,                                              "options come in pairs");
+    like(dies { $users->find_many([1], bogus => 1) },                        qr/^Unknown argument\(s\) to find_many\(\): bogus\. It takes: cache, db, fields, raw at/, "croaks on an unknown option");
+    like(dies { $users->where({id => 1})->find_many([1]) },                  qr/^find_many\(\) works on the whole table, but the handle has a where/,                  "croaks on a handle with where()");
+    like(dies { $users->order_by('id')->find_many([1]) },                    qr/^find_many\(\) works on the whole table, but the handle has a order_by/,               "croaks on a handle with order_by()");
+    like(dies { $users->find_many([undef]) },                                qr/missing or undef/,                                                                     "croaks on an undef key");
+    like(dies { $orm->handle('loose')->find_many([1]) },                     qr/has no primary key/,                                                                   "croaks on a table without a primary key");
+    like(dies { $users->join('pairs', via => {id => 'a'})->find_many([1]) }, qr/^find_many\(\) needs a handle on a table/,                                             "croaks on a join");
 };
 
 subtest replica_and_modes => sub {

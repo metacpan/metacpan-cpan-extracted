@@ -1,0 +1,99 @@
+#!perl
+use 5.014;
+use strict;
+use warnings FATAL => 'all';
+use re '/aa';
+
+# PODNAME: fperlcritic-server
+# ABSTRACT: Keep Perl::Critic loaded for the checks of one user
+
+use App::fperlcritic::Server ();
+
+
+App::fperlcritic::Server->run(@ARGV);
+
+__END__
+
+=pod
+
+=encoding UTF-8
+
+=head1 NAME
+
+fperlcritic-server - Keep Perl::Critic loaded for the checks of one user
+
+=head1 VERSION
+
+version 0.006
+
+=head1 SYNOPSIS
+
+    start_server --path="$XDG_RUNTIME_DIR/fperlcritic.sock" -- fperlcritic-server
+
+=head1 DESCRIPTION
+
+Runs L<App::fperlcritic::Server> on the socket that L<start_server> opens.
+L<App::fperlcritic::Server> says what a request is, and how the server
+answers it.
+
+Put the socket in F<$XDG_RUNTIME_DIR>, which only its user can enter, as
+C<< App::fperlcritic::Client->default_socket >> says.  F<fperlcritic> asks
+the server at that socket.  The arguments of this
+program go to L<Net::Server>, for example C<--log_level=4>.
+
+=head1 SEE ALSO
+
+Please see those modules/websites for more information related to this module.
+
+=over 4
+
+=item *
+
+L<App::fperlcritic|App::fperlcritic>
+
+=back
+
+=head1 BUGS
+
+Please report any bugs or feature requests on the bugtracker website
+L<https://github.com/Troglodyne-Internet-Widgets/app-fperlcritic/issues>
+
+When submitting a bug or request, please include a test-file or a
+patch to an existing test-file that illustrates the bug or desired
+feature.
+
+=head1 AUTHORS
+
+Current Maintainers:
+
+=over 4
+
+=item *
+
+George S. Baugh <george@troglodyne.net>
+
+=back
+
+=head1 COPYRIGHT AND LICENSE
+
+Copyright (c) 2026 Troglodyne LLC
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+=cut

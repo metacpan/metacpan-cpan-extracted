@@ -22,11 +22,11 @@ subtest croaks => sub {
     like(dies { $class->new(name => 'v')->add_sql() },                                       qr/takes dialect => \$sql pairs, and got none/, "add_sql() needs pairs");
     like(dies { $class->new(name => 'v')->add_sql(no_such_db => 'x') },                      qr/got 'no_such_db', which is not a dialect/,   "known dialects");
     like(dies { $class->new(name => 'v')->add_sql(any => ['x']) },                           qr/the 'any' entry must be SQL/,                "each a string, a reference, code, or undef");
-    like(dies { $class->new(name => 'v')->add_sql(depends => ['t']) },                       qr/gives no dialect, only options/,             "at least one dialect");
+    like(dies { $class->new(name => 'v')->add_sql(depends => ['t']) },                       qr/has only options and no SQL/,                "at least one dialect");
     like(dies { $class->new(name => 'v')->add_sql(any => 'x', depends => 't') },             qr/takes 'depends' as an arrayref/,             "depends is a list");
     like(dies { $class->new(name => 'v')->add_sql(any => 'x', columns => ['t']) },           qr/takes 'columns' as a hashref/,               "columns a hash of types");
     like(dies { $class->new(name => 'v')->add_sql(any => 'x', fields => {n => 'integer'}) }, qr/got 'fields', which is not a dialect/,       "The old fields option is gone");
-    like(dies { $class->new(name => 'v')->add_sql(any => 'x')->add_sql(any => 'y') },        qr/gives 'any' in two view_sql calls/,          "a dialect once across calls");
+    like(dies { $class->new(name => 'v')->add_sql(any => 'x')->add_sql(any => 'y') },        qr/has 'any' in two view_sql calls/,            "a dialect once across calls");
 };
 
 done_testing;

@@ -1,5 +1,9 @@
 Revision history for Perl extension namespace-allclean
 
+v0.41.2 2026-12-31T01:21:19Z
+
+    - Build with ExtUtils::MakeMaker instead of Module::Build::Tiny
+
 v0.41.1 2026-12-28T02:37:28Z
 
 v0.41.0 2026-12-25T13:22:49Z

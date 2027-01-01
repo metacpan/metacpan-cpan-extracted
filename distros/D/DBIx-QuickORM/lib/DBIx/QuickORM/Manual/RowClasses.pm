@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::RowClasses;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 =pod
 
@@ -14,8 +14,10 @@ DBIx::QuickORM::Manual::RowClasses - Row classes for one table, every table, or 
 
 =head1 DESCRIPTION
 
-This manual shows how to give rows methods of your own, or get plain
-hashrefs instead of row objects. L<DBIx::QuickORM::Row> is the default row class.
+This page shows how to add methods and accessors to rows, and how to get plain
+hashrefs instead of row objects. It also covers rows that are not in the
+database yet, and rows as JSON. The default row class is
+L<DBIx::QuickORM::Row>.
 
 See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
 documentation uses.
@@ -197,13 +199,13 @@ If no module exists for a table's class, the table keeps the default row class.
 
 =item 3.
 
-C<row_classes> takes priority over C<row_namespace>. With
-C<generate_row_classes>, a class that C<row_classes> gives to several tables
-gives way to the C<row_namespace> class.
+C<row_classes> takes priority over C<row_namespace>. The exception is a class
+that several tables share while C<generate_row_classes> is on
+(L</"WHICH ROW CLASS IS USED?">).
 
 =item 4.
 
-The ORM croaks if the class it finds is not a row class (does not do L<DBIx::QuickORM::Role::Row>).
+The ORM croaks if the class it finds is not a row class (does not compose L<DBIx::QuickORM::Role::Row>).
 
 =item 5.
 
@@ -213,10 +215,9 @@ If a name part holds C<::> or starts with a digit, the ORM warns and keeps the d
 
 =head1 GENERATED CLASSES AND ACCESSORS
 
-C<generate_row_classes> gives each table a class of its own
-(L<DBIx::QuickORM/"GENERATED ROW CLASSES">). With C<< accessors => 1 >> in
-C<generate_row_classes>, those classes get a method for each field and foreign
-key:
+C<generate_row_classes> creates a row class for each table
+(L<DBIx::QuickORM/"GENERATED ROW CLASSES">). With C<< accessors => 1 >>, each
+class has a method for each field and foreign key of its table:
 
     my $gen = DBIx::QuickORM->new(
         credentials => {
@@ -236,26 +237,84 @@ key:
     my $by    = $post->user;                                                  # the users row for Amy
     my @posts = $amy->posts_via_user->all;                                    # her posts, through a handle
 
-A class of your own gets accessors when it is for one table and asks for
-them. Its C<qorm_single_table()> returns the table's name, and a table class
-that runs a C<row> block defines it for you. The C<accessors> keyword gives
-it an accessor for every field and single-field foreign key.
-C<field_accessors> and C<fk_accessors> give it an accessor for each field or
-foreign key they list. Used with C<accessors>, a field or foreign key they list
-gets the listed accessor in place of the one C<accessors> would give it
-(L<DBIx::QuickORM::DSL>):
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<set> and C<cas> take the value in Perl form. C<< set => undef >> writes NULL.
+
+=item 2.
+
+Pass only one of C<raw>, C<set>, and C<cas>. A value without an option, such as C<< $post->title('New') >>, croaks.
+
+=item 3.
+
+C<cas> croaks if the field was not fetched with the row.
+
+=back
+
+=head2 Accessor names
+
+=over 4
+
+=item * A field - The name of the field, such as C<title()>.
+
+=item * A foreign key, on the table that has the field - The name of the field without C<_id> or C<_uuid>. For C<posts.user_id>, a post has C<user()>. If the field has neither ending, the name adds C<_row>, so C<owner> becomes C<owner_row()>.
+
+=item * A foreign key, on the table that it points at - The name of the other table, C<_via_>, and the name of the field without C<_id> or C<_uuid>. For C<posts.user_id>, a user has C<posts_via_user()>.
+
+=back
+
+There is no accessor in these cases:
+
+=over 4
+
+=item * The class already has a method with that name, its own or from a parent class. An accessor never replaces a method, so a field named C<update> has no accessor.
+
+=item * The name is C<DESTROY>, C<AUTOLOAD>, or C<CLONE>.
+
+=item * The name is not a valid name for a Perl method, such as C<2fa> or C<first name>.
+
+=item * A field has the name of the foreign key's accessor. In a table with the fields C<user> and C<user_id>, C<user()> reads the field.
+
+=item * Two foreign keys would have the same name. Neither of them has an accessor.
+
+=item * The foreign key has more than one field. On your own row class, you can list it in C<fk_accessors>.
+
+=back
+
+=head2 Return values of foreign key accessors
+
+=over 4
+
+=item * If at most one row can match, the accessor returns the row. C<< $post->user >> returns the user. It returns undef if there is no such row, and sends no query if C<user_id> is NULL.
+
+=item * If several rows can match, the accessor returns a handle. C<< $amy->posts_via_user >> returns a handle, because many posts can have the same user. If C<posts.user_id> had a unique key, it would return the row.
+
+=back
+
+Foreign key accessors take no arguments. On PostgreSQL, the accessor of a
+foreign key to a partitioned table leads to the whole table, not to one
+partition.
+
+=head2 Accessors on your own row class
+
+A row class of your own can have accessors if only one table uses it. Choose
+them in its C<row> block:
 
     package My::Post;
     use DBIx::QuickORM::DSL ':row';
 
     row {
         parent;
-        accessors;
-        field_accessors {title => 'headline'};
-        fk_accessors {author => ['users', link => {user_id => 'id'}]};
+        accessors;                                                        # one for every field and foreign key
+        field_accessors {title => 'headline'};                            # headline() in place of title()
+        fk_accessors {author => ['users', link => {user_id => 'id'}]};    # author() in place of user()
     };
 
-    sub qorm_single_table { 'posts' }
+    sub qorm_single_table { 'posts' }    # the table that this class is for
 
     package main;
 
@@ -269,8 +328,16 @@ gets the listed accessor in place of the one C<accessors> would give it
     );
 
     my $hi       = $mine->insert(posts => {user_id => $amy->id, title => 'Hi'});
-    my $headline = $hi->headline;    # 'Hi'. A renamed field has no title()
-    my $author   = $hi->author;      # the users row. A listed link has no user()
+    my $headline = $hi->headline;    # 'Hi'
+    my $author   = $hi->author;      # the users row
+
+=over 4
+
+=item * C<accessors> - Adds an accessor for every field, and for every foreign key with one field.
+
+=item * C<field_accessors>, C<fk_accessors> - Add an accessor for each field or foreign key that you list, under its default name or a name that you choose. A name that you choose replaces the default name, even if the class also has C<accessors>.
+
+=back
 
 B<NOTES:>
 
@@ -278,66 +345,19 @@ B<NOTES:>
 
 =item 1.
 
-The ORM croaks if a class asks for accessors and its C<qorm_single_table()>
-returns undef, or names a table other than the one that uses the class.
-L<DBIx::QuickORM::Row> returns undef, so it never gets accessors.
+Define C<qorm_single_table()> to return the name of the table that the class is for. A class that also has a C<table> block does not need it. The ORM croaks if a class with accessors returns undef or the name of another table.
 
 =item 2.
 
-A name the class can already call is skipped, so an accessor never replaces a
-method. A field named C<update> gets no accessor, and neither does one named
-C<DESTROY>, C<AUTOLOAD>, or C<CLONE>.
+The default row class, L<DBIx::QuickORM::Row>, is for no single table, so it never has accessors.
 
 =item 3.
 
-C<set> and C<cas> take the value in Perl form. C<< set => undef >> writes NULL.
+When a later ORM in the same process uses the class, it adds accessors for new fields and foreign keys. It does not replace existing ones.
 
 =item 4.
 
-A field accessor croaks if given C<cas> for a field that was not fetched with
-the row, C<set> with C<cas>, C<raw> with either of them, an unknown option, or
-a lone value such as C<< $post->title('New') >>.
-
-=item 5.
-
-Each single-field foreign key gets an accessor named after its field, without
-a trailing C<_id> or C<_uuid>. If the field has neither suffix, the accessor
-name adds C<_row>, so C<owner> gets C<owner_row>.
-
-=item 6.
-
-Each foreign key also gets an accessor on the table it points at, named after
-the table that holds the key: C<posts.user_id> gives C<users> rows
-C<posts_via_user>.
-
-=item 7.
-
-When two foreign keys would give the same name, neither gets an accessor.
-Compound foreign keys get no accessor.
-
-=item 8.
-
-If a foreign key points at the other table's primary key or a unique key, its
-accessor returns the row. It returns undef if no row matches, and returns
-undef without a query if a field of the key is NULL. For any other foreign
-key, the accessor returns the handle that C<follow_fk()> returns. Foreign key
-accessors take no arguments.
-
-=item 9.
-
-Each ORM adds the accessors a class lacks when it is built, so a later ORM
-adds accessors for new fields and never replaces one.
-
-=item 10.
-
-Within one ORM, a subclass gets its accessors before its parent class does, so
-a name the parent would pass down does not block the subclass's own accessor.
-An accessor the parent got from an earlier ORM does block it.
-
-=item 11.
-
-For the entry forms and their errors, see C<field_accessors> in
-L<DBIx::QuickORM::DSL>.
+For every form of a list entry, and its errors, see C<field_accessors> in L<DBIx::QuickORM::DSL>.
 
 =back
 
@@ -367,7 +387,7 @@ B<NOTES:>
 
 =item 1.
 
-When the ORM's or a table's row class is undef, which is the case for C<$plain>, you get the cached hashrefs themselves, not copies. Treat them as read-only. See L<DBIx::QuickORM::Manual::RowData> for missing keys and undef values.
+C<$plain> has no row class, so it returns the row cache's own hashrefs, not copies. Never change them. The same is true for one table whose row class is undef. See L<DBIx::QuickORM::Manual::RowData> for missing keys and undef values.
 
 =item 2.
 
@@ -499,11 +519,11 @@ B<NOTES:>
 
 =item 1.
 
-Rows are built with C<< $class->new(row_data => \%data, orm => $orm, table => $table, qorm_table => $table_obj) >>. C<$table> and C<$table_obj> are undef for a query's rows. C<$table_obj> is the table's L<DBIx::QuickORM::Map::Table>, which L<DBIx::QuickORM::Role::Row> reads fields through.
+Rows are built with C<< $class->new(row_data => \%data, orm => $orm, table => $table, qorm_table => $table_obj) >>. C<$table> and C<$table_obj> are undef for a query's rows. C<$table_obj> is the table's L<DBIx::QuickORM::Map::Table>, which L<DBIx::QuickORM::Role::Row> reads fields through. If your class checks on every read whether it has that object, use C<ref()>, which is much faster than a truth test.
 
 =item 2.
 
-If C<fast_bless()> returns true for a class (L<DBIx::QuickORM::Row> and its plain subclasses), the ORM blesses its rows directly instead of calling C<new()>.
+For the default row class, and for a subclass of it that does not define C<new()> or C<init()>, the ORM creates row objects without calling C<new()>, which is faster. For every other class, it calls C<new()> for each row. C<fast_bless()> on the class controls this (L<DBIx::QuickORM::Row>).
 
 =item 3.
 
@@ -511,7 +531,7 @@ When given a row, C<update_row()> and C<refresh_row()> pass it the new data thro
 
 =back
 
-=head1 WHICH ROW CLASS IS USED
+=head1 WHICH ROW CLASS IS USED?
 
 A row class can be set in several places. The first place in this list that sets a row class is used. If that place sets undef, rows are hashrefs.
 
@@ -557,7 +577,7 @@ Rows with aggregates are L<DBIx::QuickORM::AggregateRow> objects. They are hashr
 
 =item 4.
 
-With C<generate_row_classes>, a table may get a generated class in place of the class from steps 3 to 5. That happens when the class is the ORM's C<row_class> or is shared with another table. The table first takes its C<row_namespace> class, if there is one.
+With C<generate_row_classes>, the ORM does not use a class directly if several tables share it, or if it is the C<row_class> of the ORM. The table uses its C<row_namespace> class if there is one. If not, it uses a generated subclass of your class, so your methods still work.
 
 =back
 

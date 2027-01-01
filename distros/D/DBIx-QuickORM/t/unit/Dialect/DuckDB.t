@@ -62,10 +62,9 @@ ok(utf8::is_utf8($latin), "is upgraded in place");
 is($latin, "caf\x{e9}", "without changing its characters");
 
 require DBIx::QuickORM::Dialect;
-my ($in, $out) = ("caf\xc3\xa9", "caf\xe9");
-DBIx::QuickORM::Dialect->text_from_db($in);
-DBIx::QuickORM::Dialect->text_to_db($out);
-is([$in, utf8::is_utf8($out) ? 1 : 0], ["caf\xc3\xa9", 0], "The base dialect leaves text alone");
+my $bytes = "caf\xc3\xa9";
+DBIx::QuickORM::Dialect->text_from_db($bytes);
+is($bytes, "caf\xc3\xa9", "The base dialect does not decode");
 
 subtest upsert => sub {
     require DBIx::QuickORM::Map;
@@ -80,8 +79,9 @@ subtest upsert => sub {
     is($duck->supports_upsert($map->table_ref('parents'), $map, [['name', 'x']]),       0, "DO UPDATE on a referenced table does not");
     is($duck->supports_upsert($map->table_ref('parents'), $map, []),                    1, "DO NOTHING on it does");
     is($duck->supports_upsert({name => 'v', view => 1}, $map, []),                      0, "A view takes the composed path");
-    is($duck->update_returning_refused($map->table_ref('parents'), $map),               1, "UPDATE ... RETURNING is refused on a referenced table");
-    is($duck->update_returning_refused($map->table_ref('children'), $map),              0, "but not on a table nothing references");
+    is($duck->supports_returning_update($map->table_ref('parents'), $map),              0, "UPDATE ... RETURNING is refused on a referenced table");
+    is($duck->supports_returning_update($map->table_ref('children'), $map),             1, "but not on a table nothing references");
+    is($duck->supports_returning_update,                                                1, "Without a table it says what DuckDB can do");
 };
 
 subtest bind_attrs => sub {
@@ -105,7 +105,7 @@ subtest bind_attrs => sub {
 
     my $dec = $d->bind_attrs({type => 'decimal', db_type => 'DECIMAL(10,2)', affinity => 'numeric'});
     is($dec->($_),    $text, "decimal $_ binds as text") for '1.23',  '-1.2',      5,       '00000000001.5', '1234567890123456.789';
-    is($dec->($_),    undef, "decimal $_ does not")      for '1.234', '123456789', '1e-05', 'abc',           1 / 30;
+    is($dec->($_),    undef, "decimal $_ does not")      for '1.234', '123456789', '1e-05', 'abc',           '0.0333333333333333';
     is($dec->(undef), undef, "nor does NULL");
     is($d->bind_attrs({type => 'decimal', db_type  => 'decimal'})->('1.234'),     $text,                 "A decimal with no size has 3 digits after the point");
     is($d->bind_attrs({type => 'decimal', db_type  => 'decimal(2,2)'})->(1),      $double,               "A 1 that a decimal column cannot hold is sent as a number");

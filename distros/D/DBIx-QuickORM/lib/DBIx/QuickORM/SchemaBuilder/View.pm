@@ -2,7 +2,7 @@ package DBIx::QuickORM::SchemaBuilder::View;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak/;
 
@@ -34,7 +34,7 @@ documentation uses.
 C<view_sql> passes its arguments to C<add_sql()>:
 
     view example_users => sub {
-        elective;    # no view on SQLite and DuckDB
+        elective;    # no view on the other databases
         schema {
             view_sql
                 postgresql => q{SELECT id, name FROM users WHERE email ILIKE '%@example.com'},
@@ -139,7 +139,7 @@ sub add_sql {
     croak "The view '$name' takes 'depends' as an arrayref of names"             if exists($opts->{depends}) && ref($opts->{depends}) ne 'ARRAY';
     croak "The view '$name' takes 'columns' as a hashref of name => column type" if exists($opts->{columns}) && (ref($opts->{columns}) ne 'HASH' || grep { !defined($_) || ref($_) } values %{$opts->{columns}});
     for my $key (sort keys %$sql) {
-        croak "The view '$name' gives '$key' in two view_sql calls" if grep { exists $_->{sql}->{$key} } @{$self->{+ENTRIES}};
+        croak "The view '$name' has '$key' in two view_sql calls" if grep { exists $_->{sql}->{$key} } @{$self->{+ENTRIES}};
     }
     push @{$self->{+ENTRIES}} => {sql => $sql, depends => [@{$opts->{depends} // []}], columns => {%{$opts->{columns} // {}}}};
     return $self;

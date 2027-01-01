@@ -1,6 +1,6 @@
 # PETSGI development guide
 
-PETSGI 0.003 is a beta CGI-first Perl framework for Commodore applications.
+PETSGI 0.008 is a beta CGI-first Perl framework for Commodore applications.
 Read the checked-out version's POD before writing code; keywords and
 deployment instructions may change. Use only documented interfaces.
 Start with lib/PETSGI/Manual/{QuickStart,Keywords,Cookbook,Deployment,Extending,AgenticDevelopment}.pod.
@@ -140,3 +140,30 @@ in web/applications.json in sync with tested CGI profiles; regenerate
 rather than hand-edit HTML. Do not mutate existing live SQLite data in
 tests. Preserve the read-only public file service. Future shared-hosting
 automation is a separate deliverable.
+
+
+## Native C64 and C128 IEC forms
+
+See docs/IEC-FORMS.md. Use App::IECForms with Target::IECForms and the
+same Santa and Guestbook models. A stock BASIC LOAD chains each screen;
+bounded sequential writes go to WRITE.SEQ, then a read-only nonce receipt.
+Do not modify Meatloaf firmware. Preserve the canonical server URL and
+do not trust Host or user-supplied device labels. Test with private DBs.
+
+## Native Ultimate (0.008)
+
+Read lib/PETSGI/Manual/Ultimate.pod and docs/ULTIMATE.md. Keep machine
+identity separate from UCI transport. Build in a new scratch directory
+outside the repository. PETSGI.PRG consumes bounded data. PETSGI-UCI.PRG
+is the separate RAM loader for restricted BASIC pages. Keep the CGI and
+profile.c in sync and test changes with test-profile.py and vice-loader.py.
+Keep POST tests on isolated databases. Preserve the other interfaces.
+Distinguish the VICE command fixture, py65 register tests, live HTTP
+reads and physical hardware results.
+
+## Native C128 BASIC 7 (0.005)
+
+See docs/C128-BASIC7.md. Use explicit BASIC::Program->new(dialect=>'basic7')
+for native C128 programs; never emit these tokens for GO64 or other targets.
+Use BASIC-managed arrays in bank 1 and FRE(0)/FRE(1); never assume a cache
+survives BASIC LOAD. Keep REU optional and probe read-only. No firmware edits.

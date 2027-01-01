@@ -1,13 +1,13 @@
 #!/usr/bin/perl
 #
-#   @(#)$Id: t54native.t,v 2014.1 2014/04/21 06:38:37 jleffler Exp $
-#
-#   Test NAME, ix_NativeTypeName, ix_ColType, ix_ColLength attributes.
+# File:        t54native.t
+# Description: Test NAME, ix_NativeTypeName, ix_ColType, ix_ColLength attributes.
 #   No testing for UDTs.
 #
-#   Copyright 2000    Informix Software Inc
-#   Copyright 2002-03 IBM
-#   Copyright 2013-14 Jonathan Leffler
+# Copyright 2000      Informix Software Inc
+# Copyright 2002-2003 IBM
+# Copyright 2013-2014 Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 
 use strict;
 use warnings;

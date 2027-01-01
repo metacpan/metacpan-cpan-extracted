@@ -1,13 +1,13 @@
 #!/usr/bin/perl
 #
-#   @(#)$Id: t56tabinfo.t,v 2014.1 2014/04/21 06:38:37 jleffler Exp $
+# File:        t56tabinfo.t
+# Description: Test table_info
 #
-#   Test table_info
-#
-#   Copyright 1999    Jonathan Leffler
-#   Copyright 2000    Informix Software Inc
-#   Copyright 2002-03 IBM
-#   Copyright 2005-14 Jonathan Leffler
+# Copyright 1999      Jonathan Leffler
+# Copyright 2000      Informix Software Inc
+# Copyright 2002-2003 IBM
+# Copyright 2005-2019 Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 
 use DBD::Informix::TestHarness;
 use strict;
@@ -64,11 +64,11 @@ foreach $row (@$tab)
         print $pad, (defined $$row[$i]) ? "<$$row[$i]>" : "NULL"; $pad = " :: ";
     }
     print " ::\n";
-    $systab++ if ($$row[2] =~ /systables/i);
-    $syscol++ if ($$row[2] =~ /syscolumns/i);
-    $tbcnt++  if ($$row[2] =~ /$tbname/i);
-    $vwcnt++  if ($$row[2] =~ /$vwname/i);
-    $sncnt++  if ($$row[2] =~ /$pbname/i || $$row[2] =~ /$prname/i);
+    $systab++ if ($$row[2] =~ m/^systables$/i);
+    $syscol++ if ($$row[2] =~ m/^syscolumns$/i);
+    $tbcnt++  if ($$row[2] =~ m/^$tbname$/i);
+    $vwcnt++  if ($$row[2] =~ m/^$vwname$/i);
+    $sncnt++  if ($$row[2] =~ m/^$pbname$/i || $$row[2] =~ m/^$prname$/i);
     $cnt++;
 }
 

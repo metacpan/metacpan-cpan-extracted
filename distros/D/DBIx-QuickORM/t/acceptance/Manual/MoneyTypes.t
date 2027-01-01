@@ -89,7 +89,12 @@ use DBIx::QuickORM::Test::Examples;
 
 do_for_pg {
     my ($db) = @_;
-    $db->connect->do('CREATE TABLE invoices (id integer PRIMARY KEY, total decimal(19,4))');
+    $db->connect->do(<<~'    SQL');
+    CREATE TABLE invoices (
+        id       integer          PRIMARY KEY,
+        total    decimal(19,4)
+    );
+    SQL
     my ($dsn, $user, $pass) = ($db->connect_string, $db->username, $db->password);
 
     {

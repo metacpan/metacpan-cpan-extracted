@@ -2,7 +2,7 @@ package DBIx::QuickORM::Dialect::DuckDB;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak/;
 
@@ -37,13 +37,15 @@ without an error.
 
 =item * B<Fractions of a second may be read wrong.> The driver drops the leading zeros of the fraction, so 500 microseconds are read as C<.500>, which is half a second. A time before 1970 that has a fraction is read wrong too, usually one second late. If the primary key holds such a time, C<update()> and C<delete()> change nothing in the database, and give no error. If the changed time is another row's key, that row is updated or deleted instead.
 
+=item * B<Instants come back in your computer's time zone.> The driver converts a C<TIMESTAMPTZ> value to the time zone of the computer that runs your program, whatever the ORM's C<time_zone> is. The value is still the right instant. To show it in another zone, use C<< $value->datetime->set_time_zone($zone) >>. This fault is reported at L<https://github.com/giterlizzi/perl-DBD-DuckDB/issues/58>.
+
 =item * B<cas_update() may never succeed.> If a field it compares holds a long decimal, or a time that is read wrong, C<cas_update()> writes nothing and returns undef, even when nobody else changed the row. A loop that retries until it succeeds never ends.
 
 =item * B<Values in your own SQL may change.> The driver guesses a bind's type from its text, even for a text column. C<'02134'> is stored as C<'2134.0'>, and C<'False'> as C<'true'>. Long decimals and whole numbers above 9007199254740992 lose digits. To insert such a value exactly, prepare the statement on the database handle, and pass C<< {TYPE => DBI::SQL_VARCHAR()} >> as the third argument of C<bind_param()>. The ORM's own inserts and updates are not affected.
 
 =item * B<Conditions in your own SQL may match the wrong rows.> This can happen with or without C<SQL_VARCHAR>, so use C<where()> on a handle.
 
-=item * B<Some where() conditions may match the wrong rows too.> This can happen when one condition holds a number of more than 15 digits together with a fraction, or together with a number that is too large for the column. In a subquery (a handle given as a value), conditions on numbers, or on text that looks like a number, may match the wrong rows or croak.
+=item * B<Some where() conditions may match the wrong rows too.> This can happen when one condition mixes a number of more than 15 digits with a fraction, or with a number that is too large for the column. For example, C<< {n => {-in => ['9007199254740993', 0.5]}} >> on a C<BIGINT> field also matches the row whose C<n> is 9007199254740992. In a subquery (a handle given as a value), conditions on numbers, or on text that looks like a number, may match the wrong rows or croak.
 
 =back
 
@@ -131,8 +133,9 @@ DuckDB sets no limit, but bulk inserts measured about 30% slower at 65535 binds 
 
 =item $bool = $dialect->supports_upsert(\%table, $map, \@updates)
 
-Returns false for a view, and when C<\@updates> is not empty and another
-table's foreign key references the table. Otherwise it returns true.
+Returns true, except in two cases. It returns false for a view. It also
+returns false when C<\@updates> is not empty and the table is referenced by a
+foreign key, in another table or in the table itself.
 
     my $map   = $orm->connection->db_map;
     my $posts = $duckdb->supports_upsert($map->table_ref('posts'), $map, [['title', 'excluded."title"']]);    # 1
@@ -145,7 +148,7 @@ B<NOTES:>
 
 =item 1.
 
-DuckDB 2.0 raises a foreign key error for C<ON CONFLICT DO UPDATE> on a row that another table references, even when no key field changes. C<ON CONFLICT DO NOTHING> works. Where this returns false, C<upsert()> reads the row first, then updates or inserts it.
+DuckDB 2.0 can raise a foreign key error for C<ON CONFLICT DO UPDATE> on a row referenced by a foreign key, even when no key field changes. C<ON CONFLICT DO NOTHING> works. Where this returns false, C<upsert()> reads the row first, then updates or inserts it.
 
 =item 2.
 
@@ -153,12 +156,12 @@ DuckDB also refuses C<UPDATE ... RETURNING> on such a row. So C<update_row()> an
 
 =back
 
-=item $bool = $dialect->update_returning_refused(\%table, $map)
+=item $bool = $dialect->supports_returning_update(\%table, $map)
 
-Returns true when another table's foreign key references the table, and
-false otherwise.
+Returns false when the table is referenced by a foreign key, in another table
+or in the table itself, and true otherwise.
 
-    my $refused = $duckdb->update_returning_refused($map->table_ref('users'), $map);    # 1, posts references users
+    my $returning = $duckdb->supports_returning_update($map->table_ref('users'), $map);    # 0, posts references users
 
 =back
 
@@ -169,7 +172,7 @@ sub supports_savepoints        { 0 }
 sub supports_second_connection { 0 }
 sub bind_limit                 { 7000 }
 sub datetime_format            { ('DateTime::Format::Pg', 'DateTime::Format::Pg') }
-sub namespace                  { ($_[1]->selectrow_array('SELECT current_schema()'))[0] }
+sub namespace_sql              { 'current_schema()' }
 
 sub supports_upsert {
     my $self = shift;
@@ -183,9 +186,9 @@ sub supports_upsert {
 # raises a foreign key error on a referenced row. DuckDB documents this as "over-eager constraint checking"
 # (https://duckdb.org/docs/current/sql/indexes). So UPDATE ... RETURNING is refused on a referenced table. Drop this
 # and the check in supports_upsert() once DuckDB fixes that check.
-sub update_returning_refused { $_[0]->_referenced($_[1], $_[2]) }
+sub supports_returning_update { $_[2] && $_[0]->_referenced($_[1], $_[2]) ? 0 : 1 }
 
-# True when another table's foreign key in the map references the table.
+# True when a foreign key in the map references the table, its own foreign keys included.
 sub _referenced {
     my $self = shift;
     my ($t, $map) = @_;
@@ -281,7 +284,7 @@ Returns a C<BLOB> literal of C<\xHH> escapes.
 
 =cut
 
-sub identity_sql        { "DEFAULT nextval('" . ($_[0]->_sequence_name($_[1], $_[2]->{name}) =~ s/'/''/gr) . "')" }
+sub identity_sql        { "DEFAULT nextval('" . $_[0]->_sequence_name($_[1], $_[2]->{name}) . "')" }
 sub generated_sql       { "GENERATED ALWAYS AS ($_[1]) VIRTUAL" }
 sub extension_sql       { my $q = $_[0]->quote_identifier($_[1]); ("INSTALL $q", "LOAD $q") }
 sub add_foreign_key_sql { croak "DuckDB cannot add a foreign key to an existing table, so tables that reference each other cannot be built" }
@@ -312,30 +315,11 @@ in-memory database, so its scan is never cached.
 
 =cut
 
-my $PATH_SQL = '(SELECT path FROM duckdb_databases() WHERE database_name = current_database())';
-
-sub scan_cache_key {
-    my $self = shift;
-    my ($dbh, $namespace) = @_;
-    my ($path) = $dbh->selectrow_array("SELECT $PATH_SQL");
-    return $self->_scan_key($path, $namespace);
-}
-
-# Reads the namespace and the scan cache key in one query when connecting. If a subclass overrides namespace() or
-# scan_cache_key(), the two are read separately so the overrides are used.
-sub _namespace_and_scan_key {
-    my $self = shift;
-    my ($dbh) = @_;
-    return $self->SUPER::_namespace_and_scan_key($dbh) if $self->can('namespace') != \&namespace || $self->can('scan_cache_key') != \&scan_cache_key;
-
-    my ($ns, $path) = $dbh->selectrow_array("SELECT current_schema(), $PATH_SQL");
-    return (undef, undef) unless defined $ns;
-    return ($ns,   $self->_scan_key($path, $ns));
-}
+sub scan_key_columns { '(SELECT path FROM duckdb_databases() WHERE database_name = current_database())' }
 
 sub _scan_key {
     my $self = shift;
-    my ($path, $namespace) = @_;
+    my (undef, $namespace, $path) = @_;
     return undef unless defined($path) && length($path);
     return join "\0" => 'DuckDB', $path, $namespace // '';
 }
@@ -368,20 +352,25 @@ sub init_session {
 
 =item $attrs = $dialect->bind_attrs(\%field)
 
-Makes DBD::DuckDB store text and numbers as given. The driver sends a value that
-looks like a number as a floating point number, so C<'02134'> in a C<VARCHAR>
-column would be stored as C<'2134.0'>, and C<9007199254740993> in a C<BIGINT>
-column as C<9007199254740992>.
+Returns the attributes that make DBD::DuckDB store text and numbers as given.
+Without them, the driver sends a value that looks like a number as a floating
+point number. C<'02134'> in a C<VARCHAR> column would then be stored as
+C<'2134.0'>, and C<9007199254740993> in a C<BIGINT> column as
+C<9007199254740992>.
+
+For some fields the attributes depend on the value. C<bind_attrs()> then
+returns a sub. The sub takes the value and returns the attributes for it, or
+undef if the value needs no attributes.
 
 =over 4
 
-=item * For text, enum, JSON, and bit string fields, returns C<< {TYPE => SQL_VARCHAR} >>.
+=item * Text, enum, JSON, and bit string fields - C<< {TYPE => SQL_VARCHAR} >> for every value.
 
-=item * For integer fields of 64 bits or more, returns a sub that takes a value. It returns C<< {TYPE => SQL_VARCHAR} >> for a whole number, and undef for anything else.
+=item * Integer fields of 64 bits or more - A sub. It returns C<< {TYPE => SQL_VARCHAR} >> for a whole number.
 
-=item * For decimal fields, returns a sub that takes a value. It returns C<< {TYPE => SQL_VARCHAR} >> for a number that the column can hold exactly, or that has more than 15 digits. For any other 0 or 1 it returns C<< {TYPE => SQL_DOUBLE} >>. For anything else it returns undef.
+=item * Decimal fields - A sub. It returns C<< {TYPE => SQL_VARCHAR} >> for a number that the column can hold exactly, or that has more than 15 digits. For any other 0 or 1 it returns C<< {TYPE => SQL_DOUBLE} >>.
 
-=item * For smaller integer fields and floating point fields, returns a sub that takes a value. It returns C<< {TYPE => SQL_DOUBLE} >> for 0 and 1, which the driver would send as booleans, and undef for anything else.
+=item * Smaller integer fields, and floating point fields - A sub. It returns C<< {TYPE => SQL_DOUBLE} >> for 0 and 1, which the driver would otherwise send as booleans.
 
 =back
 
@@ -430,9 +419,10 @@ sub bind_attrs {
 # The driver sends 0 and 1 as booleans, which DuckDB refuses to compare with a floating point number.
 sub _number_attrs { defined($_[0]) && $_[0] =~ m/^[01]\z/ ? $AS_DOUBLE : undef }
 
-# Every whole number goes as text, small ones too: in a list that mixes text and floating point numbers, DuckDB compares
-# all of them as floating point. A fraction does not, since DuckDB would round '2.4' to 2 before it compares it with an
-# integer column, and n < 2.4 would miss 2. A column of fewer bits needs none of this.
+# Every whole number is sent as text, even a small one. In a list that mixes text and floating point numbers, DuckDB
+# compares all of them as floating point, which is not exact for large numbers. A number with a fraction is not sent as
+# text. DuckDB would round '2.4' to 2 before it compares it with an integer column, and n < 2.4 would miss 2. A column
+# of fewer than 64 bits needs no text at all.
 sub _integer_attrs { defined($_[0]) && $_[0] =~ m/^[-+]?\d+\z/ ? $AS_TEXT : undef }
 
 # A decimal goes as text when the column can hold it exactly, or when it has too many digits for a floating point
@@ -473,36 +463,7 @@ sub text_from_db {
     return;
 }
 
-=pod
-
-=over 4
-
-=item $dialect->text_to_db(@values)
-
-Upgrades each value holding non-ASCII characters in place, so its bytes are
-UTF-8.
-
-    my @binds = ("caf\xE9");
-    $dialect->text_to_db(@binds);    # its internal bytes are now UTF-8
-
-B<NOTES:>
-
-=over 4
-
-=item 1.
-
-DBD::DuckDB sends a string's internal bytes as they are. For a Latin-1 string that was never upgraded those are not UTF-8.
-
-=back
-
-=back
-
-=cut
-
-sub text_to_db {
-    my $self = shift;
-    return $self->_upgrade_text(@_);
-}
+sub error_is_bytes { 1 }
 
 =pod
 
@@ -510,31 +471,23 @@ sub text_to_db {
 
 =item $kind = $dialect->error_kind($native, $state, $errstr)
 
-Reads the kind from the error message, since DBD::DuckDB reports the same
-code and SQLSTATE for every error.
+Reads the kind from the error message, since DBD::DuckDB reports the same code
+and SQLSTATE for every error. It returns these kinds:
+
+=over 4
+
+=item * For a C<Constraint Error> message, the matching constraint kind, such as C<not_null_violation>.
+
+=item * For a C<TransactionContext Error> message that reports a conflict, C<serialization_failure>.
+
+=item * For any other error, undef.
+
+=back
 
     $dbh->do('CREATE TEMPORARY TABLE notes (body TEXT NOT NULL)');
 
     eval { $dbh->do('INSERT INTO notes VALUES (NULL)') };
     my $kind = $dialect->error_kind($dbh->err, $dbh->state, $dbh->errstr);    # 'not_null_violation'
-
-B<NOTES:>
-
-=over 4
-
-=item 1.
-
-For a C<Constraint Error> message it returns the matching constraint kind, such as C<not_null_violation>.
-
-=item 2.
-
-For a C<TransactionContext Error> message that reports a conflict it returns C<serialization_failure>.
-
-=item 3.
-
-For any other error it returns undef.
-
-=back
 
 =back
 
@@ -549,17 +502,7 @@ my @MESSAGE_KIND = (
     [qr/TransactionContext Error: .*\bconflict\b/i                                     => 'serialization_failure'],
 );
 
-sub error_kind {
-    my $self = shift;
-    my (undef, undef, $errstr) = @_;
-    return undef unless defined $errstr;
-
-    for my $pair (@MESSAGE_KIND) {
-        return $pair->[1] if $errstr =~ $pair->[0];
-    }
-
-    return undef;
-}
+sub error_kind { $_[0]->_kind_from_text($_[3], \@MESSAGE_KIND) }
 
 =pod
 
@@ -575,10 +518,9 @@ sub error_kind {
 
 =item $sql = $dialect->fk_sql($dbh, $temp)
 
-These return the scan queries (C<tables_sql()>, C<fields_sql()>,
-C<pk_sql()>, C<unique_sql()>, C<fk_sql()>). They read C<duckdb_tables()>,
-C<duckdb_views()>, C<duckdb_columns()>, and C<duckdb_constraints()> in
-C<current_database()> and C<current_schema()>. With C<$temp> they read only
+These return the scan queries. They read C<duckdb_tables()>,
+C<duckdb_views()>, C<duckdb_columns()>, C<duckdb_constraints()>, and
+C<duckdb_indexes()> in C<current_database()> and C<current_schema()>. With C<$temp> they read only
 the temporary object of that name.
 
     $dbh->do('CREATE TEMPORARY TABLE scratch (id INTEGER PRIMARY KEY, title TEXT)');
@@ -599,7 +541,7 @@ No field gets C<db_refuses_value> on DuckDB, because its catalog does not say wh
 
 =item 3.
 
-Unique keys come from C<UNIQUE> constraints, and from unique indexes (see C<unique_index_sql()>).
+Unique keys come from C<UNIQUE> constraints, and from unique indexes. A unique index over an expression is left out of the map.
 
 =back
 
@@ -648,50 +590,17 @@ $scope
     EOT
 }
 
+# The expressions of an index are a list written as text. A name in it that needs quotes has them.
 sub unique_sql {
     my $self  = shift;
     my $scope = $self->_scope(@_);
     return <<"    EOT";
-        SELECT table_name, constraint_index, unnest(constraint_column_names)
+        SELECT table_name, 'constraint ' || constraint_index, unnest(constraint_column_names)
           FROM duckdb_constraints()
 $scope
            AND constraint_type = 'UNIQUE'
-    EOT
-}
-
-=pod
-
-=over 4
-
-=item $sql = $dialect->unique_index_sql($dbh, $temp)
-
-Returns the query for the unique indexes, which reads
-C<(table, index, expressions)> rows from C<duckdb_indexes()>.
-
-    $dbh->do('CREATE TEMPORARY TABLE tags (label TEXT)');
-    $dbh->do('CREATE UNIQUE INDEX tags_label ON tags (label)');
-
-    my $rows = $dbh->selectall_arrayref($dialect->unique_index_sql($dbh, 'tags'));    # [['tags', 'tags_label', q{['"label"']}]]
-
-B<NOTES:>
-
-=over 4
-
-=item 1.
-
-C<expressions> is a string such as C<['"label"']>. Only a plain list of names is read. If it holds anything else, such as an expression, the index is left out.
-
-=back
-
-=back
-
-=cut
-
-sub unique_index_sql {
-    my $self  = shift;
-    my $scope = $self->_scope(@_);
-    return <<"    EOT";
-        SELECT table_name, index_name, expressions
+     UNION ALL
+        SELECT table_name, 'index ' || index_name, regexp_replace(unnest(expressions::VARCHAR[]), '^"(.*)"\$', '\\1')
           FROM duckdb_indexes()
 $scope
            AND is_unique
@@ -709,23 +618,6 @@ $scope
     EOT
 }
 
-# A bracketed list of bare names, or names in '"..."' holding no quote or comma.
-my $INDEX_FIELDS = qr/^\[((?:\w+|'"[^"',]+"')(?:, (?:\w+|'"[^"',]+"'))*)\]\z/;
-
-sub unique_rows {
-    my $self = shift;
-    my ($dbh, $temp) = @_;
-
-    my @rows = @{$self->SUPER::unique_rows($dbh, $temp)};
-    for my $index (@{$self->_rows($dbh, $self->unique_index_sql($dbh, $temp))}) {
-        my ($table, $name, $expressions) = @$index;
-        my @fields = $expressions =~ $INDEX_FIELDS ? map { s/^'"(.*)"'\z/$1/r } split /, / => $1 : (undef);
-        push @rows => map { [$table, "index $name", $_] } @fields;
-    }
-
-    return \@rows;
-}
-
 sub sequence_sql {
     my $self = shift;
     my ($table, $spec, $temp) = @_;
@@ -733,7 +625,8 @@ sub sequence_sql {
     return map { "$create " . $self->quote_identifier($self->_sequence_name($table, $_->{name})) } $self->_identity_columns($spec);
 }
 
-sub _sequence_name { $_[0]->_identity_helper_name($_[1], $_[2], 'seq') }
+# nextval() reads its text as a qualified name, so a dot or a quote in a table's name must not get into it.
+sub _sequence_name { $_[0]->_identity_helper_name($_[1], $_[2], 'seq') =~ s/\W/_/gr }
 
 sub _identity_columns {
     grep { $_->{identity} } @{($_[1] // {})->{columns} // []};

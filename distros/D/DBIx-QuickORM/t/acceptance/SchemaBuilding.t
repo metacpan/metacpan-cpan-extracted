@@ -6,7 +6,7 @@ use DBIx::QuickORM::Test qw/do_for_all_dbs pg_extension_works/;
 
 our ($FAMILY, $IDENTITY);    # each database set runs in its own process, so the schema blocks below read these when they run
 
-BEGIN { $INC{"SBT/$_.pm"} = 1 for qw/ORM Orgs Users Tags Notes Active Senior Busy PgOnly Packed Cycle CycleA CycleB Ci CiUsers/ }
+BEGIN { $INC{"SBT/$_.pm"} = 1 for qw/ORM Orgs Users Tags Notes Active Senior Busy PgOnly Packed Cycle CycleA CycleB SetDefault Teams Players Ci CiUsers/ }
 
 package SBT::Orgs {
     use DBIx::QuickORM::DSL ':table';
@@ -60,6 +60,7 @@ package SBT::Tags {
         primary_key ['user', 'tag'];
         foreign_key 'user' => {table => 'users', columns => 'id', name => 'tags_user_fk'};
         add_index 'tag' => {name => 'tags_tag_lower', dialect => {postgresql => \'CREATE INDEX tags_tag_lower ON tags (lower(tag));', any => undef}};
+        add_index ['tag', 'org'] => {unique => 1};
     };
 }
 
@@ -151,6 +152,29 @@ package SBT::Cycle {
     orm { tables [qw/SBT::CycleA SBT::CycleB/] };
 }
 
+package SBT::Teams {
+    use DBIx::QuickORM::DSL ':table';
+    table teams => schema {
+        column 'id' => {db_type => 'integer', primary_key => 1};
+    };
+}
+
+package SBT::Players {
+    use DBIx::QuickORM::DSL ':table';
+    table players => schema {
+        column 'id'   => {db_type => 'integer', primary_key => 1};
+        column 'team' => sub { db_type 'integer'; default 0; references 'teams', 'id', {on_delete => 'set default'} };
+    };
+}
+
+package SBT::SetDefault {
+    use DBIx::QuickORM::DSL qw/:orm/;
+    orm {
+        tables [qw/SBT::Teams SBT::Players/];
+        schema { setting foreign_keys => 1 if $main::FAMILY eq 'SQLite' };
+    };
+}
+
 package SBT::CiUsers {
     use DBIx::QuickORM::DSL ':table';
     table ci_users => schema {
@@ -164,6 +188,19 @@ package SBT::Ci {
     orm {
         tables [qw/SBT::CiUsers/];
         schema { extension 'citext' };
+    };
+}
+
+package SBT::OddNames {
+    use DBIx::QuickORM::DSL ':orm';
+
+    orm {
+        for my $name ('do.t', 'q"uote', "ap'os") {
+            table $name => schema {
+                column id   => sub { db_type 'integer'; primary_key; identity };
+                column note => sub { db_type 'varchar(20)' };
+            };
+        }
     };
 }
 
@@ -237,7 +274,14 @@ do_for_all_dbs {
         is($omap->pk('busy'),                                 ['id'],                     "with its declared key");
         ok(!$omap->table_ref($_), "'$_', given as SQL, is not") for qw/notes active senior/;
         like(dies { $off->handle('notes') },      qr/the schema gives it as SQL, which an offline ORM cannot map/, "A handle on it says why");
-        like(dies { $off->handle('users')->all }, qr/An offline ORM has no database, so it cannot/,                "Queries croak offline");
+        like(dies { $off->handle('users')->all }, qr/An offline ORM has no database\./,                            "Queries croak offline");
+        like(
+            dies {
+                SBT::ORM->offline(dialect => lc($FAMILY))->txn(sub { 1 })
+            },
+            qr/An offline ORM has no database\./,
+            "and so does a transaction, also as the first call"
+        );
     };
 
     subtest skipped_on_a_dialect => sub {
@@ -276,6 +320,15 @@ do_for_all_dbs {
             next if ($s =~ m/\0/ && !$mysql) || $s =~ m/[^\x00-\x7f]/;
             my ($back) = $dbh->selectrow_array("SELECT " . $dialect->quote_literal($s));
             is($back, $s, "and the database reads back '$show'");
+        }
+    };
+
+    subtest unusual_table_names => sub {
+        skip_all "identity columns need PostgreSQL 10" unless $IDENTITY;
+        my $orm = SBT::OddNames->new(dbh => $orm->connection->dbh, build_schema => 1);
+        for my $name ('do.t', 'q"uote', "ap'os") {
+            my $id = $orm->insert($name => {note => 'first'})->field('id');
+            is($orm->find($name => $id)->field('note'), 'first', "The database numbers the rows of a table named $name");
         }
     };
 
@@ -323,7 +376,7 @@ do_for_all_dbs {
     };
 
     subtest cycles => sub {
-        if ($FAMILY eq 'SQLite' || $FAMILY eq 'DuckDB') {
+        if ($FAMILY eq 'DuckDB') {
             like(dies { SBT::Cycle->build_schema(dbh => $db->connect) }, qr/cannot add a foreign key to an existing table/, "Tables that reference each other croak on $FAMILY");
             return;
         }
@@ -331,6 +384,25 @@ do_for_all_dbs {
         my $cycle = SBT::Cycle->new(dbh => $db->connect);
         ok($cycle->db_map->table_ref($_), "The table '$_' exists") for qw/cycle_a cycle_b/;
         is([sort keys %{$cycle->db_map->table_ref($_)->{fk}}], [$_ eq 'cycle_a' ? 'cycle_b' : 'cycle_a'], "and '$_' has its key") for qw/cycle_a cycle_b/;
+        $cycle->insert(cycle_a => {id => 1});
+        $cycle->insert(cycle_b => {id => 1, a => 1});
+        is(dies { $cycle->insert(cycle_a => {id => 2, b => 2}) }->kind, 'foreign_key_violation', "The first table's key is enforced");
+        is(dies { $cycle->insert(cycle_b => {id => 2, a => 2}) }->kind, 'foreign_key_violation', "and so is the second's");
+    };
+
+    subtest set_default => sub {
+        my $dbh = $db->connect;
+        if ($FAMILY =~ m/^(?:DuckDB|MySQL|MariaDB)\z/) {
+            my $why = $FAMILY eq 'DuckDB' ? 'no foreign key actions' : 'no SET DEFAULT action for foreign keys';
+            like(dies { SBT::SetDefault->build_schema(dbh => $dbh) }, qr/^$FAMILY has $why/, "Building croaks, since the database cannot set the default");
+            ok(!DBIx::QuickORM->new(dbh => $dbh, rescan => 1)->db_map->table_ref('teams'), "and builds nothing");
+            return;
+        }
+        my $sd = SBT::SetDefault->new(dbh => $dbh, build_schema => 1);
+        $sd->insert(teams => {id => $_}) for 0, 1;
+        $sd->insert(players => {id => 1, team => 1});
+        $sd->handle('teams')->where({id => 1})->delete;
+        is($sd->handle('players')->find(1)->field('team'), 0, "ON DELETE SET DEFAULT gives the player the default team");
     };
 
     subtest indexes => sub {

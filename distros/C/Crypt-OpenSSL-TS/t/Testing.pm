@@ -48,6 +48,7 @@ new_certs_dir = $dir
 database = $dir/index.txt
 serial = $dir/serial
 policy = tsa_ca_policy
+default_days = 1
 
 [ tsa_ca_policy ]
 countryName = match
@@ -111,13 +112,15 @@ sub create_ts_ca {
 	# creating RootCA files
 	$c = [ 
 		qw{
-			openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 1 
-			-addext basicConstraints=critical,CA:TRUE
+			openssl req -x509 -days 1 -nodes -sha256 -newkey rsa:2048 
 		},
+		'-config', $w->child('testing.cnf')->canonpath,
 	  	'-keyout', $w->child('cakey.pem')->canonpath,
 		'-out', $w->child('cacert.pem')->canonpath,
-		'-subj', '/C=IT/ST=RM/O=Nowhere Inc./OU=testing dept./CN=Root CA',	
-		'-config', $w->child('testing.cnf')->canonpath,
+		'-subj', '/C=IT/ST=RM/O=Nowhere Inc./OU=testing dept./CN=Root CA',
+		'-addext', 'basicConstraints=critical, CA:true',
+		'-addext', 'keyUsage=critical, keyCertSign, cRLSign',
+		'-addext', 'subjectKeyIdentifier=hash',	
 	];
 	run3($c, \$i, \$o, \$e);
 	print STDERR "***ERROR: $e\n" if ($DEBUG && $?);
@@ -146,7 +149,7 @@ sub create_ts_ca {
 
 	$c = [
 		qw{ 
-			openssl ca -batch -notext -md sha256 -days 1
+			openssl ca -batch -notext -md sha256
 			-extensions v3_intermediate_ca
 		},
 		'-keyfile', $w->child('cakey.pem')->canonpath,
@@ -192,7 +195,7 @@ sub create_ts_ca {
 
 	$c = [
 		qw{ 
-			openssl ca -batch -notext -md sha256 -days 1
+			openssl ca -batch -notext -md sha256
 			-extensions v3_timestamping
 		},
 		'-keyfile', $w->child('int_key.pem')->canonpath,

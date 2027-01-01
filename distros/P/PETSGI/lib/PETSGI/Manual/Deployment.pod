@@ -16,7 +16,7 @@ F<tools/pack-hello.pl>. See F<docs/SHARED-HOSTING.md>.
 HTTP is unencrypted and unauthenticated: public demo data only. Legacy
 serialcard loaders require HTTP. PETdisk MAX examples use HTTP. Meatloaf
 TLS support varies by device; verify certificate validation and protocol on
-the target before enabling redirects. The reference site is HTTP-only.
+the target before enabling redirects. The reference site supports HTTPS and retains HTTP without redirects.
 
 =head1 CURATED SINGLE-FILE EXAMPLES
 
@@ -267,5 +267,26 @@ not an authenticated or moderated production guestbook.
 All distributed CGI entry points carry their own MIT notice, so users
 may copy and adapt the driver scripts. The distribution itself keeps
 its Perl_5 license, and third-party assets retain their original notices.
+
+=head1 ULTIMATE COMMAND INTERFACE
+
+The native Ultimate routes use the C</uci/> prefix and a local C64
+client. L<PETSGI::Manual::Ultimate> covers the client build, reference
+CGIs, private data paths, Apache include and test procedures. Keep
+the separate C</ml/> routes for IEC clients. The two F<ultimate/prg.cgi>
+endpoints also serve generated BASIC over C</uci/c64/prg> and
+C</uci/c64u/prg>. Preserve Content-Length and disable compression
+and redirects for these requests.
+
+=head1 SHORT REFERENCE URLS
+
+The reference VPS offers C</ml/c128/santa> (Meatloaf),
+C</x16/santa> (X16 serial card), and C</pet/santa> (PETdisk MAX).
+Application names are mapped internally, with optional C<.cgi>
+extensions. Existing C</cgi-bin/> paths and Meatloaf shortcodes work.
+Use HTTP for vintage clients and HTTPS in a modern browser. Do not
+redirect vintage clients to HTTPS. A custom hosting provider need not
+install the aliases. See F<docs/SHORT-URLS.md> for the reference Apache
+deployment and configurable portal.
 
 =cut

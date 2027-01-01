@@ -149,7 +149,7 @@ do_for_all_dbs {
         like($err,                                                                                   qr/needs 'by' to be the primary key or a unique key, and \(name\) is neither\. The table's keys: \(id\), \(email\)/, "a set that is not a key croaks and lists the keys");
         like(dies { $orm->upsert(users => {email => undef, name => 'X'}, by => ['email']) },         qr/needs a defined value that is not sql\(\) for each 'by' field: \(email\)/,                                        "an undef by value croaks");
         like(dies { $orm->upsert(users => {email => sql(q{'s@x'}), name => 'X'}, by => ['email']) }, qr/needs a defined value that is not sql\(\)/,                                                                       "a sql() by value croaks");
-        like(dies { $orm->upsert(users => {name => 'X'}, by => ['email']) },                         qr/writes by \(email\), which the fields do not give/,                                                               "a missing by field croaks");
+        like(dies { $orm->upsert(users => {name => 'X'}, by => ['email']) },                         qr/looks for a stored row by its primary key, unless 'by' names other fields, and the given fields have no 'email'/, "a missing by field croaks");
         like(dies { $orm->upsert(nokey => {email => 'x@x'}) },                                       qr/needs 'by': the table has no primary key/,                                                                        "a keyless table needs by");
         like(dies { $orm->upsert(users => {email => 'x@x'}, by => []) },                             qr/'by' must be a non-empty arrayref/,                                                                               "an empty by croaks");
         is($dbh->selectrow_array("SELECT COUNT(*) FROM users WHERE email IN ('x\@x', 's\@x')"), 0, "nothing was written");
@@ -160,11 +160,11 @@ do_for_all_dbs {
         like(dies { $orm->upsert(users => $fields, by => ['email'], update => ['email']) },      qr/cannot change the 'by' field\(s\): email/,         "update may not name a by field");
         like(dies { $orm->upsert(users => $fields, by => ['email'], update => {email => 'z'}) }, qr/cannot change the 'by' field\(s\): email/,         "update may not set a by field either");
         like(dies { $orm->upsert(users => $fields, by => ['email'], update => {}) },             qr/must not be an empty hashref/,                     "an empty hashref croaks");
-        like(dies { $orm->upsert(users => $fields, by => ['email'], update => ['visits']) },     qr/updates \(visits\), which the fields do not give/, "an arrayref names given fields only");
+        like(dies { $orm->upsert(users => $fields, by => ['email'], update => ['visits']) },     qr/ got no value for 'visits', which 'update' names/, "an arrayref names given fields only");
         like(dies { $orm->upsert(users => $fields, by => ['email'], update => {nope => 1}) },    qr/has no field 'nope'/,                              "a hashref names fields of the table");
         like(dies { $orm->upsert(users => $fields, by => ['email'], update => 'name') },         qr/must be an arrayref of field names or a hashref/,  "other shapes croak");
-        like(dies { my $r = $orm->upsert(users => $fields, by => ['email'], update => {id => sql('1')}) }, qr/can set the primary key field 'id' with sql\(\) on a conflict only in void context/, "a primary key set with sql() croaks outside void context");
-        like(dies { $orm->upsert(users => $fields, bogus => 1) },                                          qr/Unknown argument\(s\) to upsert\(\): bogus/,                                         "unknown options croak");
+        like(dies { my $r = $orm->upsert(users => $fields, by => ['email'], update => {id => sql('1')}) }, qr/can set the primary key field 'id' with sql\(\) on a conflict only in void context/,                                            "a primary key set with sql() croaks outside void context");
+        like(dies { $orm->upsert(users => $fields, bogus => 1) },                                          qr/Unknown argument\(s\) to upsert\(\): bogus\. It takes: by, canonical, data, raw, read_back, retry, row_class, update, void at/, "unknown options croak");
         is($dbh->selectrow_array("SELECT COUNT(*) FROM users WHERE email = 'r\@x'"), 0, "nothing was written");
     };
 
@@ -232,6 +232,42 @@ do_for_all_dbs {
 
         my $ok = $orm->upsert(twokeys => {id => 1, code => undef, email => 'e1@x', name => 'uno'}, by => ['email'], data => 1);
         is($ok->{name}, 'uno', "with code undef and the primary key matching the same row, the upsert by email updates it");
+    };
+
+    # The map leaves out a unique index over a column prefix or an expression, but ON DUPLICATE KEY UPDATE fires on it.
+    # '/usr/share/a' and '/usr/share/b' are the same key in each of these.
+    subtest unlisted_unique_key => sub {
+        skip_all "the MySQL family only" unless $family eq 'MySQL' || $family eq 'MariaDB';
+
+        my %columns = (
+            prefix     => "id INTEGER NOT NULL PRIMARY KEY, path VARCHAR(50) NOT NULL, name VARCHAR(20), UNIQUE KEY (path(10))",
+            prefix_pk  => "id INTEGER, path VARCHAR(50) NOT NULL, name VARCHAR(20), PRIMARY KEY (path(10))",
+            expression => "id INTEGER NOT NULL PRIMARY KEY, path VARCHAR(50) NOT NULL, name VARCHAR(20), UNIQUE KEY ((left(path, 10)))",
+        );
+        delete $columns{expression} if $family eq 'MariaDB';    # it has no such indexes
+        my @tables = sort keys %columns;
+
+        $dbh->do("CREATE TABLE $_ ($columns{$_})") for @tables;
+        my $scan = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, rescan => 1);
+        $scan->temp_table(\"CREATE TEMPORARY TABLE temp_$_ ($columns{$_})", name => "temp_$_") for @tables;
+
+        for my $table (map { ($_, "temp_$_") } @tables) {
+            my $stored = {id => 1, path => '/usr/share/a', name => 'stored'};
+            my $other  = {id => 2, path => '/usr/share/b', name => 'other'};
+            my $rows   = sub { $dbh->selectall_arrayref("SELECT id, path, name FROM $table ORDER BY id", {Slice => {}}) };
+            $scan->insert($table => $stored);
+
+            my $err = dies { $scan->upsert($table => $other) };
+            is(blessed($err) && $err->kind, 'unique_violation', "$table: a row that conflicts with another row croaks");
+            $err = dies { $scan->upsert_many($table => [$other]) };
+            is(blessed($err) && $err->kind, 'unique_violation', "$table: also from upsert_many()");
+            is($rows->(),                   [$stored],          "$table: and the other row is untouched");
+
+            my $new = {%$stored, name => 'new'};
+            is($scan->upsert($table => $new), $new, "$table: an upsert of the stored row updates it");
+        }
+
+        ok(!$scan->db_map->table_ref('users')->{unlisted_unique}, "A table with plain unique keys is not marked");
     };
 
     subtest referenced_row => sub {
@@ -654,6 +690,22 @@ do_for_all_dbs {
         ok(!$held->is_canon, "an upsert in void context replaces the cached row");
         is($rows->find(users => $row->field('id'))->field('name'), 'Ca 2', "with the stored data");
 
+        # By an integer primary key, the MySQL family sends the INSERT alone, unless another unique key could match.
+        my $beside = $rows->insert(parents => {id => 901, name => 'other'});
+        $rows->insert(parents => {id => 900, name => 'first'});
+        for my $in_txn (0, 1) {
+            my $copy  = $rows->find(parents => 900);
+            my $write = sub { $rows->upsert(parents => {id => 900, name => "by key $in_txn"}); return };
+            my $sql   = sql_of(sub { $in_txn ? $rows->txn($write) : $write->() });
+            is(scalar(grep { m/^\s*SELECT/i } @$sql), 0, "a void upsert by an integer key reads nothing back") if $family =~ m/^(?:MySQL|MariaDB)/;
+            ok(!$copy->is_canon, "a void upsert by the primary key leaves no stale copy canonical");
+            is($rows->find(parents => 900)->field('name'), "by key $in_txn", "and a find reads the stored row");
+        }
+        ok($beside->is_canon, "the other rows of the table stay canonical");
+        my $by_id = $rows->find(users => $row->field('id'));
+        $rows->upsert(users => {id => $row->field('id'), name => 'Ca 2'});
+        ok(!$by_id->is_canon, "also when the table has another unique key");
+
         my ($new, $kept);
         ok(
             !eval {
@@ -678,6 +730,13 @@ do_for_all_dbs {
         $rows->upsert(users => {email => 'ca@x', id => $old_id + 1000}, by => ['email'], update => ['id']);
         is($rows->connection->lookup->lookup(users => {id => $old_id}), undef, "an update of the primary key forgets the old cached entry");
         ok(!$moved->is_canon, "so a row fetched before is not canonical");
+
+        # The composed path reads the old key, so it drops only that entry.
+        my $mock  = mock ref($dialect) => (override => [supports_upsert => sub { 0 }]);
+        my $other = $rows->insert(users => {email => 'cc@x', name => 'Cc'});
+        $moved = $rows->upsert(users => {email => 'ca@x', id => $old_id + 2000}, by => ['email'], update => ['id']);
+        ok($moved->is_canon, "a composed update of the primary key caches the row under its new key");
+        ok($other->is_canon, "and the other rows of the table stay canonical");
     };
 
     subtest row_methods => sub {
@@ -697,12 +756,12 @@ do_for_all_dbs {
         $void->upsert(by => ['email']);
         ok($void->is_in_db, "in void context too");
 
-        like(dies { $viv->upsert(by => ['email']) },                                          qr/Cannot upsert a row that is already in the database \(table 'users'\)\. Use update\(\)/,         "a stored row croaks");
-        like(dies { $viv->find_or_insert(by => ['email']) },                                  qr/Cannot find_or_insert a row that is already in the database \(table 'users'\)\. Use update\(\)/, "for find_or_insert() too");
-        like(dies { $rows->vivify(users => {email => 'x@x'})->upsert(raw => 1) },             qr/upsert\(\) takes only the 'by', 'update', 'read_back' and 'retry' options/,                      "upsert() takes four options");
-        like(dies { $rows->vivify(users => {email => 'x@x'})->upsert(retry => -1) },          qr/'retry' must be a count of retries/,                                                             "retry is passed on");
-        like(dies { $rows->vivify(users => {email => 'x@x'})->find_or_insert(update => []) }, qr/find_or_insert\(\) takes only the 'by' and 'read_back' options/,                                 "find_or_insert() takes two");
-        like(dies { $rows->vivify(users => {email => 'x@x'})->upsert('by') },                 qr/Odd number of options to upsert\(\)/,                                                            "an odd list croaks");
+        like(dies { $viv->upsert(by => ['email']) },                                          qr/Cannot upsert a row that is already in the database \(table 'users'\)\. Use update\(\)/,    "a stored row croaks");
+        like(dies { $viv->find_or_insert(by => ['email']) },                                  qr/Cannot call find_or_insert\(\) on a row that is already in the database \(table 'users'\)/, "for find_or_insert() too");
+        like(dies { $rows->vivify(users => {email => 'x@x'})->upsert(raw => 1) },             qr/^Unknown argument\(s\) to upsert\(\): raw\. It takes: by, read_back, retry, update at/,     "upsert() takes four options");
+        like(dies { $rows->vivify(users => {email => 'x@x'})->upsert(retry => -1) },          qr/'retry' must be a count of retries/,                                                        "retry is passed on");
+        like(dies { $rows->vivify(users => {email => 'x@x'})->find_or_insert(update => []) }, qr/^Unknown argument\(s\) to find_or_insert\(\): update\. It takes: by, read_back at/,         "find_or_insert() takes two");
+        like(dies { $rows->vivify(users => {email => 'x@x'})->upsert('by') },                 qr/Odd number of options to upsert\(\)/,                                                       "an odd list croaks");
 
         my $found = $rows->vivify(users => {email => 'rm@x', name => 'mine'});
         is($found->find_or_insert(by => ['email']),      exact_ref($found),          "find_or_insert() returns the row");
@@ -726,8 +785,8 @@ do_for_all_dbs {
             },
             "the transaction rolled back"
         );
-        like(dies { $lost->upsert(by => ['email']) },         qr/Cannot upsert the row: /,         "rolled-back row data croaks");
-        like(dies { $lost->find_or_insert(by => ['email']) }, qr/Cannot find_or_insert the row: /, "for find_or_insert() too");
+        like(dies { $lost->upsert(by => ['email']) },         qr/Cannot upsert the row: /,              "rolled-back row data croaks");
+        like(dies { $lost->find_or_insert(by => ['email']) }, qr/call find_or_insert\(\) on the row: /, "for find_or_insert() too");
     };
 
     subtest upsert_many => sub {
@@ -752,8 +811,13 @@ do_for_all_dbs {
         is($orm->upsert_many(users => [], by => ['email'], count => 1), 0, "or 0 with count");
         like(dies { $orm->upsert_many(users => [], by => ['name']) }, qr/needs 'by' to be the primary key or a unique key/, "an empty list still checks the by option");
 
-        like(dies { $orm->upsert_many(users => [{email => 'dup1@x', name => 'a'}, {email => 'dup2@x'}],              by => ['email']) }, qr/needs the same fields in every row, but the row at index 1 differs from the row at index 0/, "rows with different fields croak");
-        like(dies { $orm->upsert_many(users => [{email => 'dup1@x', name => 'a'}, {email => 'dup1@x', name => 'b'}], by => ['email']) }, qr/has the rows at index 0 and 1 with the same 'by' values/,                                    "a repeated key croaks");
+        like(dies { $orm->upsert_many(users => [{email => 'dup1@x', name => 'a'}, {email => 'dup2@x'}],              by => ['email']) }, qr/ needs the same fields in every row, but the row at index 1 lacks \(name\) at /, "rows with different fields croak");
+        like(dies { $orm->upsert_many(users => [{}],                                                                 by => ['email']) }, qr/^upsert_many\(\) into 'users' needs at least one field in each row/,             "so does a row without fields");
+        like(dies { $orm->upsert_many(users => [{email => 'dup1@x', name => 'a'}, {email => 'dup1@x', name => 'b'}], by => ['email']) }, qr/has the rows at index 0 and 1 with the same 'by' values/,                        "a repeated key croaks");
+
+        like(dies { $orm->upsert_many(users => [{email => 'dup1@x', name => 'a'}, {email => undef, name => 'b'}], by => ['email']) }, qr/needs a defined value that is not sql\(\) for each 'by' field: \(email\)/, "the 'by' values of every row are checked");
+        my @ids = ({email => 'dup1@x', id => 9001}, {email => 'dup2@x', id => sql('9002')});
+        like(dies { my $r = $orm->upsert_many(users => \@ids, by => ['email'], update => ['id']) }, qr/can set the primary key field 'id' with sql\(\) on a conflict only/, "and so is the key that each row sets");
         is($dbh->selectrow_array("SELECT COUNT(*) FROM users WHERE email LIKE 'dup%'"), 0, "nothing was written");
 
         my $cased = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, types => {users => {email => '+Upsert::Type::Email'}});

@@ -148,11 +148,12 @@ sub docker_db {
     $ENV{$_} //= $spec->{env}->{$_} for keys %{$spec->{env} // {}};
 
     # SQL Server 2025 sometimes crashes as it starts, more often when several start at once, so a server that stops
-    # before it answers gets a new container, up to 3 tries.
+    # before it answers gets a new container, up to 10 tries. Three in a row crashed now and then.
     my ($self, $why);
-    for my $try (1 .. 3) {
+    for my $try (1 .. 10) {
         ($self, $why) = _start($name, $spec, $lib);
         last if $self;
+        note "Try $try: $why";
     }
     skip_all $why unless $self;
 

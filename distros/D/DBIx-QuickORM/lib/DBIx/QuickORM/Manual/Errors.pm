@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Errors;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 =pod
 
@@ -40,7 +40,7 @@ documentation uses.
         # tell the user the address is taken
     }
 
-=head1 WHAT AN ERROR CARRIES
+=head1 THE ERROR OBJECT
 
     my $kind      = $err->kind;         # 'unique_violation'
     my $state     = $err->state;        # '23505', when the driver reports a SQLSTATE
@@ -50,25 +50,24 @@ documentation uses.
     my $message   = "$err";             # DBI's message
     my $retriable = $err->retriable;    # 0 here
 
-B<NOTES:>
+C<kind()> returns the same names on every database:
 
 =over 4
 
-=item 1.
+=item * C<deadlock>, C<serialization_failure>, C<lock_timeout> - Another attempt may work. C<retriable()> returns 1.
 
-C<kind()> returns one of these, the same on every database: C<unique_violation>, C<foreign_key_violation>, C<not_null_violation>, C<check_violation>, C<deadlock>, C<serialization_failure>, or C<lock_timeout>. It returns undef when the kind is unknown.
+=item * C<unique_violation>, C<foreign_key_violation>, C<not_null_violation>, C<check_violation> - Another attempt does not help. C<retriable()> returns 0.
 
-=item 2.
-
-C<retriable()> returns 1 for a deadlock, serialization failure, or lock timeout, 0 for the other kinds, and undef when the kind is unknown.
-
-=item 3.
-
-L<DBIx::QuickORM::Manual::Dialects/ERRORS> shows how each database reports these errors.
+=item * undef - Any other error. C<retriable()> returns undef too (L</"UNKNOWN ERRORS">).
 
 =back
 
+L<DBIx::QuickORM::Manual::Dialects/ERRORS> shows how each database reports
+these errors.
+
 =head1 THE ORM'S OWN ERRORS
+
+If the ORM itself refuses a call, the error is a plain string, not an object:
 
     my $croaked = !eval { $orm->insert(users => {nope => 1}); 1 };
     my $plain   = !ref($@);    # true: a plain string
@@ -79,14 +78,24 @@ B<NOTES:>
 
 =item 1.
 
-The ORM's own complaints are plain strings, not exception objects.
+A handle builds its SQL when it reads or writes, so a mistake that the ORM finds in C<limit()> or C<where()> shows up there. The last line of the error names that call, such as C<(from all() at app.pl line 8)>.
+
+=item 2.
+
+An error of the database names no line of your code. A misspelled field in C<where()> is such an error.
 
 =back
 
 =head1 UNKNOWN ERRORS
 
+C<kind()> returns undef for every error that is not in the list above:
+
     my $failed  = !eval { $orm->handle(\'SELECT * FROM no_such_table')->all; 1 };
     my $unknown = blessed($@) && !defined $@->kind;    # true for a missing table, a syntax error, or a lost connection
+
+If the connection was lost, later queries croak until you call C<reconnect()>,
+unless you passed C<ping_after> to C<new()>
+(L<DBIx::QuickORM::Manual::Background/LOST CONNECTIONS>).
 
 =head1 RETRYING
 
@@ -145,7 +154,7 @@ B<NOTES:>
 
 =item 1.
 
-If a statement fails, its transaction fails too, even when you catch the error. From then on, every statement croaks until you roll back, and calling C<commit()> rolls back and croaks.
+If a statement fails, its transaction fails too, even when you catch the error. From then on, every statement croaks until you roll back, and calling C<commit()> rolls back and croaks (L<DBIx::QuickORM::Manual::Transactions/"A FAILED STATEMENT">).
 
 =item 2.
 
@@ -157,11 +166,7 @@ Catch only the error you expect. A bare C<eval> swallows every error.
 
 =item 4.
 
-DuckDB has no savepoints, so the nested form croaks there.
-
-=item 5.
-
-See L<DBIx::QuickORM::Manual::Transactions/"A FAILED STATEMENT">.
+DuckDB and Exasol have no savepoints, so the nested form croaks there.
 
 =back
 

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Registry::Dialect;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak/;
 
@@ -12,16 +12,16 @@ use Carp qw/croak/;
 
 =head1 NAME
 
-DBIx::QuickORM::Registry::Dialect - The dialects QuickORM knows, by name, driver, ODBC name and dialect key.
+DBIx::QuickORM::Registry::Dialect - The list of dialects that QuickORM can use.
 
 =head1 DESCRIPTION
 
-The registry records each dialect's short name, the L<DBI> drivers and
-L<DBD::ODBC> database names it serves, and its dialect keys (see
+For each dialect, the registry holds its short name, its L<DBI> drivers, its
+L<DBD::ODBC> database names, and its dialect keys (see
 L<DBIx::QuickORM::Manual::Dialects/DIALECT KEYS>). C<for_name()> and
-C<for_dbh()> in L<DBIx::QuickORM::Dialect> ask it which class to build, and
-schema building asks it which dialect keys exist. To write a dialect, see
-L<DBIx::QuickORM::Manual::CustomDialect>.
+C<for_dbh()> in L<DBIx::QuickORM::Dialect> look up the dialect class here, and
+schema building checks dialect keys against the registry. To write a dialect,
+see L<DBIx::QuickORM::Manual::CustomDialect>.
 
 Each dialect module registers itself when it loads. All methods are class
 methods, and the registry is shared by the whole process.
@@ -134,7 +134,7 @@ sub register {
     my $self   = shift;
     my (%args) = @_;
     my @bad    = sort grep { !$REGISTER_ARGS{$_} } keys %args;
-    croak "register() got unknown argument(s): " . join(', ' => @bad) if @bad;
+    croak "register() got unknown argument(s): " . join(', ' => @bad) . ". It takes: " . join(', ' => sort keys %REGISTER_ARGS) if @bad;
     my $class = $args{package} // caller;
     croak "register() got '$class', which is not a dialect class. Call it from the dialect's package, or pass package => \$class" unless $class->can('db_type_keys');
 
@@ -191,7 +191,8 @@ sub load_core_dialects {
 
 =item $class = DBIx::QuickORM::Registry::Dialect->class_for_name($name)
 
-Returns the class registered under the dialect name, in any case, or undef.
+Returns the class registered under the dialect name, or undef. Upper and lower
+case do not matter.
 
     my $class = DBIx::QuickORM::Registry::Dialect->class_for_name('MariaDB');
     # 'DBIx::QuickORM::Dialect::MariaDB'
@@ -326,13 +327,13 @@ sub dialect_pairs {
             next;
         }
         croak "$what got '$key', which is not a dialect (" . join(', ' => $self->dialect_keys) . ")" . (%ok ? " or an option (" . join(', ' => sort keys %ok) . ")" : '') . ". If it is the key of a dialect of your own, load that dialect's module first" unless $REGISTRY{key}{$key};
-        croak "$what gives '$key' twice" if exists $sql{$key};
+        croak "$what has '$key' twice" if exists $sql{$key};
         my $type = ref($value);
         croak "$what: the '$key' entry must be SQL (a string or a reference to one)" . ($code ? ", a code reference," : '') . " or undef"
             unless !$type || $type eq 'SCALAR' || ($code && $type eq 'CODE');
         $sql{$key} = $value;
     }
-    croak "$what gives no dialect, only options" unless %sql;
+    croak "$what has only options and no SQL. Add a dialect => \$sql pair" unless %sql;
     return (\%sql, \%given);
 }
 

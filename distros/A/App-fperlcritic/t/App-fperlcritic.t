@@ -20,9 +20,11 @@ module is the whole library of Perl.
 
 use Test2::V1 -i;
 use Test2::Plugin::NoWarnings;
+use File::Temp   ();
 use IO::File     ();
 use Perl::Critic ();
 use PPI          ();
+use Time::HiRes  ();
 
 use App::fperlcritic;
 
@@ -54,6 +56,35 @@ subtest install => sub {
     }
 
     is( $violations->(), $before, 'the check with the speedups finds the same violations' );
+};
+
+subtest stamp => sub {
+    my $dir  = File::Temp->newdir;
+    my $file = "$dir/stamped";
+    is( App::fperlcritic::stamp($file), undef, 'a file that is not there has no stamp' );
+
+    my $write = sub {
+        my ( $path, $text ) = @_;
+        my $out = IO::File->new( $path, '>' ) or die "Cannot write $path: $!";
+        print {$out} $text;
+        $out->close;
+        return;
+    };
+    $write->( $file, 'one' );
+    my $first = App::fperlcritic::stamp($file);
+    ok( defined $first, 'a file has a stamp' );
+    is( App::fperlcritic::stamp($file), $first, 'which stays the same while the file does' );
+
+    $write->( $file, 'four' );
+    isnt( App::fperlcritic::stamp($file), $first, 'a write that changes the size changes it' );
+
+    my $same  = App::fperlcritic::stamp($file);
+    my $mtime = ( Time::HiRes::stat($file) )[9];
+    $write->( "$file.new", 'FOUR' );
+    rename "$file.new", $file or die "rename: $!";
+    Time::HiRes::utime( $mtime, $mtime, $file ) or die "utime: $!";
+    is( ( Time::HiRes::stat($file) )[9], $mtime, 'the replacement has the time of the file that it replaced' );
+    isnt( App::fperlcritic::stamp($file), $same, 'and a replace changes it, with the same size, even in the same second' );
 };
 
 done_testing;

@@ -56,6 +56,36 @@ my $db = docker_db('sqlserver');    # skips the test when the server cannot run
         is([$returning, $sql], [1, 'DELETE FROM "users" OUTPUT deleted."id" WHERE "id" = ?'], "writes return rows with OUTPUT");
     }
 
+    # upsert_value_sql, upsert_write_sql
+    {
+        my $table = {name => 'users', fields => {email => {}, name => {}}};
+        my $name  = $sqlserver->upsert_value_sql('name');    # _qorm_new."new name"
+        my ($head, $tail) = $sqlserver->upsert_write_sql($table, ['email', 'name'], ['(?, ?)'], ['email'], [['name', $name]]);
+        # $head:
+        # MERGE INTO "users" WITH (HOLDLOCK)
+        #     USING (VALUES (?, ?)) AS _qorm_new ("new email", "new name")
+        #     ON ("users"."email" = _qorm_new."new email")
+        #     WHEN MATCHED THEN UPDATE SET "name" = _qorm_new."new name"
+        #     WHEN NOT MATCHED THEN INSERT ("email", "name")
+        #         VALUES (_qorm_new."new email", _qorm_new."new name")
+        # $tail: ;
+
+        my ($same) = $sqlserver->upsert_write_sql($table, ['email'], ['(?)'], ['email'], []);
+        is($name, '_qorm_new."new name"', "the proposed value");
+        is(
+            $head,
+            join(
+                ' ',
+                'MERGE INTO "users" WITH (HOLDLOCK) USING (VALUES (?, ?)) AS _qorm_new ("new email", "new name") ON ("users"."email" = _qorm_new."new email")',
+                'WHEN MATCHED THEN UPDATE SET "name" = _qorm_new."new name"',
+                'WHEN NOT MATCHED THEN INSERT ("email", "name") VALUES (_qorm_new."new email", _qorm_new."new name")',
+            ),
+            "the MERGE"
+        );
+        is($tail, ';', "the end");
+        unlike($same, qr/WHEN MATCHED/, "nothing changes a stored row without updates");
+    }
+
     # lock_select_sql
     {
         my $sql = $sqlserver->lock_select_sql(posts => 'SELECT "id" FROM "posts" WHERE "views" > ?');
@@ -87,6 +117,13 @@ my $db = docker_db('sqlserver');    # skips the test when the server cannot run
         my $rows  = $sqlserver->insert_rows_limit;    # 1000
 
         is([$binds, $rows], [2000, 1000], "the limits");
+    }
+
+    # reruns_failed_statements
+    {
+        my $reruns = $sqlserver->reruns_failed_statements;    # 0
+
+        is($reruns, 0, "a statement that failed is not run again");
     }
 
     # limit_sql
@@ -202,16 +239,9 @@ my $db = docker_db('sqlserver');    # skips the test when the server cannot run
         is([$type, $check], ['nvarchar(5)', q{"mood" IN ('happy', 'sad')}], "a string with a check");
     }
 
-    # supports_temp_views
+    # temp_refused
     {
-        my $views = $sqlserver->supports_temp_views;    # 0
-
-        is($views, 0, "no temporary views");
-    }
-
-    # create_table_as_sql
-    {
-        my $ok = eval { $sqlserver->create_table_as_sql(busy => 'SELECT 1', temp => 1); 1 };    # croaks
+        my $ok = eval { $sqlserver->create_table_as_sql(busy => 'SELECT 1', temp => 1); 1 };    # croaks with the reason
 
         ok(!$ok, "no temporary tables");
     }
@@ -297,6 +327,43 @@ isa_ok($dialect, ['DBIx::QuickORM::Dialect::SQLServer'], "the dialect for DBD::O
     my $count = $orm->handle('users')->count;
 
     ok($count >= 0, "connected and queried");
+}
+
+# TABLES WITH TRIGGERS. The scan also finds the table of the next example.
+{
+    my $connect = sub { $db->connect };
+    $dbh->do('CREATE TABLE places (id int IDENTITY PRIMARY KEY, name nvarchar(50), loc geography, node hierarchyid)');
+    $dbh->do('CREATE TRIGGER users_upper ON users AFTER INSERT AS UPDATE users SET name = UPPER(name) WHERE id IN (SELECT id FROM inserted)');
+
+    my $orm = DBIx::QuickORM->new(
+        connect => $connect,
+        rescan  => 1,
+    );
+
+    is($orm->db_map->table_ref('users')->{triggers},          1,     "the scan finds the trigger");
+    is($orm->insert(users => {name => 'Bob'})->field('name'), 'BOB', "the row is read back after the trigger ran");
+}
+
+# GEOGRAPHY, GEOMETRY, AND HIERARCHYID FIELDS
+{
+    my $connect = sub { $db->connect };
+
+    my $orm = DBIx::QuickORM->new(
+        connect   => $connect,
+        auto_omit => {db_types => ['geography', 'geometry']},
+    );
+
+    # reading the row back would fetch loc
+    my $office = $orm->insert(places => {name => 'Office', loc => 'POINT(1 2)', node => '/1/2/'}, read_back => 'off');
+
+    my $text = $orm->handle('places')->where({name => 'Office'})->fields({
+        wkt  => \'loc.STAsText()',     # 'POINT (1 2)'
+        path => \'node.ToString()',    # '/1/2/'
+    })->only;
+
+    ok($office->field('id'), "the insert returns the row with its key");
+    is([$text->field('wkt'), $text->field('path')],                            ['POINT (1 2)', '/1/2/'], "the values as text");
+    is($orm->handle('places')->where({name => 'Office'})->only->field('node'), '5B40',                   "a plain read returns the hex of the path");
 }
 
 done_testing;

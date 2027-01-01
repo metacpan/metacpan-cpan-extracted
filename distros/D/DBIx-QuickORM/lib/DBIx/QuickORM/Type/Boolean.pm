@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::Boolean;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak/;
 use JSON::PP();
@@ -76,11 +76,16 @@ my %FALSE = map { $_ => 1 } ('0', 'f', 'false', '');
 
 =over 4
 
-=item $bool = $type->inflated_is_immutable_for_cache
+=item $bool = $type->inflate_on_each_read
 
-Returns true. Every read shares the two C<JSON::PP> values.
+Returns true, so a row converts the stored value on every read and caches
+nothing.
 
-    my $shared = DBIx::QuickORM::Type::Boolean->inflated_is_immutable_for_cache;    # 1
+    my $each = DBIx::QuickORM::Type::Boolean->inflate_on_each_read;    # 1
+
+B<NOTE:> C<inflated_is_immutable_for_cache()> returns false, although nothing
+changes a C<JSON::PP> boolean. If it returned true, the row would cache the
+value, which takes longer than converting it.
 
 =item $bool = $type->deflate_in_queries
 
@@ -93,8 +98,8 @@ is sent as 1 or 0.
 
 =cut
 
-sub inflated_is_immutable_for_cache { 1 }
-sub deflate_in_queries              { 1 }
+sub inflate_on_each_read { 1 }
+sub deflate_in_queries   { 1 }
 
 =pod
 

@@ -435,7 +435,10 @@ clean-local::
 
 clean: clean-local ## removes temporary build artifacts
 	$(NO_ECHO)rm -f $(CLEANFILES); \
-	find lib -name '*.pm' -delete
+	find lib -name '*.pm' ! -perm -u+w -delete; \
+	for f in $$(find lib -name '*.pm'); do \
+	  echo "WARNING: $$f was not removed because it has no $$f.in" >&2; \
+	done
 
 
 .PHONY: basedir

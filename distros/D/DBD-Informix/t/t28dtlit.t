@@ -1,13 +1,13 @@
 #!/usr/bin/perl
 #
-#   @(#)$Id: t28dtlit.t,v 2014.1 2014/04/21 06:38:37 jleffler Exp $
+# File:        t28dtlit.t
+# Description: Test for handling DATETIME literals in SQL statements
 #
-#   Test for handling DATETIME literals in SQL statements
-#
-#   Copyright 1998-99 Jonathan Leffler
-#   Copyright 2000    Informix Software Inc
-#   Copyright 2002-03 IBM
-#   Copyright 2013-14 Jonathan Leffler
+# Copyright 1998-1999 Jonathan Leffler
+# Copyright 2000      Informix Software Inc
+# Copyright 2002-2003 IBM
+# Copyright 2013-2014 Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 #
 # Note that DBD::Informix used to mangle a time such as '12:30:23' to '12??'
 # because dbd_ix_preparse() would treat the :30 as a positional parameter

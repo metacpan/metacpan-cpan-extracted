@@ -2,7 +2,7 @@ package DBIx::QuickORM::ORM;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak/;
 
@@ -93,39 +93,29 @@ B<NOTES:>
 
 =item 1.
 
-Arguments apply in this order, each overriding the ones before it: the C<orm> block's keywords, then C<override>, then the tables, then C<%args>.
+An argument to C<new()> overrides the same setting in the class. See L<DBIx::QuickORM::Manual::OrmClasses/PRECEDENCE> for the whole order, and for the arguments that are merged by table, field, or name.
 
 =item 2.
 
-C<types> merges per field, C<fks> merges per target table, and C<column_types> merges per common name.
+C<build_schema> assumes that no part of the schema exists yet. Croaks if a statement fails.
 
 =item 3.
 
-For C<omit>, C<default_fields>, C<pks>, and C<row_classes>, a later value for a table replaces the earlier value for that table. C<omit> and C<default_fields> are treated as one argument here, so setting either one for a table replaces both.
+A subclass does not inherit the blocks of its parent.
 
 =item 4.
 
-C<read_back> merges per key, where the keys are C<-default> and each table name. A plain mode counts as C<< {'-default' => $mode} >>, so it leaves the tables' own modes in place.
+Croaks in these cases:
 
-=item 5.
+=over 4
 
-C<time_zone> and C<tz> count as one argument.
+=item * The class has no C<orm> block of its own.
 
-=item 6.
+=item * A declared table is missing from the database, and is not C<elective>.
 
-C<build_schema> assumes that no part of the schema exists yet. Croaks if a statement fails.
+=item * A C<view> block has the name of a table, or a C<table> block has the name of a view.
 
-=item 7.
-
-Croaks if the class has no C<orm> block of its own. A subclass does not inherit its parent's specs.
-
-=item 8.
-
-Croaks when a declared table is missing from the database, unless it is elective.
-
-=item 9.
-
-Croaks if you give a C<view> block the name of a table, or give a C<table> block the name of a view.
+=back
 
 =back
 
@@ -133,39 +123,31 @@ Croaks if you give a C<view> block the name of a table, or give a C<table> block
 
 =cut
 
-my %TABLE_ARG = (
-    omit           => 'omit',
-    default_fields => 'default_fields',
-    types          => 'types',
-    fks            => 'fks',
-    pks            => 'pks',
-    row_class      => 'row_classes',
-    read_back      => 'read_back',
-);
-
-my %PER_TABLE = map { $_ => 1 } values %TABLE_ARG;
-my %DEFAULTS  = (read_back => 1);             # a plain mode is the -default
-my %PER_ENTRY = (types     => 1, fks => 1);
+# A table class's settings, each with the argument of new() that takes it by table.
+my %TABLE_ARG = (row_class => 'row_classes', map { $_ => $_ } qw/omit default_fields types fks pks read_back/);
 
 # The arguments merged by table, plus column_types, merged by common name.
-my %MERGED = (%PER_TABLE, column_types => 1);
+my %MERGED    = map { $_ => 1 } values(%TABLE_ARG), 'column_types';
+my %PER_ENTRY = (types => 1, fks => 1);    # merged within each table too
 
 sub new {
     my $class = shift;
-    my %args  = @_ == 1 && ref($_[0]) eq 'HASH' ? %{$_[0]} : @_;
+    my %args  = %{$class->_new_args(@_)};
     my $frame = delete($args{caller}) // [caller];
 
-    my $spec = DBIx::QuickORM::DSL->orm_spec($class) or croak "$class has no orm block. DBIx::QuickORM::ORM specs are not inherited";
+    my $spec = DBIx::QuickORM::DSL->orm_spec($class) or croak "$class has no orm block of its own. A class does not inherit the orm block of its parent class";
 
     my %orm      = %$spec;
     my $tables   = delete $orm{tables};
     my $override = {%{delete($orm{override}) // {}}};    # a copy: the spec's own hash stays as declared
 
-    my ($from_tables, $claimed, $elective, $kind, $ids) = $class->_table_args($tables);
+    my ($from_tables, $claimed, $ids) = $class->_table_args($tables);
 
     # Elective tables are collected from every source. An offline map has no entry for some tables, and those are
     # elective too: tables given as SQL, tables with no schema, and views built from handles that are not built yet.
-    my %elective = map { $_ => 1 } @$elective, @{delete($override->{elective}) // []}, @{$args{elective} // []};
+    my @given = (delete($override->{elective}) // (), $args{elective} // ());
+    croak "'elective' must be an arrayref of table names" if grep { ref($_) ne 'ARRAY' } @given;
+    my %elective = map { $_ => 1 } (grep { DBIx::QuickORM::DSL->table_spec($claimed->{$_})->{elective} } keys %$claimed), map { @$_ } @given;
     if (my $offline = $args{_offline}) {
         $elective{$_} = 1 for grep { !$offline->{db_map}->table($_) } keys %$claimed;
     }
@@ -173,12 +155,11 @@ sub new {
     # deploy is the name v0.000037 shipped, kept as an alias
     my $build = delete $args{deploy};
     $build = 1 if delete $args{build_schema};
-    my @classes = @$ids;
     # Returns the types that the table classes' columns declare, as {table => {column => type}}. This is a code
     # reference because reading them runs the schema blocks, which must wait until the ORM sets up its map.
     $args{_declared_types} = sub {
         my %types;
-        for my $schema (map { DBIx::QuickORM::DSL->table_schema($_) // () } @classes) {
+        for my $schema (map { DBIx::QuickORM::DSL->table_schema($_) // () } @$ids) {
             $types{$schema->{name}}->{$_->{name}} = $_->{type} for grep { defined($_->{type}) && !exists($_->{sql}) } @{$schema->{spec} ? $schema->{spec}->{columns} : []};
         }
         return \%types;
@@ -188,7 +169,7 @@ sub new {
         $args{_build_schema} = sub {
             my ($dbh, $orm, $settings) = @_;
             my $dialect = DBIx::QuickORM::Dialect->for_dbh($dbh, $settings->{dialect});
-            $class->_run_statements($dbh, $dialect, $class->_build_statements($dialect, \@classes, undef, column_types => $orm->column_types));
+            $class->_run_statements($dbh, $dialect, $class->_schema_process($dialect, $ids, undef, column_types => $orm->column_types)->statements);
         };
     }
     # Checks that each table claimed by the classes is in the map, declared with the right kind (table or view). The ORM
@@ -199,11 +180,11 @@ sub new {
             my $record = $map->table_ref($table);
             unless ($record) {
                 next if $elective{$table};
-                croak "$claimed->{$table} names the table '$table', which is not in the database map";
+                croak "$claimed->{$table} names the table '$table', which is not in the database map. Create it in the database, or mark it 'elective' if it may be missing. If your ORM class has a schema, pass build_schema => 1 to build it in an empty database";
             }
-            my $is = $record->{view} ? 'view' : 'table';
-            next if $is eq $kind->{$table};
-            croak "$claimed->{$table} declares '$table' with '$kind->{$table}', but it is a $is. Declare it with '$is'";
+            my $is   = $record->{view} ? 'view' : 'table';
+            my $kind = DBIx::QuickORM::DSL->table_spec($claimed->{$table})->{kind};
+            croak "$claimed->{$table} declares '$table' with '$kind', but it is a $is. Declare it with '$is'" unless $is eq $kind;
         }
     };
 
@@ -264,17 +245,15 @@ my %OFFLINE_ARGS = map { $_ => 1 } qw/dialect version/;
 
 sub offline {
     my $class = shift;
-    my $frame = [caller];
     my $orm;
-    eval { $orm = $class->_offline("$class->offline()", @_); 1 } or rethrow_at($frame, "$class->offline()", $@);
+    eval { $orm = $class->_offline("$class->offline()", @_); 1 } or rethrow_at([caller], "$class->offline()", $@);
     return $orm;
 }
 
 sub db_map_from_schema {
     my $class = shift;
-    my $frame = [caller];
     my $map;
-    eval { $map = $class->_offline("$class->db_map_from_schema()", @_)->db_map; 1 } or rethrow_at($frame, "$class->db_map_from_schema()", $@);
+    eval { $map = $class->_offline("$class->db_map_from_schema()", @_)->db_map; 1 } or rethrow_at([caller], "$class->db_map_from_schema()", $@);
     return $map;
 }
 
@@ -282,18 +261,16 @@ sub _offline {
     my $class = shift;
     my ($what, %args) = @_;
     my @bad = sort grep { !$OFFLINE_ARGS{$_} } keys %args;
-    croak "$what got unknown argument(s): " . join(', ' => @bad) if @bad;
+    croak "$what got unknown argument(s): " . join(', ' => @bad) . ". It takes: " . join(', ' => sort keys %OFFLINE_ARGS) if @bad;
     croak "$what needs the 'dialect'" unless defined $args{dialect};
 
-    my $spec    = DBIx::QuickORM::DSL->orm_spec($class) or croak "$class has no orm block";
-    my %given   = $class->_spec_args;
     my $dialect = DBIx::QuickORM::Dialect->for_name($args{dialect}, $args{version});
-    my $build   = $class->_schema_process($dialect, [$class->_table_ids($spec->{tables})], undef, column_types => $given{column_types});
-    my $tables  = $build->map_tables;
+    my ($build, $ids) = $class->_spec_process($dialect);
+    my $tables = $build->map_tables;
 
     # Find the tables and views missing from the map: those given as SQL, and tables with a table class but no schema.
     my %raw = map { $_->{name} => 'sql' } grep { !$tables->{$_->{name}} } @{$build->tables};
-    for my $table_class ($class->_table_ids($spec->{tables})) {
+    for my $table_class (@$ids) {
         my $name = DBIx::QuickORM::DSL->table_spec($table_class)->{name};
         $raw{$name} //= 'none' unless $tables->{$name};
     }
@@ -344,10 +321,9 @@ my %BUILD_SQL_ARGS = map { $_ => 1 } qw/dialect version tables pretty/;
 
 sub build_sql {
     my $class = shift;
-    my $frame = [caller];
     my $list  = wantarray;    # an eval block has its own context
     my @out;
-    eval { @out = $class->_build_sql($list, @_); 1 } or rethrow_at($frame, "$class->build_sql()", $@);
+    eval { @out = $class->_build_sql($list, @_); 1 } or rethrow_at([caller], "$class->build_sql()", $@);
     return $list ? @out : $out[0];
 }
 
@@ -355,13 +331,11 @@ sub _build_sql {
     my $class = shift;
     my ($list, %args) = @_;
     my @bad = sort grep { !$BUILD_SQL_ARGS{$_} } keys %args;
-    croak "build_sql() got unknown argument(s): " . join(', ' => @bad) if @bad;
+    croak "build_sql() got unknown argument(s): " . join(', ' => @bad) . ". It takes: " . join(', ' => sort keys %BUILD_SQL_ARGS) if @bad;
     croak "build_sql() needs the 'dialect' to write for" unless defined $args{dialect};
 
-    my $spec    = DBIx::QuickORM::DSL->orm_spec($class) or croak "$class has no orm block";
-    my %given   = $class->_spec_args;
     my $dialect = DBIx::QuickORM::Dialect->for_name($args{dialect}, $args{version});
-    my $build   = $class->_schema_process($dialect, [$class->_table_ids($spec->{tables})], $args{tables}, pretty => $args{pretty}, column_types => $given{column_types});
+    my ($build) = $class->_spec_process($dialect, $args{tables}, pretty => $args{pretty});
     my @groups  = $build->groups;
     return map { @$_ } @groups if $list;
     return join '' => map { "$_;\n" } map { @$_ } @groups unless $args{pretty};
@@ -410,7 +384,7 @@ B<NOTES:>
 
 =item 1.
 
-MySQL and MariaDB use an C<ENUM(...)> column type, and SQLite uses a C<CHECK>, so they have no enum statements.
+Only PostgreSQL and DuckDB have statements that create an enum. MySQL and MariaDB use an C<ENUM(...)> column type. SQLite, Oracle, SQL Server, and Firebird use a C<CHECK>. Exasol has no enum types and no check constraints, so C<enum_sql()> croaks there if a column uses an enum.
 
 =item 2.
 
@@ -426,10 +400,9 @@ my %ENUM_SQL_ARGS = map { $_ => 1 } qw/dialect version/;
 
 sub enum_sql {
     my $class = shift;
-    my $frame = [caller];
     my $list  = wantarray;    # an eval block has its own context
     my @out;
-    eval { @out = $class->_enum_sql($list, @_); 1 } or rethrow_at($frame, "$class->enum_sql()", $@);
+    eval { @out = $class->_enum_sql($list, @_); 1 } or rethrow_at([caller], "$class->enum_sql()", $@);
     return $list ? @out : $out[0];
 }
 
@@ -437,13 +410,11 @@ sub _enum_sql {
     my $class = shift;
     my ($list, %args) = @_;
     my @bad = sort grep { !$ENUM_SQL_ARGS{$_} } keys %args;
-    croak "enum_sql() got unknown argument(s): " . join(', ' => @bad) if @bad;
+    croak "enum_sql() got unknown argument(s): " . join(', ' => @bad) . ". It takes: " . join(', ' => sort keys %ENUM_SQL_ARGS) if @bad;
     croak "enum_sql() needs the 'dialect' to write for" unless defined $args{dialect};
 
-    my $spec    = DBIx::QuickORM::DSL->orm_spec($class) or croak "$class has no orm block";
-    my %given   = $class->_spec_args;
-    my $dialect = DBIx::QuickORM::Dialect->for_name($args{dialect}, $args{version});
-    my @sql     = $class->_schema_process($dialect, [$class->_table_ids($spec->{tables})], undef, column_types => $given{column_types})->enum_statements;
+    my ($build) = $class->_spec_process(DBIx::QuickORM::Dialect->for_name($args{dialect}, $args{version}));
+    my @sql = $build->enum_statements;
     return @sql if $list;
     return join '' => map { "$_;\n" } @sql;
 }
@@ -500,8 +471,7 @@ my %CONNECT_ARGS = map { $_ => 1 } qw/dbh connect credentials/;
 
 sub build_schema {
     my $class = shift;
-    my $frame = [caller];
-    eval { $class->_build_schema(@_); 1 } or rethrow_at($frame, "$class->build_schema()", $@);
+    eval { $class->_build_schema(@_); 1 } or rethrow_at([caller], "$class->build_schema()", $@);
     return;
 }
 
@@ -512,43 +482,32 @@ sub _build_schema {
     my @bad     = sort grep { !$CONNECT_ARGS{$_} } keys %args;
     croak "build_schema() takes only a connection form (dbh, connect, or credentials) and 'dialect', got: " . join(', ' => @bad) if @bad;
 
-    my $spec        = DBIx::QuickORM::DSL->orm_spec($class) or croak "$class has no orm block";
-    my ($connector) = $class->_connector_for({%args});
-    my $dbh         = $connector->();
-    my %given       = $class->_spec_args;
+    my $connector = $class->_connector_for({%args});
+    my $dbh       = $connector->();
     $dialect = DBIx::QuickORM::Dialect->for_dbh($dbh, $dialect);
-    $dialect->_init_text($dbh);
-    $class->_run_statements($dbh, $dialect, $class->_build_statements($dialect, [$class->_table_ids($spec->{tables})], undef, column_types => $given{column_types}));
+    my ($build) = $class->_spec_process($dialect);
+    $class->_run_statements($dbh, $dialect, $build->statements);
     return;
 }
 
+# Returns the arguments for new() that the table classes give, the table class that names each table, and all the table
+# classes in order.
 sub _table_args {
     my $class = shift;
     my ($tables) = @_;
 
-    my (%args, %claimed, @elective, %kind);
-    my @ids = $class->_table_ids($tables);
+    my (%args, %claimed);
+    my @ids = (DBIx::QuickORM::DSL->orm_tables($class), $class->_table_classes($tables));
     for my $table_class (@ids) {
         my $spec = DBIx::QuickORM::DSL->table_spec($table_class);
         my $name = $spec->{name};
 
         croak "Both $claimed{$name} and $table_class name the table '$name'" if $claimed{$name};
         $claimed{$name} = $table_class;
-        push @elective => $name if $spec->{elective};
-        $kind{$name} = $spec->{kind} // 'table';
-
-        for my $key (keys %TABLE_ARG) {
-            $args{$TABLE_ARG{$key}}->{$name} = $spec->{$key} if exists $spec->{$key};
-        }
+        $args{$TABLE_ARG{$_}}->{$name} = $spec->{$_} for grep { exists $spec->{$_} } keys %TABLE_ARG;
     }
 
-    return (\%args, \%claimed, \@elective, \%kind, \@ids);
-}
-
-sub _table_ids {
-    my $class = shift;
-    my ($tables) = @_;
-    return (DBIx::QuickORM::DSL->orm_tables($class), $class->_table_classes($tables));
+    return (\%args, \%claimed, \@ids);
 }
 
 sub _table_classes {
@@ -578,11 +537,6 @@ sub _table_classes {
     return grep { DBIx::QuickORM::DSL->table_spec($_) } @classes;
 }
 
-sub _build_statements {
-    my $class = shift;
-    return $class->_schema_process(@_)->statements;
-}
-
 sub _schema_process {
     my $class = shift;
     my ($dialect, $table_classes, $only, %opts) = @_;
@@ -594,7 +548,7 @@ sub _schema_process {
             my $e = $_;
             grep { !defined $e->{sql}->{$_} } keys %{$e->{sql}}
         } @$entries;
-        croak "$table_class gives " . join(', ' => map { "$_ => undef" } @skips) . ", which builds without its table there, so it must say 'elective'"
+        croak "$table_class has no SQL for a database (" . join(', ' => map { "$_ => undef" } @skips) . "), so its table or view is not created there. Mark it 'elective'"
             if @skips && !DBIx::QuickORM::DSL->table_spec($table_class)->{elective};
         push @tables => $schema;
     }
@@ -602,7 +556,7 @@ sub _schema_process {
     croak "$class has no schema. Its orm block has no 'schema' block, and no table or view has a 'schema' block or 'schema_sql'" unless @tables || $orm;
     if ($only) {
         my %have = map { $_->{name} => 1 } @tables;
-        $have{$_} or croak "build_sql() lists the table '$_', which $class defines no schema for" for @$only;
+        $have{$_} or croak "$class defines no schema for the table '$_'" . (%have ? ". It defines a schema for: " . join(', ' => sort keys %have) : '') for @$only;
         my %want = map { $_ => 1 } @$only;
         @tables = grep { $want{$_->{name}} } @tables;
     }
@@ -612,14 +566,15 @@ sub _schema_process {
     return DBIx::QuickORM::Process::BuildSchema->new(dialect => $dialect, tables => \@tables, types => $class, namespace => $class, orm => $orm, pretty => $opts{pretty}, column_types => $opts{column_types});
 }
 
-# The arguments given by the orm block and the table classes, for the class methods that build without an ORM.
-sub _spec_args {
-    my $class         = shift;
-    my %orm           = %{DBIx::QuickORM::DSL->orm_spec($class)};
-    my $tables        = delete $orm{tables};
-    my $override      = delete($orm{override}) // {};
-    my ($from_tables) = $class->_table_args($tables);
-    return $class->_merge(\%orm, $override, $from_tables);
+# For the class methods that build without an ORM. Returns the Process::BuildSchema for what the orm block and the table
+# classes give, limited to the tables in @$only when given, and an arrayref of the table classes.
+sub _spec_process {
+    my $class = shift;
+    my ($dialect, $only, %opts) = @_;
+    my $spec  = DBIx::QuickORM::DSL->orm_spec($class) or croak "$class has no orm block";
+    my %given = $class->_merge($spec, $spec->{override} // {});
+    my $ids   = ($class->_table_args($spec->{tables}))[-1];
+    return ($class->_schema_process($dialect, $ids, $only, %opts, column_types => $given{column_types}), $ids);
 }
 
 sub _run_statements {
@@ -628,6 +583,7 @@ sub _run_statements {
     # The error is rethrown below, naming the statement: DBI printing it too only doubles it.
     local $dbh->{PrintError} = 0;
     local $dbh->{RaiseError} = 1;
+    $dialect->_init_text($dbh);
     my $failed;
     my $ok = eval {
         for my $sql (@sql) {
@@ -658,25 +614,21 @@ sub _merge {
     for my $args (@_) {
         delete @merged{qw/time_zone tz/} if grep { exists $args->{$_} } qw/time_zone tz/;
 
+        # Only one of these two applies to a table, so either one replaces what an earlier source gives for both.
         my @named = map { ref($args->{$_}) eq 'HASH' ? keys %{$args->{$_}} : () } qw/omit default_fields/;
-        for my $key (grep { ref($merged{$_}) eq 'HASH' } qw/omit default_fields/) {
-            my %kept = %{$merged{$key}};
-            delete @kept{@named};
-            $merged{$key} = \%kept;
-        }
+        delete @{$merged{$_}}{@named} for grep { ref($merged{$_}) eq 'HASH' } qw/omit default_fields/;
 
         for my $key (keys %$args) {
-            my ($have, $new) = ($merged{$key}, $args->{$key});
-            $new = {'-default' => $new} if $DEFAULTS{$key} && ref($new) ne 'HASH';
-            unless ($MERGED{$key} && ref($have) eq 'HASH' && ref($new) eq 'HASH') { $merged{$key} = $new; next }
+            my $new = $args->{$key};
+            $new = {'-default' => $new} if $key eq 'read_back' && ref($new) ne 'HASH';
+            unless ($MERGED{$key} && ref($new) eq 'HASH') { $merged{$key} = $new; next }
 
-            my %both = (%$have, %$new);
-            if ($PER_ENTRY{$key}) {
-                for my $table (grep { ref($have->{$_}) eq 'HASH' && ref($new->{$_}) eq 'HASH' } keys %$new) {
-                    $both{$table} = {%{$have->{$table}}, %{$new->{$table}}};
-                }
+            my $have = ref($merged{$key}) eq 'HASH' ? $merged{$key} : {};
+            $merged{$key} = {%$have, %$new};
+            next unless $PER_ENTRY{$key};
+            for my $table (grep { ref($have->{$_}) eq 'HASH' && ref($new->{$_}) eq 'HASH' } keys %$new) {
+                $merged{$key}->{$table} = {%{$have->{$table}}, %{$new->{$table}}};
             }
-            $merged{$key} = \%both;
         }
     }
 

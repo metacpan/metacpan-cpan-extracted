@@ -48,7 +48,7 @@ do_for_all_dbs {
         my $members = $orm->handle('orgs')->find(1)->follow_fk('users');
         is($members->state,                              'multi', "A link back from another table's key is multi");
         is([sort map { $_->field('id') } $members->all], [1, 2],  "and finds the rows pointing here");
-        like(dies { $members->only }, qr/^only\(\) cannot be used on a multi-row iterator/, "only croaks under multi");
+        like(dies { $members->only }, qr/^only\(\) does not work here, because this link can lead to many rows\. Use first\(\) or all\(\)/, "only croaks under multi");
 
         is($two->follow_fk('badges')->state, 'multi', "multi when the other side is not unique");
         my $profile = $two->follow_fk('profiles');
@@ -86,6 +86,31 @@ do_for_all_dbs {
         is($h->where,               {'orgs.id' => 1}, "A link field missing from the row data is fetched first");
         is($h->only->field('name'), 'acme',           "and followed");
         like(dies { $orm->follow_fk(users => {id => 99}, 'orgs') }, qr/^Cannot follow the foreign key: the row is no longer in the table 'users'/, "a row that is gone croaks");
+
+        is($orm->vivify(users => {name => 'x'})->follow_fk('orgs')->only,            undef, "A row from vivify() without the link field finds nothing");
+        is($orm->vivify(users => {id   => 2, name => 'x'})->follow_fk('orgs')->only, undef, "nor does it use the stored row with the same key");
+    };
+
+    # The map holds one schema. This schema has a table 'users' too, which the foreign key does not mean.
+    subtest other_schema => sub {
+        my $family = $set->{family};
+        skip_all "$family has no foreign keys to another schema" unless $family =~ m/^(?:PostgreSQL|MySQL|MariaDB)\z/;
+
+        $dbh->do($_)
+            for (
+            ($family eq 'PostgreSQL' ? 'CREATE SCHEMA ff_auth' : 'CREATE DATABASE ff_auth'),
+            "CREATE TABLE ff_auth.users (id INTEGER NOT NULL PRIMARY KEY, name VARCHAR(20))",
+            "CREATE TABLE sessions (id INTEGER NOT NULL PRIMARY KEY, user_id INTEGER, org_id INTEGER, FOREIGN KEY (user_id) REFERENCES ff_auth.users(id), FOREIGN KEY (org_id) REFERENCES orgs(id))",
+            "INSERT INTO ff_auth.users VALUES (1, 'admin')",
+            "INSERT INTO sessions VALUES (7, 1, 1)",
+            );
+
+        my $scanned = DBIx::QuickORM->new(connect => sub { $db->connect }, rescan => 1);
+        is($scanned->db_map->table_ref('sessions')->{fk}, {orgs => [{org_id => 'id'}]}, "The scan leaves out a foreign key to another schema");
+        like(dies { $scanned->find(sessions => 7)->follow_fk('users') }, qr/^There is no foreign key between 'sessions' and 'users'/, "so following it croaks");
+
+        my $linked = DBIx::QuickORM->new(connect => sub { $db->connect }, fks => {sessions => {users => [{user_id => 'id'}]}});
+        is($linked->find(sessions => 7)->follow_fk('users')->only->field('name'), 'u1', "fks can still link to this schema's table");
     };
 
     subtest via => sub {

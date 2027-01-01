@@ -1,11 +1,7 @@
-# @(#)$Id: MANIFEST,v 2018.2 2018/05/11 22:20:21 jleffler Exp $
-# MANIFEST for Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
+# MANIFEST for DBD::Informix - Informix Database Driver for Perl DBI
 Announce
 BugReport
 ChangeLog
-DBD-Informix.jdc
-DBD-Informix.msd
-DBD-Informix.nmd
 Informix.h
 Informix.pm
 Informix.xs
@@ -18,29 +14,19 @@ Notes/FAQ
 Notes/Working.Versions
 Notes/bug.reports
 Notes/environment.variables
-Notes/eprintf
-Notes/hpux
-Notes/hpux-gcc-build.sh
-Notes/linux
 Notes/load.unload
 Notes/nonroot.install
 Notes/olipcshm
-Notes/static.build
 Notes/web.servers
-README
+README.md
 Release.Checklist
 TODO
-bug-lvcnn.ec
-bug-lvcnn.pl
 dbdattr.ec
 dbdimp.ec
 dbdimp.h
 dbdixmap.h
 debug.h
 dumpesql.h
-eprintf.c
-esql5_00.h
-esql7_20.h
 esql_ius.h
 esqlbasic.ec
 esqlc.h
@@ -83,10 +69,10 @@ lib/DBD/Informix/TestHarness.pm
 lib/DBD/Informix/TypeInfo.pm
 link.c
 link.h
-mknmd.sh
 odbctype.c
 odbctype.h
-prodverstamp.sh
+posixver.h
+#prodverstamp.sh
 setminref.pl
 setperl.pl
 sqltoken.c
@@ -145,7 +131,7 @@ t/t76blob.t
 t/t77varchar.t
 t/t78varchar.t
 t/t90ius.t
-t/t91udts.t
+#t/t91udts.t
 t/t92rows.t
 t/t93lvarchar.t
 t/t94bool.t

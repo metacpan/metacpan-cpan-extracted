@@ -89,7 +89,9 @@ do_for_all_dbs {
         my $generic = DBIx::QuickORM::Dialect->for_dbh($dbh, $GENERIC);
         isa_ok($generic, [$GENERIC], "the given class");
         is(shape($generic->scan($dbh)), shape($native->scan($dbh)), "The scan matches the scan of the database's own dialect");
-        is($generic->quote_char,        $native->quote_char,        "The quote character comes from the driver");
+        # DBD::SQLite reports a double quote. The SQLite dialect uses a backtick.
+        my $quote = $family eq 'SQLite' ? '"' : $native->quote_char;
+        is($generic->quote_char, $quote, "The quote character comes from the driver");
         ok($generic->server_version, "The server version comes from the driver");
         isnt($generic->scan_cache_key($dbh, 'x'), $native->scan_cache_key($dbh, 'x'), "The two dialects do not share cached scans") if defined $generic->scan_cache_key($dbh, 'x');
     };
@@ -155,6 +157,47 @@ do_for_all_dbs {
 
         my $post = $orm->insert(posts => {user_id => $ann->field('id'), title => 'Hi'});
         is($post->follow_fk('users')->one->field('name'), 'Anne', "A foreign key is followed");
+    };
+
+    subtest insert_many => sub {
+        my $orm    = $orm->(savepoints => 1);
+        my $dbh    = $orm->connection->dbh;
+        my $labels = sub { [map { $_->field('label') } $orm->handle('codes')->where({code => {-like => $_[0]}})->order_by('code')->all] };
+
+        my @prepared;
+        {
+            local $dbh->{Callbacks} = {prepare => sub { push @prepared => $_[1]; return }};
+            is($orm->insert_many(codes => [map { {code => "many$_", label => "L$_"} } 1 .. 5], count => 1), 5, "insert_many() counts its rows");
+        }
+        is(scalar(grep { m/^INSERT/ } @prepared), 1,                      "which share one prepared statement");
+        is($labels->('many%'),                    [map { "L$_" } 1 .. 5], "and each row has its own values");
+
+        # The third row repeats a key. The transaction around a failed one goes on.
+        my @rows = map { {code => $_, label => 'new'} } qw/new1 new2 many3 new4/;
+        for my $savepoint (1, 0) {
+            my %opts = (count => 1, savepoint => $savepoint);
+            my $error;
+            $orm->txn(sub {
+                $orm->insert(codes => {code => "around$savepoint.1", label => 'before'});
+                $error = dies {
+                    $orm->txn(sub { $orm->insert_many(codes => \@rows, %opts) })
+                };
+                $orm->insert(codes => {code => "around$savepoint.2", label => 'after'});
+            });
+            isa_ok($error, ['DBIx::QuickORM::Exception::DB'], "savepoint => $savepoint: the error of a repeated key");
+            like($error->errstr, qr/unique|duplicate/i, "names its cause");
+            is($labels->("around$savepoint%"), ['before', 'after'], "and the rows around the failed call are stored");
+        }
+        like(
+            dies {
+                $orm->txn(sub {
+                    eval { $orm->insert_many(codes => \@rows, count => 1, savepoint => 0) };
+                })
+            },
+            qr/^The transaction .* was rolled back instead of committed, since a statement in it failed\.\s+The failure: .*(?:unique|duplicate)/is,
+            "A transaction that goes on without a savepoint says why it failed"
+        );
+        is($labels->('new%'), [], "No row of a failed call is stored");
     };
 
     subtest datetime => sub {

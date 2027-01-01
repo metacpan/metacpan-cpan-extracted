@@ -52,6 +52,11 @@ typedef struct _ISET
 	I32 buckets, elems;
         SV* is_weak;
         HV* flat;
+        UV gen; /* bumped on every modification, see _generation */
+        SV* keyfn; /* optional key function for reference members */
+        HV* keys;  /* key => referent address, with keyfn */
+        HV* addrs; /* referent address => key, with keyfn */
+        SV* iter;  /* remaining members of ->each, an array ref */
 } ISET;
 
 #ifdef USE_ITHREADS
@@ -87,6 +92,56 @@ START_MY_CXT
                : iset_insert_scalar(s, item) )
 
 int iset_remove_one(ISET* s, SV* el, int spell_in_progress);
+
+/* the key of the reference member rv by the set's key function, mortal */
+SV* iset_key(ISET* s, SV* rv)
+{
+	dSP;
+	SV* key;
+	int count;
+
+	ENTER;
+	SAVETMPS;
+	PUSHMARK(SP);
+	XPUSHs(rv);
+	PUTBACK;
+	count = call_sv(s->keyfn, G_SCALAR);
+	SPAGAIN;
+	key = count ? POPs : &PL_sv_undef;
+	key = SvOK(key) ? newSVsv(key) : NULL;
+	PUTBACK;
+	FREETMPS;
+	LEAVE;
+	if (!key)
+		Perl_croak(aTHX_ "Set::Object key function returned undef");
+	return sv_2mortal(key);
+}
+
+void iset_remember_key(ISET* s, SV* el, SV* key)
+{
+	hv_store_ent(s->keys, key, newSViv(PTR2IV(el)), 0);
+	hv_store(s->addrs, (char*)&el, sizeof(el), newSVsv(key), 0);
+}
+
+void iset_forget_key(ISET* s, SV* el)
+{
+	SV* key;
+	if (!s->keyfn)
+		return;
+	key = hv_delete(s->addrs, (char*)&el, sizeof(el), 0);
+	if (key)
+		hv_delete_ent(s->keys, key, G_DISCARD, 0);
+}
+
+/* the referent of the member with the same key as rv, or NULL */
+SV* iset_keyed_referent(ISET* s, SV* rv)
+{
+	HE* he;
+	if (!s->keyfn || !HvKEYS(s->keys))
+		return NULL;
+	he = hv_fetch_ent(s->keys, iset_key(s, rv), 0, 0);
+	return he ? INT2PTR(SV*, SvIV(HeVAL(he))) : NULL;
+}
 
 
 int insert_in_bucket(BUCKET* pb, SV* sv)
@@ -127,10 +182,19 @@ int insert_in_bucket(BUCKET* pb, SV* sv)
 	return 1;
 }
 
+/* hash key of a (get-magic'ed) scalar member. A negative length marks a
+   UTF-8 key for the hv_* API, so that equal strings are equal keys
+   regardless of their internal encoding. */
+#define ISET_KEY(sv, key, klen) STMT_START {			\
+    STRLEN len_;						\
+    key = SvPV_nomg(sv, len_);					\
+    klen = SvUTF8(sv) ? -(I32)len_ : (I32)len_;			\
+  } STMT_END
+
 int iset_insert_scalar(ISET* s, SV* sv)
 {
-  STRLEN len;
-  char* key = 0;
+  I32 klen;
+  const char* key;
 
   if (!s->flat) {
     IF_INSERT_DEBUG(_warn("iset_insert_scalar(%p): creating scalar hash", s));
@@ -140,17 +204,18 @@ int iset_insert_scalar(ISET* s, SV* sv)
   if (!SvOK(sv))
      return 0;
 
-  key = SvPV(sv, len);
-  IF_INSERT_DEBUG(_warn("iset_insert_scalar(%p): sv (%p, rc = %d, str= '%s')!", s, sv, SvREFCNT(sv), SvPV_nolen(sv)));
+  ISET_KEY(sv, key, klen);
+  IF_INSERT_DEBUG(_warn("iset_insert_scalar(%p): sv (%p, rc = %d, str= '%s')!", s, sv, SvREFCNT(sv), key));
 
   THR_LOCK;
-  if (!hv_exists(s->flat, key, len)) {
-    if (!hv_store(s->flat, key, len, &PL_sv_undef, 0)) {
+  if (!hv_exists(s->flat, key, klen)) {
+    if (!hv_store(s->flat, key, klen, &PL_sv_undef, 0)) {
       THR_UNLOCK;
       _warn("hv store failed[?] set=%p", s);
     } else {
       THR_UNLOCK;
     }
+    ++s->gen;
     IF_INSERT_DEBUG(_warn("iset_insert_scalar(%p): inserted OK!", s));
     return 1;
   }
@@ -163,8 +228,8 @@ int iset_insert_scalar(ISET* s, SV* sv)
 
 int iset_remove_scalar(ISET* s, SV* sv)
 {
-  STRLEN len;
-  char* key = 0;
+  I32 klen;
+  const char* key;
 
   if (!s->flat || !HvKEYS(s->flat)) {
     //IF_REMOVE_DEBUG(_warn("iset_remove_scalar(%p):'%s' (no hash)", s, SvPV_nolen(sv)));
@@ -180,11 +245,12 @@ int iset_remove_scalar(ISET* s, SV* sv)
 			, PERL_GET_CONTEXT
 #endif
 			));
-  key = SvPV(sv, len);
+  ISET_KEY(sv, key, klen);
 
   THR_LOCK;
-  if ( hv_delete(s->flat, key, len, 0) ) {
+  if ( hv_delete(s->flat, key, klen, G_DISCARD) ) {
     THR_UNLOCK;
+    ++s->gen;
     IF_REMOVE_DEBUG(_warn("iset_remove_scalar(%p): deleted key '%s'", s, key));
     return 1;
 
@@ -199,9 +265,10 @@ int iset_remove_scalar(ISET* s, SV* sv)
 bool iset_includes_scalar(ISET* s, SV* sv)
 {
   if (s->flat && HvKEYS(s->flat)) {
-    STRLEN len;
-    char* key = SvPV(sv, len);
-    return hv_exists(s->flat, key, len);
+    I32 klen;
+    const char* key;
+    ISET_KEY(sv, key, klen);
+    return hv_exists(s->flat, key, klen);
   }
   else {
     return 0;
@@ -214,10 +281,17 @@ int iset_insert_one(ISET* s, SV* rv)
 {
 	I32 hash, index;
 	SV* el;
+	SV* key = NULL;
 	int ins = 0;
 
 	if (!SvROK(rv))
 	    Perl_croak(aTHX_ "Tried to insert a non-reference into a Set::Object");
+
+	if (s->keyfn) {
+		key = iset_key(s, rv);
+		if (hv_exists_ent(s->keys, key, 0))
+			return 0;
+	}
 
 	el = SvRV(rv);
 
@@ -233,7 +307,10 @@ int iset_insert_one(ISET* s, SV* rv)
 	if (insert_in_bucket(s->bucket + index, el))
 	{
 		++s->elems;
+		++s->gen;
 		++ins;
+		if (key)
+			iset_remember_key(s, el, key);
 		if (s->is_weak) {
 		    IF_DEBUG(_warn("rc of %p left as-is, casting magic", el));
 		    _cast_magic(s, el);
@@ -276,8 +353,13 @@ int iset_insert_one(ISET* s, SV* rv)
 			for (; el_iter != el_last; ++el_iter)
 			{
 				SV* sv = *el_iter;
-				I32 hash = ISET_HASH(sv);
-				I32 index = hash & (newn - 1);
+				I32 hash, index;
+
+				if (!sv) /* drop holes left by removals */
+					continue;
+
+				hash = ISET_HASH(sv);
+				index = hash & (newn - 1);
 
 				if (index == i)
 				{
@@ -314,8 +396,20 @@ void _dispel_magic(ISET* s, SV* sv);
 
 void iset_clear(ISET* s)
 {
-	BUCKET* bucket_iter = s->bucket;
+	/* Detach the buckets first: freeing an element may run a DESTROY
+	   which accesses this set again. */
+	BUCKET* bucket_first = s->bucket;
+	BUCKET* bucket_iter = bucket_first;
 	BUCKET* bucket_last = bucket_iter + s->buckets;
+
+	s->bucket = 0;
+	s->buckets = 0;
+	s->elems = 0;
+	++s->gen;
+	if (s->keyfn) {
+		hv_clear(s->keys);
+		hv_clear(s->addrs);
+	}
 
 	for (; bucket_iter != bucket_last; ++bucket_iter)
 	{
@@ -329,21 +423,22 @@ void iset_clear(ISET* s)
 
 		for (; el_iter != el_last; ++el_iter)
 		{
-			if (*el_iter)
+			SV* sv = *el_iter;
+			if (sv)
 			{
 				IF_DEBUG(_warn("freeing %p, rc = %d, bucket = %p(%ld)) pos = %ld",
-					 *el_iter, SvREFCNT(*el_iter),
-					 bucket_iter, bucket_iter - s->bucket,
+					 sv, SvREFCNT(sv),
+					 bucket_iter, bucket_iter - bucket_first,
 					 el_iter - bucket_iter->sv));
 
+				*el_iter = 0;
 				if (s->is_weak) {
 				  IF_SPELL_DEBUG(_warn("dispelling magic"));
-				  _dispel_magic(s,*el_iter);
+				  _dispel_magic(s, sv);
 				} else {
 				  IF_SPELL_DEBUG(_warn("removing element"));
-				  SvREFCNT_dec(*el_iter);
+				  SvREFCNT_dec(sv);
 				}
-				*el_iter = 0;
 			}
 		}
 
@@ -353,10 +448,7 @@ void iset_clear(ISET* s)
 		bucket_iter->n = 0;
 	}
 
-	Safefree(s->bucket);
-	s->bucket = 0;
-	s->buckets = 0;
-	s->elems = 0;
+	Safefree(bucket_first);
 }
 
 
@@ -401,8 +493,8 @@ _dispel_magic(ISET* s, SV* sv) {
 	 i--;
        }
        if (!c) {
+         /* frees the wand, the magic holds the only reference */
          sv_unmagic(sv, SET_OBJECT_MAGIC_backref);
-         SvREFCNT_dec(wand);
        }
     }
 }
@@ -436,11 +528,23 @@ _fiddle_strength(ISET* s, const int strong) {
 	      }
 	      else {
 		THR_UNLOCK;
-		if ( SvREFCNT(*el_iter) > 1 )
+		if ( SvREFCNT(*el_iter) > 1 ) {
 		  _cast_magic(s, *el_iter);
-		SvREFCNT_dec(*el_iter);
-		IF_DEBUG(_warn("reduced RC of %p to %d", *el_iter,
-			       SvREFCNT(*el_iter)));
+		  SvREFCNT_dec(*el_iter);
+		  IF_DEBUG(_warn("reduced RC of %p to %d", *el_iter,
+				 SvREFCNT(*el_iter)));
+		}
+		else {
+		  /* only this set holds it: drop it from the set. Mortalize
+		     instead of freeing, as its DESTROY could access this
+		     set while we iterate over it. */
+		  SV* sv = *el_iter;
+		  *el_iter = 0;
+		  --s->elems;
+		  ++s->gen;
+		  iset_forget_key(s, sv);
+		  sv_2mortal(sv);
+		}
 		THR_LOCK;
 	      }
 	    }
@@ -477,8 +581,33 @@ _spell_effect(pTHX_ SV *sv, MAGIC *mg)
     return 0;
 }
 
+#ifdef USE_ITHREADS
+/* A thread clone of a back reference list holds a reference to each
+   weak set in it, which the original does not. Hand these over to the
+   clone's list of unreferenced SVs, which drops them when the clone is
+   done. */
+int
+_backref_dup(pTHX_ MAGIC *mg, CLONE_PARAMS *param)
+{
+    AV * const av = (AV*)mg->mg_obj;
+    SV ** const svp = AvARRAY(av);
+    I32 i = AvFILLp(av);
+
+    if (!param->unreferenced)
+      return 0;
+    for (; i >= 0; i--)
+      if (svp[i] && SvOBJECT(svp[i]))
+	av_push(param->unreferenced, svp[i]);
+    return 0;
+}
+# define SET_OBJECT_backref_dup MEMBER_TO_FPTR(_backref_dup)
+#else
+# define SET_OBJECT_backref_dup 0
+#endif
+
 static MGVTBL SET_OBJECT_vtbl_backref =
- 	  {0,	0, 0,	0, MEMBER_TO_FPTR(_spell_effect)};
+ 	  {0,	0, 0,	0, MEMBER_TO_FPTR(_spell_effect), 0,
+	   SET_OBJECT_backref_dup};
 
 void
 _cast_magic(ISET* s, SV* sv) {
@@ -506,8 +635,10 @@ _cast_magic(ISET* s, SV* sv) {
       mg = mg_find(sv, SET_OBJECT_MAGIC_backref);
       mg->mg_virtual = &SET_OBJECT_vtbl_backref;
 #endif
-      mg->mg_flags |= MGf_REFCOUNTED;
+      mg->mg_flags |= MGf_REFCOUNTED | MGf_DUP;
       SvRMAGICAL_on(sv);
+      /* the magic took its own reference */
+      SvREFCNT_dec(wand);
     }
 
     svp = AvARRAY(wand);
@@ -540,21 +671,47 @@ _cast_magic(ISET* s, SV* sv) {
     */
 }
 
+/* the slot of referant in the set, or NULL */
+SV** iset_find(ISET* s, SV* referant)
+{
+  BUCKET* bucket;
+  SV **el_iter, **el_last;
+
+  if (!s->buckets)
+    return NULL;
+
+  bucket = s->bucket + (ISET_HASH(referant) & (s->buckets - 1));
+  if (!bucket->sv)
+    return NULL;
+
+  el_iter = bucket->sv;
+  el_last = el_iter + bucket->n;
+  for (; el_iter != el_last; ++el_iter)
+    if (*el_iter == referant)
+      return el_iter;
+  return NULL;
+}
+
+bool iset_includes_ref(ISET* s, SV* rv)
+{
+  return iset_find(s, SvRV(rv)) || iset_keyed_referent(s, rv);
+}
+
 int
 iset_remove_one(ISET* s, SV* el, int spell_in_progress)
 {
   SV *referant;
-  I32 hash, index;
-  SV **el_iter, **el_last;
-  BUCKET* bucket;
+  SV **el_iter;
 
   IF_DEBUG(_warn("removing scalar %p from set %p", el, s));
 
-  /* note an object being destroyed is not SvOK */
-  if (!spell_in_progress && !SvOK(el))
+  /* With a spell in progress, el is the referent being freed, which
+     may be any kind of SV, e.g. a string scalar. */
+  if (spell_in_progress)
+    referant = el;
+  else if (!SvOK(el))
     return 0;
-
-  if (SvOK(el) && !SvROK(el)) {
+  else if (!SvROK(el)) {
     IF_DEBUG(_warn("scalar is not a ref (flags = 0x%x)", SvFLAGS(el)));
     if (s->flat && HvKEYS(s->flat)) {
       IF_DEBUG(_warn("calling remove_scalar for %p", el));
@@ -563,25 +720,26 @@ iset_remove_one(ISET* s, SV* el, int spell_in_progress)
     }
     return 0;
   }
-
-  referant = (spell_in_progress ? el : SvRV(el));
-  hash = ISET_HASH(referant);
-  index = hash & (s->buckets - 1);
-  bucket = s->bucket + index;
-
-  if (s->buckets == 0)
-    return 0;
-
-  if (!bucket->sv)
-    return 0;
-
-  el_iter = bucket->sv;
-  el_last = el_iter + bucket->n;
-  IF_DEBUG(_warn("remove: el_last = %p, el_iter = %p", el_last, el_iter));
+  else
+    referant = SvRV(el);
 
   THR_LOCK;
-  for (; el_iter != el_last; ++el_iter) {
-    if (*el_iter == referant) {
+  el_iter = iset_find(s, referant);
+  if (!el_iter && !spell_in_progress) {
+    /* not this object, but maybe a member with the same key */
+    THR_UNLOCK;
+    referant = iset_keyed_referent(s, el);
+    THR_LOCK;
+    if (referant)
+      el_iter = iset_find(s, referant);
+  }
+  {
+    if (el_iter) {
+      /* unlink before a possible free, which may run a DESTROY */
+      *el_iter = 0;
+      --s->elems;
+      ++s->gen;
+      iset_forget_key(s, referant);
       if (s->is_weak) {
 	THR_UNLOCK;
 	if (!spell_in_progress) {
@@ -597,21 +755,108 @@ iset_remove_one(ISET* s, SV* el, int spell_in_progress)
 	THR_LOCK;
 	SvREFCNT_dec(referant);
       }
-      *el_iter = 0;
-      --s->elems;
       THR_UNLOCK;
       return 1;
-    }
-    else {
-      THR_UNLOCK;
-      IF_SPELL_DEBUG(_warn("ST(%p) != %p", referant, *el_iter));
-      THR_LOCK;
     }
   }
   THR_UNLOCK;
   return 0;
 }
-  
+
+#ifdef USE_ITHREADS
+/* the clone of set s for a new thread */
+ISET* iset_dup(ISET* s, SV* self, CLONE_PARAMS* param)
+{
+  ISET* d;
+  BUCKET *bucket_iter = s->bucket, *bucket_last = s->bucket + s->buckets;
+
+  Newxz(d, 1, ISET);
+  SvIV_set(self, PTR2IV(d));
+  d->gen = s->gen;
+  d->is_weak = s->is_weak ? self : NULL;
+  if (s->buckets) {
+    Newxz(d->bucket, s->buckets, BUCKET);
+    d->buckets = s->buckets;
+  }
+  for (; bucket_iter != bucket_last; ++bucket_iter) {
+    SV **el_iter = bucket_iter->sv, **el_last = el_iter + bucket_iter->n;
+    for (; el_iter != el_last; ++el_iter) {
+      SV* el;
+      if (!*el_iter)
+	continue;
+      /* weak members only get a reference from elsewhere, if any */
+      el = s->is_weak ? sv_dup(*el_iter, param) : sv_dup_inc(*el_iter, param);
+      insert_in_bucket(d->bucket + (ISET_HASH(el) & (d->buckets - 1)), el);
+      ++d->elems;
+    }
+  }
+  d->flat = (HV*)sv_dup_inc((SV*)s->flat, param);
+  d->iter = sv_dup_inc(s->iter, param);
+  if (s->keyfn) {
+    HE** array = HvARRAY(s->keys);
+    STRLEN i;
+    d->keyfn = sv_dup_inc(s->keyfn, param);
+    d->keys = newHV();
+    d->addrs = newHV();
+    /* walk the hash without its iterator, which belongs to the parent */
+    for (i = 0; array && i <= HvMAX(s->keys); i++) {
+      HE* he;
+      for (he = array[i]; he; he = HeNEXT(he)) {
+	SV* key = newSVpvn_flags(HeKEY(he), HeKLEN(he),
+				 HeKUTF8(he) ? SVf_UTF8 : 0);
+	iset_remember_key(d, sv_dup(INT2PTR(SV*, SvIV(HeVAL(he))), param), key);
+	SvREFCNT_dec(key);
+      }
+    }
+  }
+  return d;
+}
+
+/* Clone the set with the interpreter for a new thread. mg_ptr is the
+   set's inner SV, whose IV is the ISET pointer. */
+int
+_set_dup(pTHX_ MAGIC *mg, CLONE_PARAMS *param)
+{
+  SV* src = (SV*)mg->mg_ptr;
+  SV* self = (SV*)ptr_table_fetch(PL_ptr_table, src);
+  ISET* s = INT2PTR(ISET*, SvIVX(src));
+
+  mg->mg_ptr = (char*)self;
+  /* threads::shared sets keep pointing to the same set, see iset_self */
+  if (s && !mg_find(src, PERL_MAGIC_shared_scalar))
+    iset_dup(s, self, param);
+  return 0;
+}
+
+static MGVTBL SET_OBJECT_vtbl_set =
+	  {0, 0, 0, 0, 0, 0, MEMBER_TO_FPTR(_set_dup)};
+#endif
+
+/* make isv, holding the ISET pointer, the inner SV of a set */
+void iset_attach(SV* isv)
+{
+#ifdef USE_ITHREADS
+  MAGIC* mg = sv_magicext(isv, NULL, PERL_MAGIC_ext, &SET_OBJECT_vtbl_set,
+			  (char*)isv, 0);
+  mg->mg_flags |= MGf_DUP;
+#endif
+}
+
+bool iset_is_shared(SV* isv)
+{
+  return SvMAGICAL(isv) && mg_find(isv, PERL_MAGIC_shared_scalar);
+}
+
+/* the ISET of the set object self */
+ISET* iset_self(SV* self)
+{
+  SV* isv = SvRV(self);
+  if (iset_is_shared(isv))
+    Perl_croak(aTHX_ "Set::Object does not support threads::shared, "
+	       "sets are cloned for each thread");
+  return INT2PTR(ISET*, SvIV(isv));
+}
+
 MODULE = Set::Object		PACKAGE = Set::Object		
 
 PROTOTYPES: DISABLE
@@ -627,21 +872,20 @@ new(pkg, ...)
      ISET* s;
      I32 item;
      SV* isv;
-	
-     New(0, s, 1, ISET);
-     s->elems = 0;
-     s->buckets = 0;
-     s->bucket = NULL;
-     s->flat = Nullhv;
-     s->is_weak = Nullsv;
+     /* also allow $set->new(...) (RT #141460) */
+     HV* stash = sv_isobject(pkg) ? SvSTASH(SvRV(pkg))
+                                  : gv_stashsv(pkg, GV_ADD);
+
+     Newxz(s, 1, ISET);
 
      isv = newSViv( PTR2IV(s) );
      sv_2mortal(isv);
+     iset_attach(isv);
 
      self = newRV_inc(isv);
      sv_2mortal(self);
 
-     sv_bless(self, gv_stashsv(pkg, FALSE));
+     sv_bless(self, stash);
 
      for (item = 1; item < items; ++item) {
        SV* el = ST(item);
@@ -660,20 +904,17 @@ insert(self, ...)
    SV* self;
 
    PPCODE:
-      ISET* s = INT2PTR(ISET*, SvIV(SvRV(self)));
+      ISET* s = iset_self(self);
       I32 item;
       int inserted = 0;
 
       for (item = 1; item < items; ++item)
       {
         SV* el = ST(item);
-	if ((SV*)s == el) {
-	  _warn("INSERTING SET UP OWN ARSE");
-	}
         SvGETMAGIC(el);
 	if ISET_INSERT(s, el)
           inserted++;
-	IF_DEBUG(_warn("inserting %p %p size = %d", el, SvRV(el), s->elems));
+	IF_DEBUG(_warn("inserting %p size = %d", el, s->elems));
       }
 
       XSRETURN_IV(inserted);
@@ -684,7 +925,7 @@ remove(self, ...)
 
    PPCODE:
 
-      ISET* s = INT2PTR(ISET*, SvIV(SvRV(self)));
+      ISET* s = iset_self(self);
       I32 item;
       int removed = 0;
 
@@ -701,7 +942,7 @@ is_null(self)
    SV* self;
 
    CODE:
-   ISET* s = INT2PTR(ISET*, SvIV(SvRV(self)));
+   ISET* s = iset_self(self);
    if (s->elems)
      XSRETURN_UNDEF;
    if (s->flat) {
@@ -718,8 +959,71 @@ size(self)
    SV* self;
 
    CODE:
-   ISET* s = INT2PTR(ISET*, SvIV(SvRV(self)));
+   ISET* s = iset_self(self);
    RETVAL = s->elems + (s->flat ? HvKEYS(s->flat) : 0);
+
+   OUTPUT: RETVAL
+
+void
+_set_key_function(self, keyfn)
+   SV* self;
+   SV* keyfn;
+
+   CODE:
+   ISET* s = iset_self(self);
+   SvGETMAGIC(keyfn);
+   if (SvOK(keyfn) && !(SvROK(keyfn) && SvTYPE(SvRV(keyfn)) == SVt_PVCV))
+     Perl_croak(aTHX_ "Set::Object key function must be a code reference or undef");
+   SvREFCNT_dec(s->keyfn);
+   s->keyfn = NULL;
+   if (SvOK(keyfn)) {
+     s->keyfn = newSVsv(keyfn);
+     if (!s->keys) {
+       s->keys = newHV();
+       s->addrs = newHV();
+     }
+   }
+   else {
+     SvREFCNT_dec(s->keys);
+     SvREFCNT_dec(s->addrs);
+     s->keys = s->addrs = NULL;
+   }
+
+SV*
+key_function(self)
+   SV* self;
+
+   CODE:
+   ISET* s = iset_self(self);
+   if (!s->keyfn)
+     XSRETURN_UNDEF;
+   RETVAL = newSVsv(s->keyfn);
+
+   OUTPUT: RETVAL
+
+SV*
+_iterator(self, ...)
+   SV* self;
+
+   CODE:
+   ISET* s = iset_self(self);
+   if (items > 1) {
+     SvREFCNT_dec(s->iter);
+     s->iter = SvOK(ST(1)) ? newSVsv(ST(1)) : NULL;
+   }
+   if (!s->iter)
+     XSRETURN_UNDEF;
+   RETVAL = newSVsv(s->iter);
+
+   OUTPUT: RETVAL
+
+UV
+_generation(self)
+   SV* self;
+
+   CODE:
+   ISET* s = iset_self(self);
+   RETVAL = s->gen;
 
    OUTPUT: RETVAL
 
@@ -752,20 +1056,17 @@ includes(self, ...)
 
    PPCODE:
 
-      ISET* s = INT2PTR(ISET*, SvIV(SvRV(self)));
-      I32 hash, index, item;
-      SV **el_iter, **el_last;
-      BUCKET* bucket;
+      ISET* s = iset_self(self);
+      I32 item;
 
       for (item = 1; item < items; ++item)
       {
          SV* el = ST(item);
-         SV* rv;
 
+         SvGETMAGIC(el);
 	 if (!SvOK(el))
 	   XSRETURN_NO;
 
-         SvGETMAGIC(el);
 	 if (!SvROK(el)) {
 	   IF_DEBUG(_warn("includes! el = %s", SvPV_nolen(el)));
 	   if (!iset_includes_scalar(s, el))
@@ -773,29 +1074,8 @@ includes(self, ...)
 	   goto next;
 	 }
 
-	 rv = SvRV(el);
-
-         if (!s->buckets)
+	 if (!iset_includes_ref(s, el))
             XSRETURN_NO;
-
-         hash = ISET_HASH(rv);
-         index = hash & (s->buckets - 1);
-         bucket = s->bucket + index;
-
-	 IF_DEBUG(_warn("includes: looking for %p in bucket %d:%p",
-			rv, index, bucket));
-
-         if (!bucket->sv)
-            XSRETURN_NO;
-
-         el_iter = bucket->sv;
-         el_last = el_iter + bucket->n;
-
-         for (; el_iter != el_last; ++el_iter)
-            if (*el_iter == rv)
-               goto next;
-            
-         XSRETURN_NO;
 
          next: ;
       }
@@ -809,7 +1089,7 @@ members(self)
    
    PPCODE:
 
-      ISET* s = INT2PTR(ISET*, SvIV(SvRV(self)));
+      ISET* s = iset_self(self);
       BUCKET* bucket_iter = s->bucket;
       BUCKET* bucket_last = bucket_iter + s->buckets;
 
@@ -828,10 +1108,12 @@ members(self)
          for (; el_iter != el_last; ++el_iter)
          {
             if (*el_iter) {
-               SV* el = newRV(*el_iter);
-               if (SvOBJECT(*el_iter)) {
+               SV* el = newRV_inc(*el_iter);
+#if PERL_VERSION < 10
+               /* perl 5.8 keeps the overload flag on the reference */
+               if (SvOBJECT(*el_iter))
                   sv_bless(el, SvSTASH(*el_iter));
-               }
+#endif
                PUSHs(sv_2mortal(el));
             }
          }
@@ -843,7 +1125,8 @@ members(self)
         while (i++ < num) {
 	  HE* he = hv_iternext(s->flat);
 
-	  PUSHs(HeSVKEY_force(he));
+	  /* keeps the UTF-8 flag of the key on all perl versions */
+	  PUSHs(sv_2mortal(newSVhek(HeKEY_hek(he))));
         }
       }
 
@@ -852,28 +1135,38 @@ clear(self)
    SV* self
 
    CODE:
-      ISET* s = INT2PTR(ISET*, SvIV(SvRV(self)));
+      ISET* s = iset_self(self);
 
       iset_clear(s);
       if (s->flat) {
 	hv_clear(s->flat);
 	IF_REMOVE_DEBUG(_warn("iset_clear(%p): cleared", s));
       }
-      
+
 void
 DESTROY(self)
    SV* self
 
    CODE:
-      ISET* s = INT2PTR(ISET*, SvIV(SvRV(self)));
+      ISET* s;
+      /* a threads::shared set is used by all threads, leave it be */
+      if (iset_is_shared(SvRV(self)))
+        XSRETURN_EMPTY;
+      s = INT2PTR(ISET*, SvIV(SvRV(self)));
       if ( s ) {
-	sv_setiv(SvRV(self), 0);
 	IF_DEBUG(_warn("DESTROY s"));
+	/* clear before zeroing the set pointer, _dispel_magic needs it to
+	   find this set's back references */
 	iset_clear(s);
+	sv_setiv(SvRV(self), 0);
 	if (s->flat) {
 	  hv_undef(s->flat);
 	  SvREFCNT_dec(s->flat);
 	}
+	SvREFCNT_dec(s->keyfn);
+	SvREFCNT_dec(s->keys);
+	SvREFCNT_dec(s->addrs);
+	SvREFCNT_dec(s->iter);
 	Safefree(s);
       }
       
@@ -882,7 +1175,7 @@ is_weak(self)
    SV* self
 
    CODE:
-      ISET* s = INT2PTR(ISET*, SvIV(SvRV(self)));
+      ISET* s = iset_self(self);
 
       RETVAL = !!s->is_weak;
 
@@ -893,7 +1186,7 @@ _weaken(self)
    SV* self
 
    CODE:
-      ISET* s = INT2PTR(ISET*, SvIV(SvRV(self)));
+      ISET* s = iset_self(self);
 
       if (s->is_weak)
         XSRETURN_UNDEF;
@@ -909,7 +1202,7 @@ _strengthen(self)
    SV* self
 
    CODE:
-      ISET* s = INT2PTR(ISET*, SvIV(SvRV(self)));
+      ISET* s = iset_self(self);
 
       if (!s->is_weak)
         XSRETURN_UNDEF;
@@ -921,7 +1214,7 @@ _strengthen(self)
       s->is_weak = 0;
 
    /* Here are some functions from Scalar::Util; they are so simple,
-      that it isn't worth making a dependancy on that module. */
+      that it isn't worth making a dependency on that module. */
 
 int
 is_int(sv)
@@ -983,9 +1276,9 @@ CODE:
   /* magic = newSV(0);
      SvRV(magic) = mg->mg_obj;
      SvROK_on(magic); */
-  POPs;
+  (void)POPs;
   magic = newRV_inc(mg->mg_obj);
-  PUSHs(magic);
+  PUSHs(sv_2mortal(magic));
   XSRETURN(1);
 
 SV*
@@ -993,7 +1286,7 @@ get_flat(sv)
      SV* sv
 PROTOTYPE: $
 CODE:
-  ISET* s = INT2PTR(ISET*, SvIV(SvRV(sv)));
+  ISET* s = iset_self(sv);
   if (s->flat) {
     RETVAL = newRV_inc((SV *)s->flat);
   } else {
@@ -1050,14 +1343,13 @@ OUTPUT:
     RETVAL
 
 
-int
+IV
 _ish_int(sv)
 	SV *sv
 PROTOTYPE: $
 CODE:
-  double dutch;
-  int innit;
-  STRLEN lp;
+  NV dutch;
+  IV innit;
   SV * MH;
   /* This function returns the integer value of a passed scalar, as
      long as the scalar can reasonably considered to already be a
@@ -1094,13 +1386,11 @@ CODE:
          same, then we almost certainly weren't given an integer. */
 
       if (SvIOKp(sv)) {
-	MH = newSViv(SvIV(sv));
-      } else if (SvNOKp(sv)) {
-	MH = newSVnv(SvNV(sv));
+	MH = sv_2mortal(newSViv(SvIV(sv)));
       } else {
-        Perl_croak(aTHX_ "Not a NV nor IV");
+	MH = sv_2mortal(newSVnv(SvNV(sv)));
       }
-      sv_2pv(MH, &lp);
+      (void)SvPV_nolen(MH);
       SvPOK_only(MH);
 
       if (sv_cmp(MH, sv) != 0) {
@@ -1113,15 +1403,17 @@ CODE:
       dutch = SvNV(sv);
       if (SvIOKp(sv)) {
 	innit = SvIV(sv);
+      } else if (dutch >= (NV)IV_MIN && dutch < IV_MAX_P1) {
+	innit = (IV)dutch;
       } else {
-	innit = (int)dutch;
+	XSRETURN_UNDEF;
       }
-      if (dutch - innit < (0.000000001)) {
+      if (dutch - innit < 0.000000001 && innit - dutch < 0.000000001) {
 	RETVAL = innit;
       } else {
 	XSRETURN_UNDEF;
       }
-    } else if (SvIOKp(sv)) {
+    } else {
       RETVAL = SvIV(sv);
     }
   } else {
@@ -1164,13 +1456,6 @@ _STORABLE_thaw(obj, cloning, serialized, ...)
 	   ISET* s;
 	   I32 item;
 	   SV* isv;
-	
-	   New(0, s, 1, ISET);
-	   s->elems = 0;
-	   s->bucket = 0;
-	   s->buckets = 0;
-	   s->flat = NULL;
-	   s->is_weak = 0;
 
 	   if (!SvROK(obj)) {
 	     Perl_croak(aTHX_ "Set::Object::STORABLE_thaw passed a non-reference");
@@ -1183,9 +1468,10 @@ _STORABLE_thaw(obj, cloning, serialized, ...)
 
 		      Bug in Storable... that's why.  old news.
 	    */
+	   Newxz(s, 1, ISET);
 	   isv = SvRV(obj);
-	   SvIV_set(isv, PTR2IV(s) );
-	   SvIOK_on(isv);
+	   sv_setiv(isv, PTR2IV(s));
+	   iset_attach(isv);
 
 	   for (item = 3; item < items; ++item)
 	   {

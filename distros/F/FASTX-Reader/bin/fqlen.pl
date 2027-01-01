@@ -29,6 +29,7 @@ my (
   $opt_strip_comment,
   $opt_addlength,
   $opt_help,
+  $opt_version,
 );
 my  $opt_name = 'raw';
 my  $opt_separator = '.';
@@ -44,7 +45,12 @@ my $_opt = GetOptions(
  's|separator=s'     => \$opt_separator,
  'p|prefix=s'        => \$opt_prefix,
  'h|help'            => \$opt_help,
+ 'version'           => \$opt_version,
 );
+if ($opt_version) {
+	say "$PROGRAM $FASTX::Reader::VERSION";
+	exit 0;
+}
 pod2usage({-exitval => 0, -verbose => 2}) if $opt_help;
 usage() unless defined $ARGV[0];
 
@@ -89,12 +95,12 @@ foreach my $input_file (@ARGV) {
 		} elsif ($opt_name eq 'file') {
 			$name = basename($input_file) . $opt_separator . $local_counter;
 		} elsif ($opt_name eq 'num') {
-			$name = $opt_prefix . $sep . $global_counter;
+			$name = $opt_prefix . $sep . ($global_printed + 1);
 		}
 	
 
 		# Comment
-		$name  .= " " .$s->{comment} unless ($opt_strip_comment);
+		$name  .= " " . $s->{comment} if (!$opt_strip_comment && defined $s->{comment} && $s->{comment} ne '');
 		# Add length
 		$name  .= " length=" . $len if ($opt_addlength);
 		my $sequence = $s->{seq};
@@ -168,6 +174,7 @@ END
 say STDERR<<END;
   -p, --prefix STR                Use as sequence name prefix this string
   -c, --strip-comment             Remove sequence comment (default: no)
+  --version                       Display the version of FASTX::Reader
     
   FILEn                           A FASTA or FASTQ file, gzipped is ok
 
@@ -190,11 +197,11 @@ fqlen.pl - A demo implementation to filter fastx files by length
 
 =head1 VERSION
 
-version 1.17.0
+version 1.18.0
 
 =head1 SYNOPSIS
 
-  fqc [options] [FILE1 FILE2 FILE3...]
+  fqlen [options] [FILE1 FILE2 FILE3...]
 
 =head1 DESCRIPTION
 

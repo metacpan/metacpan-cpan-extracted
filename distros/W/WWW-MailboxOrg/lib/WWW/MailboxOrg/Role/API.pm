@@ -2,6 +2,8 @@ package WWW::MailboxOrg::Role::API;
 
 # ABSTRACT: Shared API controller behavior (client, _rpc)
 
+our $VERSION = '0.101';
+
 use Moo::Role;
 use Carp qw(croak);
 
@@ -26,7 +28,7 @@ WWW::MailboxOrg::Role::API - Shared API controller behavior (client, _rpc)
 
 =head1 VERSION
 
-version 0.100
+version 0.101
 
 =head1 DESCRIPTION
 
@@ -48,7 +50,7 @@ be set. Returns the result from the RPC call.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-www-mailboxorg/issues>.
 
 =head2 IRC

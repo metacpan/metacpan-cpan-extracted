@@ -1,6 +1,25 @@
 This is the changelog for FASTX::Reader. Version prior to v 0.1 are preliminary (alpha) release, not to be used in production.
 Some APIs *can change* with the release of the first stable release (v 1.0).
 
+1.18.0 2027-01-01
+  * feat(Reader): support full IUPAC nucleotide alphabet in sequences
+  * fix(fqc): correct variable assignment formatting and improve comments
+  * Fix FASTX::Reader::getRead: a truncated FASTQ quality string is no longer allowed
+    to consume the next record header as quality; truncation is reported with status=0
+  * Fix FASTX::Reader fast FASTQ/Illumina parsers: accept the full IUPAC nucleotide
+    alphabet (including lowercase and U) and empty sequences
+  * Fix fqc: missing `use File::Spec` could cause runtime failure on some installations
+  * Fix fqc: `compressed` field was never set for missing files, causing undef in CSV/TSV/screen output
+  * Fix fqc: POD documented `Term::ASCIITable` instead of the correct `Text::ASCIITable`
+  * Fix fqlen.pl: `--namescheme num` used the total-sequences counter instead of the
+    output-sequences counter, producing non-sequential names when length filtering was active
+  * Fix fqlen.pl: appending comment to read name no longer adds a trailing space when
+    the comment is undef or empty
+  * Fix fqlen.pl: POD synopsis incorrectly said `fqc` instead of `fqlen`
+
+1.17.1 2026-12-31
+  * Added --version to the demo tools
+
 1.17.0 2026-12-30
   * Fix issue (https://github.com/telatin/FASTX-Reader/issues/3):
     Gzipped CRLF files retain trailing \r (breaking getFastqRead/getRead), and getIlluminaRead() returns a record when status is set to 0

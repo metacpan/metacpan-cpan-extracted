@@ -5,7 +5,7 @@ use lib 't/lib';
 use DBIx::QuickORM;
 use DBIx::QuickORM::Test qw/do_for_all_dbs on_execute/;
 use DBIx::QuickORM::RowState;
-use DBIx::QuickORM::Value qw/sql/;
+use DBIx::QuickORM::Value qw/sql raw/;
 
 # The read_back mode decides how a write gets its row back. 'compat', 'strict' and 'full' use RETURNING where the
 # database has it for the write, and a SELECT in the same transaction elsewhere. 'txn' always uses that SELECT. 'off'
@@ -57,6 +57,19 @@ package RB::Numbered {
 package RB::SeqORM {
     use DBIx::QuickORM::DSL ':orm';
     orm { tables ['RB::Numbered'] };
+}
+
+# A key type whose generated keys are SQL, so the ORM cannot know them.
+BEGIN { $INC{'RB/SQLKey.pm'} = 1 }
+
+package RB::SQLKey {
+    use Role::Tiny::With qw/with/;
+    with 'DBIx::QuickORM::Role::Type';
+    my $next = 7000;
+    sub inflate             { $_[1] }
+    sub deflate             { $_[1] }
+    sub canonical_key_value { $_[1] }
+    sub generate_key_value  { $next++; DBIx::QuickORM::Value::sql("$next + 0") }
 }
 
 package main;
@@ -266,6 +279,14 @@ sub run_checks {
         is(warnings { $orm->insert(logs => {msg => 'x'}); $orm->insert_many(items => [{name => 'c'}], count => 1); $orm->insert_many(items => [{name => 'v'}]); 1 }, [], "A write that returns no row does not warn");
     };
 
+    subtest no_field_to_return => sub {
+        my $row    = 'not run';
+        my $insert = sub { $row = $orm->insert(logs => {msg => sql("'by sql'")}, read_back => 'off') };
+        is(warnings { $orm->txn($insert) },                       [], "An insert into a keyless table with only an sql() value does not warn in a transaction under 'off'");
+        is($row->row_data,                                        {}, "it returns an empty row, since it knows no value");
+        is($orm->handle('logs')->where({msg => 'by sql'})->count, 1,  "and it writes the row");
+    };
+
     subtest supports_returning => sub {
         is($orm->supports_returning(insert => 'logs'),  $ret_ins             ? 1 : 0, "supports_returning() answers for an insert");
         is($orm->supports_returning(update => 'items'), $ret_upd             ? 1 : 0, "an update");
@@ -453,6 +474,19 @@ sub run_checks {
         is($states->state($gone->row_data), 'rolled_back', "A gone row from a skipped insert is rolled_back after the rollback, not live");
         ok(!$gone->is_in_db, "and not in the database");
 
+        # Under 'off', insert_many() looks for a skipped row by its key. The other rows are written by then, so it must
+        # not croak when a type or a marker left the keys unknown.
+        my $typed = DBIx::QuickORM->new(dbh => $dbh, types => {skips => {id => '+RB::SQLKey'}});
+        for my $case (['keys from a type that returns sql()', $typed, {}], $family eq 'SQLite' ? ['raw(undef) as the key', $o, {id => raw(undef)}] : ()) {
+            my ($name, $writer, $key) = @$case;
+            my @data  = map { +{%$key, name => $_} } qw/one skip two/;
+            my $count = $dbh->selectrow_array('SELECT COUNT(*) FROM skips');
+            my $rows;
+            is(dies { $rows = $writer->insert_many(skips => \@data, read_back => 'off') }, undef,              "insert_many() with a skipped row and $name does not croak");
+            is([map { $states->state($_->row_data) } @{$rows // []}],                      [('key_lost') x 3], "and its rows are key_lost");
+            is($dbh->selectrow_array('SELECT COUNT(*) FROM skips'),                        $count + 2,         "and the other two are written");
+        }
+
         if ($family eq 'PostgreSQL') {
             # A new session has drawn no sequence, so reading currval() of one the insert did not draw would fail.
             my $fresh = DBIx::QuickORM->new(dbh => $dbh->clone, debug => 1);
@@ -578,6 +612,11 @@ sub run_checks {
             is($dbh->selectrow_array("SELECT COUNT(*) FROM nullkey"), 0, "before anything is written");
         }
 
+        my $has_key = $null->insert(nullkey => {code => 'k', name => 'a'});
+        $dbh->do("INSERT INTO nullkey (code, name) VALUES (NULL, 'a')");
+        is($null->handle('nullkey')->where({name => 'a'})->delete(mark_deleted => 1), 2, "delete(mark_deleted => 1) also deletes a row stored with a NULL key");
+        ok($has_key->was_deleted, "and marks the row that has a key");
+
         # The identity trigger numbers seq after the insert, and only when it is NULL, so a seq that was given is known.
         $dbh->do($_) for RB::SeqORM->build_sql(dialect => 'sqlite');
         my $seqs = DBIx::QuickORM->new(dbh => $dbh, rescan => 1, pks => {numbered => ['seq']});
@@ -684,7 +723,7 @@ sub run_checks {
     subtest store_after_commit => sub {
         my $id = ++$tag;
         {
-            my $mock = mock 'DBIx::QuickORM::Connection' => (around => [do => sub { my $orig = shift; die "no commit\n" if $_[1] eq 'COMMIT'; $orig->(@_) }]);
+            my $mock = mock ref($orm->connection->dialect) => (override => [commit_root => sub { die "no commit\n" }]);
             is(dies { my $out = $orm->insert(tags => {id => $id, val => 'nc'}, read_back => 'txn') }, "no commit\n", "A 'txn' insert whose COMMIT fails dies with that error");
         }
         is($orm->connection->lookup->lookup(tags => {id => $id}),                       undef, "and stores nothing");
@@ -738,11 +777,11 @@ sub run_checks {
         is($keys->($draft), $full, "with every default field");
 
         my $del = $orm->insert(items => {name => 'del'});
-        like(dies { $orm->delete_row(items => $del, nope => 1) }, qr/^Unknown argument\(s\) to delete_row\(\): nope at \Q${\__FILE__}\E line ${\__LINE__}\.$/, "delete_row() reports an unknown option at the caller's line");
+        like(dies { $orm->delete_row(items => $del, nope => 1) }, qr/^Unknown argument\(s\) to delete_row\(\): nope\. It takes: enforce_canon, raw at \Q${\__FILE__}\E line ${\__LINE__}\.$/, "delete_row() reports an unknown option at the caller's line");
         my $odd = sub { qr/^Odd number of options to delete_row\(\) at \Q${\__FILE__}\E line $_[0]\.$/ };
         like(dies { $orm->delete_row(items => $del, 'nope') }, $odd->(__LINE__), "and an odd list of options");
-        like(dies { $orm->handle('items')->delete_row($del, nope => 1) }, qr/^Unknown argument\(s\) to delete_row\(\): nope at \Q${\__FILE__}\E line ${\__LINE__}\.$/, "A handle's delete_row() reports it at the caller's line too");
-        like(dies { $orm->handle('items')->delete_row($del, 'raw') },     $odd->(__LINE__),                                                                            "and an odd list");
+        like(dies { $orm->handle('items')->delete_row($del, nope => 1) }, qr/^Unknown argument\(s\) to delete_row\(\): nope\. It takes: enforce_canon, raw at \Q${\__FILE__}\E line ${\__LINE__}\.$/, "A handle's delete_row() reports it at the caller's line too");
+        like(dies { $orm->handle('items')->delete_row($del, 'raw') },     $odd->(__LINE__),                                                                                                           "and an odd list");
         is($dbh->selectrow_array('SELECT COUNT(*) FROM items WHERE id = ?', undef, $del->field('id')), 1, "which leaves the row in place");
         is($orm->handle('items')->delete_row($del),                                                    1, "A handle's delete_row() deletes the row");
     };

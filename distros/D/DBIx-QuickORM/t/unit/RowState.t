@@ -359,6 +359,14 @@ subtest stored_set => sub {
     $rs->_defer_stored({id => $_}) for 2 .. 501;
     ok(keys(%{$set->()}) < 64, "Freed hashes are compacted away");
 
+    for (1 .. 50) {
+        $rs->push_level;
+        my @rows = map { {id => $_} } 1 .. 10;
+        $rs->_defer_stored($_) for @rows;
+        $rs->commit_level;
+    }
+    ok(keys(%{$set->()}) < 64, "also those that came from savepoints");
+
     # A freed hash leaves its address with an undef value. Perl rarely hands that address to a new hash at once, so
     # the slot is made by hand.
     my $reused = {id => 'new'};

@@ -2,13 +2,13 @@ package DBIx::QuickORM::Util;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak/;
 use Scalar::Util qw/blessed/;
 
 use Importer 'Importer' => qw/import/;
-our @EXPORT_OK = qw/croak_at rethrow_at is_marker is_sql load_class/;
+our @EXPORT_OK = qw/croak_at rethrow_at user_call is_marker is_sql load_class/;
 
 =pod
 
@@ -20,9 +20,8 @@ DBIx::QuickORM::Util - Functions shared by the distribution's modules.
 
 =head1 DESCRIPTION
 
-Functions shared by the distribution's modules. They report errors at the line
-of the user's code, test for value markers, and load a class by name. This
-module is internal to the distribution.
+This module is internal to the distribution. Its functions report errors at
+the line of the user's code, test for value markers, and load a class by name.
 
 =head1 SYNOPSIS
 
@@ -105,8 +104,33 @@ If C<$error> is an exception object, it is rethrown unchanged.
 
 =item 2.
 
-If C<$error> already ends in the frame's location, it is rethrown unchanged,
-so nested calls do not repeat the same line.
+If C<$error> already ends in the frame's location, or in the same added line,
+it is rethrown unchanged, so nested calls do not repeat the same line.
+
+=back
+
+=item $frame = user_call()
+
+Returns the last call that code outside of the ORM made, as
+C<[$package, $file, $line, $sub]>. Returns undef when there is none.
+
+    sub all {
+        my $rows = eval { read_rows() };
+        rethrow_at(user_call(), 'all()', $@) unless $rows;    # adds "(from all() at app.pl line 8)"
+        return $rows;
+    }
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+It walks up the call stack, so call it only for an error or in debug mode. When the frame is at hand, use C<[caller]>.
+
+=item 2.
+
+Every package below C<DBIx::QuickORM> counts as the ORM. So does a class that has the role L<DBIx::QuickORM::Role::LookupTable>, because the ORM calls it.
 
 =back
 
@@ -169,15 +193,25 @@ sub rethrow_at {
 
     die $err if ref $err;
 
-    my $at = " at $frame->[1] line $frame->[2].\n";
-    die $err if substr($err, -length($at)) eq $at;
+    my $at   = "at $frame->[1] line $frame->[2]";
+    my $from = "    (from $what $at)\n";
+    for my $end (" $at.\n", $from) { die $err if substr($err, -length($end)) eq $end }
 
     chomp($err);
-    die "$err\n    (from $what at $frame->[1] line $frame->[2])\n";
+    die "$err\n$from";
 }
 
-sub is_marker { blessed($_[0]) && $_[0]->isa('DBIx::QuickORM::Value') ? 1 : 0 }
-sub is_sql    { is_marker($_[0]) && $_[0]->kind eq 'sql'              ? 1 : 0 }
+sub user_call {
+    my $i = 0;
+    while (defined(my $class = caller($i))) {
+        return [(caller($i))[0 .. 3]] unless $class =~ m/^DBIx::QuickORM(?:::|\z)/ || $class->DOES('DBIx::QuickORM::Role::LookupTable');
+        $i++;
+    }
+    return undef;
+}
+
+sub is_marker { ref($_[0]) && blessed($_[0])   && $_[0]->isa('DBIx::QuickORM::Value') ? 1 : 0 }
+sub is_sql    { ref($_[0]) && is_marker($_[0]) && $_[0]->kind eq 'sql'                ? 1 : 0 }
 
 sub load_class {
     my ($what, $class, $missing_ok) = @_;

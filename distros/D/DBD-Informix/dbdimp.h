@@ -1,11 +1,15 @@
 /*
- * @(#)$Id: dbdimp.h,v 2013.1 2013/01/18 19:39:15 jleffler Exp $
+ * vim: set ts=4 sw=4 et:
  *
- * Copyright 1994-95 Tim Bunce
- * Copyright 1996-99 Jonathan Leffler
- * Copyright 2000    Informix Software Inc
- * Copyright 2001-02 IBM
- * Copyright 2003-13 Jonathan Leffler
+ * File:        dbdimp.h
+ * Description: DBI header file
+ *
+ * Copyright 1994-1995 Tim Bunce
+ * Copyright 1996-1999 Jonathan Leffler
+ * Copyright 2000      Informix Software Inc
+ * Copyright 2001-2002 IBM
+ * Copyright 2003-2013 Jonathan Leffler
+ * Copyright 2026      HCL Technologies Ltd.  All rights reserved.
  *
  * You may distribute under the terms of either the GNU General Public
  * License or the Artistic License, as specified in the Perl README file.
@@ -13,14 +17,6 @@
 
 #ifndef DBDIMP_H
 #define DBDIMP_H
-
-#ifdef MAIN_PROGRAM
-#ifndef lint
-/* Prevent over-aggressive optimizers from eliminating ID string */
-extern const char jlss_id_dbdimp_h[];
-const char jlss_id_dbdimp_h[] = "@(#)$Id: dbdimp.h,v 2013.1 2013/01/18 19:39:15 jleffler Exp $";
-#endif /* lint */
-#endif /* MAIN_PROGRAM */
 
 /**
 ** Handle assert.
@@ -117,6 +113,15 @@ struct imp_dbh_st
 };
 
 /* Define sth implementor data structure */
+/*
+ * XXX: Note that n_rows is assigned from sqlca.sqlerrd[2], which is an
+ *      8-byte integer in 15.0 and later.  However, the chances of a
+ *      single operation affecting more than (2^31 - 1) rows is
+ *      negligible for the foreseeable future, so leave n_rows as int
+ *      for the time being.  Maybe change it to size_t sometime?  Many
+ *      of the other fields here could also be changed to an unsigned
+ *      type, and size_t is usually a sensible option.
+ */
 struct imp_sth_st
 {
     dbih_stc_t      com;        /* MUST be first element in structure   */

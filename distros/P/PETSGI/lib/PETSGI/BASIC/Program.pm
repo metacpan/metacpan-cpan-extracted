@@ -35,13 +35,37 @@ my %TOKEN = (
 );
 my @KEYWORDS = sort { length($b) <=> length($a) } keys %TOKEN;
 
+# BASIC 7 token values, checked against VICE petcat -w70. Only the
+# explicitly selected dialect uses these tokens; legacy bytes stay stable.
+my %V7 = (%TOKEN, map { my ($key,$hex)=split /=/; ($key,pack('H*',$hex)) }
+    qw(RGR=cc RCLR=cd JOY=cf RDOT=d0 DEC=d1 HEX$=d2 ERR$=d3 INSTR=d4
+       ELSE=d5 RESUME=d6 TRAP=d7 TRON=d8 TROFF=d9 SOUND=da VOL=db AUTO=dc
+       PUDEF=dd GRAPHIC=de PAINT=df CHAR=e0 BOX=e1 CIRCLE=e2 GSHAPE=e3
+       SSHAPE=e4 DRAW=e5 LOCATE=e6 COLOR=e7 SCNCLR=e8 SCALE=e9 HELP=ea
+       DO=eb LOOP=ec EXIT=ed DIRECTORY=ee DSAVE=ef DLOAD=f0 HEADER=f1
+       SCRATCH=f2 COLLECT=f3 COPY=f4 RENAME=f5 BACKUP=f6 DELETE=f7
+       RENUMBER=f8 KEY=f9 MONITOR=fa USING=fb UNTIL=fc WHILE=fd
+       BANK=fe02 FILTER=fe03 PLAY=fe04 TEMPO=fe05 MOVSPR=fe06 SPRITE=fe07
+       SPRCOLOR=fe08 RREG=fe09 ENVELOPE=fe0a SLEEP=fe0b CATALOG=fe0c
+       DOPEN=fe0d APPEND=fe0e DCLOSE=fe0f BSAVE=fe10 BLOAD=fe11 RECORD=fe12
+       CONCAT=fe13 DVERIFY=fe14 DCLEAR=fe15 SPRSAV=fe16 COLLISION=fe17
+       BEGIN=fe18 BEND=fe19 WINDOW=fe1a BOOT=fe1b WIDTH=fe1c SPRDEF=fe1d
+       QUIT=fe1e STASH=fe1f FETCH=fe21 SWAP=fe23 OFF=fe24 FAST=fe25 SLOW=fe26
+       POT=ce02 BUMP=ce03 PEN=ce04 RSPPOS=ce05 RSPRITE=ce06 RSPCOLOR=ce07
+       XOR=ce08 RWINDOW=ce09 POINTER=ce0a GETKEY=a1f9));
+$V7{$_}=chr $TOKEN{$_} for keys %TOKEN;
+my @V7_KEYWORDS=sort {length($b)<=>length($a) || $a cmp $b} keys %V7;
+
 sub new {
     my ($class, %args) = @_;
+    my $dialect=$args{dialect} // "common";
+    die "unsupported BASIC dialect\n" unless $dialect eq "common" || $dialect eq "basic7";
     my %self = (
-        start => defined $args{start} ? 0 + $args{start} : 0x0401,
+        dialect => $dialect,
+        start => defined $args{start} ? 0 + $args{start} : ($dialect eq "basic7" ? 0x1c01 : 0x0401),
         _program_lines => [],
     );
-    return baptise \%self, $class, qw(start _program_lines);
+    return baptise \%self, $class, qw(start _program_lines dialect);
 }
 
 # No arguments: existing accessor. An array reference retains the previous
@@ -107,6 +131,7 @@ sub source {
 
 sub _tokenize {
     my ($self, $text) = @_;
+    return $self->_tokenize_v7($text) if $self->dialect eq 'basic7';
     my $out = '';
     my $quoted = 0;
     my $rem = 0;
@@ -139,6 +164,31 @@ sub _tokenize {
         $i++;
     }
 
+    return $out;
+}
+
+# DATA is literal up to an unquoted colon; REM is literal to end of
+# line. BASIC 7 extended tokens are one or two bytes. Source uses the
+# same PETSCII-oriented uppercase convention as the common compiler.
+sub _tokenize_v7 {
+    my ($self,$text)=@_;
+    my ($out,$quoted,$data)=('',0,0);
+    while (length $text) {
+        my $ch=substr($text,0,1);
+        if ($ch eq '"') { $quoted=!$quoted }
+        elsif (!$quoted && $data && $ch eq ':') {$data=0}
+        elsif (!$quoted && !$data) {
+            my ($key)=grep {index(uc($text),$_)==0} @V7_KEYWORDS;
+            if (defined $key) {
+                $out.=$V7{$key};
+                substr($text,0,length($key),'');
+                return $out.$text if $key eq 'REM';
+                $data=1 if $key eq 'DATA';
+                next;
+            }
+        }
+        $out.=substr($text,0,1,'');
+    }
     return $out;
 }
 

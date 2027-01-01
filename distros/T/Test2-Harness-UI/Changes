@@ -1,3 +1,8 @@
+0.001003  2026-12-31 23:15:19-08:00 America/Los_Angeles
+
+    - Requires DBIx::QuickORM 0.000042, whose reads and writes are faster.
+    - share/schema/sqlite.sql now has names in backticks, not in double quotes. The tables are the same, so an existing database needs no change.
+
 0.001002  2026-12-27 10:58:56-08:00 America/Los_Angeles
 
     - The multi_statements setting and --yathui-db-multi-statements no longer do anything, since DBIx::QuickORM is dropping batched writes. Turning them on warns, and 0 is still accepted.

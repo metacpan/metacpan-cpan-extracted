@@ -78,7 +78,7 @@
       },
       "grepmail" : {
          "file" : "grepmail",
-         "version" : "5.3502"
+         "version" : "5.3503"
       }
    },
    "release_status" : "stable",
@@ -92,6 +92,6 @@
          "web" : "https://github.com/coppit/grepmail"
       }
    },
-   "version" : "5.3502",
+   "version" : "5.3503",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

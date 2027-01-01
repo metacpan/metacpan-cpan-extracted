@@ -2,7 +2,7 @@ package DBIx::QuickORM::RowState;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Hash::Util::FieldHash qw/fieldhash/;
 use Scalar::Util qw/blessed refaddr weaken/;
@@ -25,11 +25,10 @@ DBIx::QuickORM::RowState - Tracks row hashes that are deleted, not yet inserted,
 
 =head1 DESCRIPTION
 
-This class tracks which row hashes are deleted, not yet inserted, rolled back,
-or missing their primary key. It keeps a mark beside
-each row hash and never changes the hash. Rows read the marks through
-C<is_in_db()> and C<was_deleted()>. Each connection holds an instance that
-undoes or sets marks as its transactions roll back.
+This class keeps a mark beside a row hash, and never changes the hash. Rows
+read the marks through C<is_in_db()> and C<was_deleted()>. Each connection
+holds an instance, which sets the marks and corrects them when a transaction
+rolls back. The marks are:
 
 =over 4
 
@@ -72,7 +71,7 @@ The marks are global, shared by every connection. The class methods read and wri
 
 =item 2.
 
-When a level rolls back, it unmarks the hashes marked deleted in that level, and the old hashes marked C<key_lost> in that level. The hashes stored or inserted in that level become C<rolled_back>.
+Each open transaction or savepoint is a level. When a level rolls back, the hashes marked deleted in it lose that mark, and so do the old hashes marked C<key_lost> in it. The hashes stored or inserted in that level become C<rolled_back>.
 
 =item 3.
 
@@ -219,14 +218,15 @@ sub _gone_rolled_back { ($_[0]->state($_[1]) // '') eq 'deleted' && ($_[0]->roll
 # weak references to the hashes by address, and only a rollback or clear_levels() sets their tokens. Until then
 # nothing can tell which level stored the hash, so Scoped, whose canon_status() reads that token, calls mark_stored()
 # instead. A live hash stored again adds nothing. A freed hash leaves an undef value, which a new hash at the same
-# address replaces: that hash was stored in this level too.
+# address replaces: that hash was stored in this level too. $undo is an optional sub, called if the level rolls back.
 sub _defer_stored {
-    my $self   = shift;
-    my ($data) = @_;
+    my $self = shift;
+    my ($data, $undo) = @_;
     my $levels = $self->{+LEVELS};
     return unless @$levels;
     my $level = $levels->[-1];
-    my $set   = $level->{stored} //= {};
+    push @{$level->{undo}} => $undo if $undo;
+    my $set  = $level->{stored} //= {};
     my $addr  = refaddr($data);
     return if $set->{$addr};
     weaken($set->{$addr} = $data);
@@ -281,12 +281,14 @@ sub _stored_token {
 
 =item $rs->mark_key_lost(undef, \%new_row_data, @old_row_data)
 
-Marks each hash C<key_lost>. When a frame is given, the frame is recorded as
-the C<caller> frame of the write that lost the key. The connection marks a row this way when a write sets a
-primary key field with C<sql()> that the database cannot return, or when an
-insert reports no row and the key is unknown.
+Marks each hash C<key_lost>. The connection calls it when a write sets a
+primary key field with C<sql()> and the database cannot return the new key. It
+also calls it when an insert stores C<NULL> as the key, and when an insert
+reports no row and the key is unknown.
+
 C<\%new_row_data> is the row data returned by the write, without the key.
-C<@old_row_data> are the hashes that still hold the old key.
+C<@old_row_data> are the hashes that still hold the old key. If a frame is
+given, it is recorded as the C<caller> frame of the write that lost the key.
 
     my $rs = DBIx::QuickORM::RowState->new;
     $rs->mark_key_lost(['main', 'app.pl', 7, 'DBIx::QuickORM::update_row'], $data);
@@ -399,9 +401,9 @@ C<key_lost> mark is not copied.
 sub copy {
     my (undef, $from, $to) = @_;
     my $state = $STATE{$from};
-    # _defer_stored() sets no token until a rollback, so when $from has no 'stored' token, $to links straight to
-    # the first hash in $from's copy chain, so no copy is more than one link from that hash. A vivified hash is never
-    # stored, so its copies get no link.
+    # _defer_stored() sets no token until a rollback. So when $from has no 'stored' token, $to gets a link to the hash
+    # that $from is linked to, or to $from itself. The link always goes to the first hash in the chain of copies, so
+    # following it takes one step. A vivified hash is never stored, so its copies get no link.
     $STATE{$to}->{stored_via} = ($state && $state->{stored_via}) || $from unless $state && ($state->{stored} || $state->{vivified});
     return                                                                unless $state;
     $STATE{$to}->{$_} = $state->{$_} for grep { $state->{$_} } qw/vivified stored inserted/;
@@ -484,11 +486,20 @@ sub push_level { push @{$_[0]->{+LEVELS}} => {}; return }
 sub clear_levels {
     my $self = shift;
     for my $mark (@{$self->{+LEVELS}}) {
-        my $stored = $mark->{stored};
-        %$mark = (dead => 1);
-        $self->_mark_token(stored => $mark, grep { $_ } values %{$stored // {}});
+        $self->_end_dead($mark);
         $mark = {};
     }
+    return;
+}
+
+# Makes a level's token dead, and gives it to every hash that the level stored.
+sub _end_dead {
+    my $self = shift;
+    my ($mark) = @_;
+    my ($stored, $undo) = @$mark{qw/stored undo/};
+    %$mark = (dead => 1);
+    $self->_mark_token(stored => $mark, grep { $_ } values %{$stored // {}});
+    $_->() for @{$undo // []};
     return;
 }
 
@@ -516,6 +527,7 @@ sub commit_level {
     }
     push @{$into->{deleted}}  => @{$mark->{deleted}}  if $mark->{deleted};
     push @{$into->{key_lost}} => @{$mark->{key_lost}} if $mark->{key_lost};
+    push @{$into->{undo}}     => @{$mark->{undo}}     if $mark->{undo};
     %$mark = (into => $into);
     return;
 }
@@ -530,9 +542,7 @@ sub rollback_level {
             delete $STATE{$data} unless %{$STATE{$data}};
         }
     }
-    my $stored = $mark->{stored};
-    %$mark = (dead => 1);
-    $self->_mark_token(stored => $mark, grep { $_ } values %{$stored // {}});
+    $self->_end_dead($mark);
     return;
 }
 

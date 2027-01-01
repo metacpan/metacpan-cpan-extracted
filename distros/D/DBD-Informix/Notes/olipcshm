@@ -123,6 +123,3 @@ connection tests may still fail.  If this happens and the cause of failure
 is error -27000, then you can ignore the failures (and if everything else
 passes, you can install the product).
 
---
-
-@(#)$Id: olipcshm,v 100.1 2002/02/08 22:50:00 jleffler Exp $

@@ -11,7 +11,7 @@ use t_DDITestUtil qw/test_addrvis
                      get_addrvis_ndigits get_addrvis_seen get_addrvis_dec_abbrs
                      get_addrvis_HEX_FIRST get_addrvis_NDIG_USES_HEX/;
 
-use Scalar::Util qw(refaddr);
+use Scalar::Util qw(refaddr weaken);
 use List::Util qw(shuffle);
 use Math::BigInt;
 
@@ -92,6 +92,7 @@ sub fmtra($) { get_addrvis_NDIG_USES_HEX ? sprintf("0x%x",$_[0]) : $_[0] }
 ##################################################
 
 my $aref = [100,101,102];
+my $weak_aref = $aref; weaken($weak_aref);
 my $href = {aaa => 100};
 my $sref = \42;
 my $bigint = Math::BigInt->new("1234567890987654321234567890987654321");
@@ -164,7 +165,10 @@ fail("Unexpected ndigits change") if reget_addrvis;
   } else {
     $hexchars = substr(sprintf("%x",refaddr($aref)),-get_addrvis_ndigits());
   }
+  # $aref and $weak_aref point to the same array, so should have the same hex/dec value
   is( addrvis($aref),  "ARRAY<${decchars}:${hexchars}>", "Basic addrvis(ref) \@Line ".__LINE__,
+      dvis '${\get_addrvis_ndigits()} $aref' );
+  is( addrvis($weak_aref),  "ARRAY<${decchars}:${hexchars}(W)>", "Basic addrvis(weak ref) \@Line ".__LINE__,
       dvis '${\get_addrvis_ndigits()} $aref' );
 
   is( addrvis(refaddr $aref),

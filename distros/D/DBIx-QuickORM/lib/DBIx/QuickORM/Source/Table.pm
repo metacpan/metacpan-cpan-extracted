@@ -2,7 +2,7 @@ package DBIx::QuickORM::Source::Table;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak/;
 
@@ -35,42 +35,13 @@ This module is internal to this distribution. It wraps a table of the map, for a
 
 Returns the name of the table as a string.
 
-B<NOTES:>
-
-=over 4
-
-=item 1.
-
-The table name is required. Croaks if the map has no such table.
-
-=back
-
 =item $map = $source->db_map
 
 Returns the L<DBIx::QuickORM::Map> that holds the table.
 
-B<NOTES:>
-
-=over 4
-
-=item 1.
-
-The map is required.
-
-=back
-
 =back
 
 =cut
-
-sub init {
-    my $self = shift;
-
-    my ($table, $map) = @{$self}{+TABLE, +DB_MAP};
-    croak "A 'db_map' is required"                        unless $map;
-    croak "A 'table' is required"                         unless defined($table) && length($table);
-    croak "The table '$table' is not in the database map" unless $map->table_ref($table);
-}
 
 =pod
 

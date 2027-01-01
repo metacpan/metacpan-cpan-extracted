@@ -18,7 +18,6 @@ until ($w->pending_output) {
 # Drain so the flush in DESTROY succeeds (successful syswrite resets $! to 0).
 while ($r->fill_buffer) { }
 delete $r->{in_buffer};
-$r->{in_buffer_size} = 0;
 
 $! = ENOENT;
 $@ = "precious";
@@ -29,5 +28,10 @@ undef $w;
 is(0 + $!, ENOENT,   'DESTROY preserved $!');
 is($@,     "precious", 'DESTROY preserved $@');
 is($?,     42 << 8,  'DESTROY preserved $?');
+
+($r, $w) = Atomic::Pipe->pair;
+$@ = "precious";
+$w->close;
+is($@, "precious", 'close() preserved $@');
 
 done_testing;

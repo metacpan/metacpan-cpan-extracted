@@ -1,25 +1,18 @@
 /*
-@(#)File:           $RCSfile: kludge.h,v $
-@(#)Version:        $Revision: 1.18 $
-@(#)Last changed:   $Date: 2018/01/06 14:38:31 $
-@(#)Purpose:        Provide support for KLUDGE and FEATURE macros
-@(#)Author:         J Leffler
-@(#)Copyright:      (C) JLSS 1995-2018
-@(#)Product:        Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
-*/
-
-/*TABSTOP=4*/
+ * vim: set ts=4 sw=4 et:
+ *
+ * File:        kludge.h
+ * Description: Provide support for KLUDGE and FEATURE macros
+ *
+ * Copyright 1995-2018 Jonathan Leffler
+ * Copyright 2026      HCL Technologies Ltd.  All rights reserved.
+ *
+ * You may distribute under the terms of either the GNU General Public
+ * License or the Artistic License, as specified in the Perl README file.
+ */
 
 #ifndef KLUDGE_H
 #define KLUDGE_H
-
-#ifdef MAIN_PROGRAM
-#ifndef lint
-/* Prevent over-aggressive optimizers from eliminating ID string */
-extern const char jlss_id_kludge_h[];
-const char jlss_id_kludge_h[] = "@(#)$Id: kludge.h,v 1.18 2018/01/06 14:38:31 jleffler Exp $";
-#endif /* lint */
-#endif /* MAIN_PROGRAM */
 
 /*
  * The KLUDGE and FEATURE macros are enabled by default.

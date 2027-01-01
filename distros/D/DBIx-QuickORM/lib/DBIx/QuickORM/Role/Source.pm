@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role::Source;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Role::Tiny;
 
@@ -12,7 +12,7 @@ use Role::Tiny;
 
 =head1 NAME
 
-DBIx::QuickORM::Role::Source - What a handle reads from.
+DBIx::QuickORM::Role::Source - The role composed by every source of a handle.
 
 =head1 DESCRIPTION
 
@@ -72,7 +72,7 @@ A table or join croaks if given a name it does not have. A query passes the name
 
 =item \%fields = $source->field_records
 
-Returns the field records from the map (L<DBIx::QuickORM::Map>), keyed by the names used in the SQL and in the fetched rows.
+Returns the field records (L<DBIx::QuickORM::Map/FIELD RECORDS>), keyed by the names used in the SQL and in the fetched rows.
 
 B<NOTES:>
 
@@ -100,7 +100,7 @@ $dialect - Required: A L<DBIx::QuickORM::Dialect>.
 
 =item ($sql, \@binds) = $source->query_sql
 
-Returns a complete query, which the handle runs as it is when it adds nothing. If the source is not a query, it returns an empty list.
+If the source is a query, returns its SQL and binds. A handle that adds nothing to the query runs this SQL unchanged. For any other source, returns an empty list.
 
 =item (\@rows, \&build) = $source->results($orm, \@raw, $ingest, %opts)
 
@@ -151,6 +151,17 @@ Ingesting happens at once. Building happens as each row is handed out.
 =cut
 
 requires qw/table pk select_fields field_records from_sql query_sql results/;
+
+# Returns a hashref from each column label to the key used for it in the fetched rows, or undef when the labels are the
+# keys.
+sub _row_names { undef }
+
+# Returns a hashref for each table that the source reads: 'table', and 'as' for its name in the SQL. A joined table also
+# has 'link', from the fields of the table it is joined to, to its own.
+sub _tables { my $table = $_[0]->table; return {table => $table, as => $table} }
+
+# Returns the name of a temporary table or view that the source reads, or undef. Only its own connection can read it.
+sub _temporary { undef }
 
 1;
 

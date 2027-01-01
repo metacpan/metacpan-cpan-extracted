@@ -2,7 +2,7 @@ use strict;
 use warnings;
 package RT::Extension::TimeTracking;
 
-our $VERSION = '0.24';
+our $VERSION = '0.25';
 
 RT->AddStyleSheets("time_tracking.css");
 RT->AddJavaScript("time_tracking.js");
@@ -249,20 +249,15 @@ sub WeekStartDate {
         return (0, "Invalid day of week set for TimeTrackingFirstDayOfWeek");
     }
 
-    my $day = ($date->Localtime('user'))[6];
+    my @local = $date->Localtime('user');
     my $week_start = RT::Date->new($user);
 
-    if ( $day == $WEEK_INDEX{$first_day} ){
-        # Set to same day passed in
-        $week_start->Set( Format => 'unix', Value => $date->Unix );
-    }
-    else{
-        # Calculate date of first day of the week
-        require Time::ParseDate;
-        my $seconds = Time::ParseDate::parsedate("last $first_day",
-            NOW => $date->Unix );
-        $week_start->Set( Format => 'unix', Value => $seconds );
-    }
+    my $days_back = ( $local[6] - $WEEK_INDEX{$first_day} ) % 7;
+
+    # Go back from noon as days are not always 86400 seconds long.
+    my $noon = $date->Timelocal( 'user', 0, 0, 12, @local[ 3 .. 5 ] );
+    my @start = $date->Localtime( 'user', $noon - $days_back * 86400 );
+    $week_start->Set( Format => 'unix', Value => $date->Timelocal( 'user', 0, 0, 0, @start[ 3 .. 5 ] ) );
 
     return (1, $week_start, $first_day);
 }
@@ -280,13 +275,9 @@ sub SetDateToMidnightForDST {
     my $date = shift;
     return unless $date && $date->isa( 'RT::Date' );
 
-    my $user_hour = ( $date->Localtime( 'user' ) )[ 2 ];
-    if ( $user_hour == 23 ) {
-        $date->AddSeconds( 3600 );
-    }
-    elsif ( $user_hour == 1 ) {
-        $date->AddSeconds( -3600 );
-    }
+    # An hour later is always on the intended day.
+    my @local = $date->Localtime( 'user', $date->Unix + 3600 );
+    $date->Unix( $date->Timelocal( 'user', 0, 0, 0, @local[ 3 .. 5 ] ) );
 }
 
 
@@ -302,7 +293,7 @@ Or via the web at: L<rt.cpan.org|http://rt.cpan.org/Public/Dist/Display.html?Nam
 
 =head1 COPYRIGHT
 
-This extension is Copyright (C) 2013-2024 Best Practical Solutions, LLC.
+This extension is Copyright (C) 2013-2026 Best Practical Solutions, LLC.
 
 This is free software, licensed under:
 

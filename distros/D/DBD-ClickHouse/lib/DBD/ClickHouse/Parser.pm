@@ -7,7 +7,7 @@ use warnings;
 use Encode ();
 use DBD::ClickHouse::Types ();
 
-our $VERSION = '0.14';
+our $VERSION = '0.15';
 
 my %DSN_RESERVED = map { $_ => 1 } qw(
     host hostname port database db
@@ -32,6 +32,27 @@ sub parse_bool {
     return 0 if $v =~ /\A(?:0|false|no|off)\z/i;
     die "invalid boolean for $name: $v\n";
 }
+
+sub parse_compression {
+    my ($v, $name) = @_;
+    if (!defined $v) {
+        return 1;
+    }
+    if ($v =~ /\Azstd\z/i) {
+        return 'zstd';
+    }
+    if ($v =~ /\Agzip\z/i) {
+        return 1;
+    }
+    if ($v =~ /\A(?:1|true|yes|on)\z/i) {
+        return 1;
+    }
+    if ($v =~ /\A(?:0|false|no|off)\z/i) {
+        return 0;
+    }
+    die "invalid compression for $name: $v (expected 0, 1, gzip, or zstd)\n";
+}
+
 
 sub parse_dsn {
     my ($dsn) = @_;
@@ -97,7 +118,10 @@ sub parse_dsn {
             $cfg{ssl} = parse_bool($v, $lk);
             next;
         }
-        if ($lk eq 'compression') { $cfg{compression} = parse_bool($v, $lk); next; }
+        if ($lk eq 'compression') {
+            $cfg{compression} = parse_compression($v, $lk);
+            next;
+        }
         if ($lk eq 'timeout') {
             my $t = _pos_int($v, 'timeout');
             $cfg{connect_timeout} = $t;

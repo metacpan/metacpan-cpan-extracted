@@ -201,7 +201,7 @@ do_for_all_dbs {
             is(names($h->forked->iter->all), [qw/a b c/], "and later forked queries work");
 
             my $dbh_orm = DBIx::QuickORM->new(dbh => $db->connect);
-            like(dies { $dbh_orm->handle('items')->forked }, qr/^This ORM was given a 'dbh', so it cannot open the second connection forked\(\) needs/, "an ORM given a dbh croaks at forked()");
+            like(dies { $dbh_orm->handle('items')->forked }, qr/^This ORM was given a 'dbh', so it cannot open the second connection forked\(\) needs\. Build the ORM with 'connect' or/, "an ORM given a dbh croaks at forked()");
         };
 
         subtest forked_cancel => sub {
@@ -358,7 +358,7 @@ do_for_all_dbs {
     };
 
     subtest async_unwind => sub {
-        my $CANCELLED = qr/^This async query was cancelled when the transaction it ran in was rolled back/;
+        my $CANCELLED = qr/^This async query was canceled when the transaction it ran in was rolled back/;
         my $it;
 
         my $warnings = warnings {
@@ -525,7 +525,7 @@ do_for_all_dbs {
         ok($handles[0]->{Active},  "the ORM's own connection is untouched throughout");
 
         my $dbh_orm = DBIx::QuickORM->new(dbh => $db->connect);
-        like(dies { $dbh_orm->handle('items')->aside }, qr/^This ORM was given a 'dbh', so it cannot open the second connection aside\(\) needs/, "an ORM given a dbh croaks at aside()");
+        like(dies { $dbh_orm->handle('items')->aside }, qr/^This ORM was given a 'dbh', so it cannot open the second connection aside\(\) needs\. Build the ORM with 'connect' or/, "an ORM given a dbh croaks at aside()");
         ok(lives { my $ah = $dbh_orm->handle('items')->async }, "but async() does not need a second connection");
     };
 };

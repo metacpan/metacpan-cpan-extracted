@@ -22,6 +22,59 @@ L<HTTP client guide|https://github.com/idolpx/meatloaf/blob/985e6f45/docs/http-f
 Firmware behavior described here comes from that version's source;
 test on the actual hardware or a verified emulator before publishing.
 
+=head1 KEEP A REAL DISK ON DEVICE 8
+
+Meatloaf can coexist with a physical Commodore drive. A useful configuration
+is a 1571 or 1581 on its traditional IEC unit 8 for local programs and
+source files, with Meatloaf on unit 10 for network applications. This is
+especially convenient when developing with Perl128 and p8vi on a C128.
+The same general arrangement works on other compatible IEC machines.
+
+For the physical ESP32-S3, the author confirmed persistent configuration
+through the browser-based serial monitor at L<https://flash.meatloaf.cc/>.
+Use a data-capable USB cable. Connect, select the serial port, wait for
+hardware detection, start the serial monitor and press ENTER. There is
+no need to flash new firmware. With the physical unit 8 disconnected,
+enter these commands in the Meatloaf console, not in Commodore BASIC:
+
+  iec
+  config devices.iec.10.enabled 1
+  config load
+  iec
+  config devices.iec.8.enabled 0
+  config load
+  iec
+
+Confirm 10 active and 8 inactive, then power-cycle and verify again.
+Settings save automatically to the active configuration storage;
+the reload command applies them to the running devices. Leave other
+IEC units unchanged. Check the full setup guide for storage precedence,
+timezone, restoring unit 8 and troubleshooting. Do not attach two
+active peripherals at the same IEC address.
+
+  LOAD"ML:C128SANTA",10
+  RUN
+
+The native C64 and C128 Santa and Guestbook clients capture the KERNAL
+device number with C<U=PEEK(186)> at startup; values outside 8 through
+15 fall back to 8. They use C<LOAD Z$,U> for subsequent pages and
+C<OPEN 2,U,2,Z$> for explicit HTTP POSTs. This is detection of the last
+LOAD device, not detection of the Meatloaf hardware. RUN immediately
+after loading; unrelated IEC operations can overwrite the KERNAL
+device number. Loading directly from 10 therefore sends subsequent
+network operations to 10, allowing the real drive to remain on 8.
+Other platform clients have their own device configuration. A
+stock VICE fixture test on C64 and C128 in 40 and 80 columns
+verified actual LOAD from 10, POST command bytes routed through 10,
+receipt retrieval and an unchanged second disk on 8. This does not
+emulate HTTP or the physical Meatloaf firmware; the physical dual-device
+write remains a separate test.
+
+See L<Meatloaf Serial Console Setup|https://petsgi.org/devices/meatloaf/serial-console/>
+and the L<GitHub wiki guide|https://github.com/oodler577/p5-PETSGI/wiki/Meatloaf-Serial-Console-Setup>.
+The source distribution includes F<docs/MEATLOAF-SERIAL-CONSOLE.md>.
+For upstream firmware and help see L<https://github.com/idolpx/meatloaf>.
+
 =head1 CHOOSE A WIRE CONTRACT
 
 A Meatloaf is an IEC peripheral with a network client. There are two
@@ -62,7 +115,10 @@ the examples below assume Meatloaf is configured as device 10.
 The pinned firmware selects the HTTP method from the stream open mode.
 A simple LOAD opens an input stream (GET); a simple SAVE or write
 channel opens an output stream (POST). The buffered bytes are sent
-when the channel closes. The driver has an internal append mode that
+when the channel closes if the stream stays in simple mode. A leading
+command letter such as S or C can switch the stream to HTTP command
+mode. Use explicit HTTP mode for text forms such as SIGN, SAVE and CHECK.
+The driver has an internal append mode that
 selects PUT, but the filename parser does not provide a documented
 append-to-PUT shortcut. Use full HTTP mode to request PUT deliberately.
 The firmware may issue HEAD before reading; HEAD must not commit state.
@@ -350,10 +406,10 @@ one isolated database per app.
 
 =head2 Deploy and call the shipped interactive applications
 
-  LOAD"HTTP://89.40.31.51/CGI-BIN/X16/MEATLOAF/SANTA.CGI",10
+  LOAD"HTTP://PETSGI.ORG/ML/X16/SANTA",10
   RUN
 
-  LOAD"HTTP://89.40.31.51/CGI-BIN/X16/MEATLOAF/GUESTBOOK.CGI",10
+  LOAD"HTTP://PETSGI.ORG/ML/X16/GUESTBOOK",10
   RUN
 
 For a device on unit 8, append C<?UNIT=8> to the URL and use 8 as
@@ -511,5 +567,197 @@ L<PETSGI::Manual::QuickStart>, L<PETSGI::Manual::Cookbook>,
 L<PETSGI::Manual::Deployment>, L<PETSGI::Manual::Extending>,
 L<PETSGI::Manual::Keywords>, L<CGI::Tiny>,
 L<https://github.com/oodler577/p5-PETSGI/wiki/X16-Meatloaf>.
+
+=head1 NATIVE C64 AND C128 FORMS (0.004)
+
+The native C64 (including C128 GO64) and native C128 Santa and Guestbook
+CGIs share the existing application models. The C128 screen uses PEEK(215)
+to select a 40- or 80-column layout. A BASIC LOAD chains each native
+screen. Explicit, administrator-selected C<PETSGI_MEATLOAF_URL>,
+C<PETSGI_SANTA_DB> or C<PETSGI_GUESTBOOK_DB>, and C<PETSGI_IEC_CACHE>
+(a dedicated writable private directory) are required.
+
+The native writers use C<OPEN 2,U,2,Z$> with the URL of C<WRITE.SEQ>.
+They issue C<M POST>, a content type, C<B > followed by the bounded
+form, C<S> and C<STATUS>. The first C<GET#> dispatches the request.
+The program reads the three-digit HTTP status before closing the
+channel. On HTTP 200 it loads a read-only receipt PRG. Look for
+C<SAVED SUCCESSFULLY.> on the returned letter or postcard. GET and
+HEAD never submit a form.
+
+On a 4xx rejection, refresh and reopen the form. On an uncertain
+result, Return checks the receipt without sending another POST.
+Check the public list before retrying a save. A HEAD request to
+C<WRITE.SEQ> alone is an existence check and a 405 is expected.
+Use a fresh copy of the program after upgrading from an older client.
+
+Meatloaf GET responses for complete native entities support inclusive
+single byte ranges, exact Content-Length, Accept-Ranges and an ETag.
+Explicit PETSGI operation/query reads retain their existing semantics.
+The configured reference-server cache keeps split reads consistent for
+a short transfer window and bounds storage. Concurrent identical
+requests may share an initial snapshot; transaction revisions and nonce
+receipts prevent duplicate changes. Use unique navigation URLs for forms.
+
+Guestbook origins are automatically assigned by the writer CGI (platform
+and network interface). Old entries show Unknown. Physical hardware
+and emulator use of the same profile cannot be distinguished. No
+firmware modifications are needed or performed by PETSGI.
+
+L<https://github.com/oodler577/p5-PETSGI/blob/main/docs/IEC-FORMS.md>
+contains full test and deployment instructions and evidence boundaries.
+
+=head1 NATIVE BASIC 7 AND 1764 (0.005)
+
+In native C128 mode, Santa and Guestbook use BASIC 7 WINDOW, SCNCLR,
+GETKEY and INSTR; 40 columns show a compact list and preview, while 80
+columns show separate list and detail windows. A bounded snapshot holds
+at most two pages (24 Santa records or 16 Guestbook greetings) in
+BASIC-managed arrays, within the variable bank. Both pages are read
+in one SQLite read transaction. UP/DOWN, F (find a name or nickname
+substring), and N/P within cached pages perform no network I/O. R
+refreshes. Opening a record loads a detail page. Adding, editing,
+checking and signing use the HTTP transaction and read-only receipt. A new LOAD
+discards these BASIC arrays. Do not write arbitrary addresses in bank 1.
+
+Santa's native C128 screens feature a festive 40/80-column ledger,
+tree character art, check marks, letter stationery and a colored
+workshop readiness bar. Use the ordinary Santa root for the fullest
+presentation; the optional REU path retains its assembly-optimized
+list renderer with a lightweight decoration on full redraws.
+Neither edition requires firmware changes or a new data format.
+
+The Christmas Guestbook shows the selected greeting below the mailbox
+in 40 columns and beside it in 80 columns. A opens the signing screen.
+Enter a public nickname and a greeting. Leave the second greeting blank
+with Return if desired. Press Y once. The postcard shows the client
+platform, network interface and UTC time. The regular application has
+the full artwork. The optional 1764 list uses a compact envelope.
+
+Use the native C128 paths only in BASIC 7. The GO64 mode continues to
+use the C64 endpoints. At READY with the appropriate IEC unit:
+
+  LOAD"HTTP://PETSGI.ORG/ML/C128/SANTA",8
+  RUN
+  LOAD"HTTP://PETSGI.ORG/ML/C128/GUESTBOOK",8
+  RUN
+
+For the optional diagnostic programs:
+
+  LOAD"HTTP://PETSGI.ORG/ML/C128/DIAGNOSTICS/BENCH.PRG",8
+  RUN
+  LOAD"HTTP://PETSGI.ORG/ML/C128/DIAGNOSTICS/REU.PRG",8
+  RUN
+
+BENCH measures FRE(0) program space separately from FRE(1) variable
+space, a synthetic allocation, and local search TI ticks (MID$ and
+INSTR). FAST is used only in an 80-column in-memory benchmark;
+SLOW is restored before display or I/O. Normal clients run at SLOW.
+REU.PRG asks for confirmation before read-only FETCH into owned
+host program scratch bytes; it checks four expected 1764 banks,
+does not write REU contents, and does not prove capacity or writes.
+A separate, private VICE-only fixture demonstrates STASH/FETCH and
+restoration on a disposable known REU image. It is not a public CGI
+resource and must not be run on valuable physical REU contents.
+No application requires a REU. No firmware modification. Physical S3
+and 1764 validation is pending; the emulator tests are separate
+from HTTP range tests. See the full instructions and limitations:
+L<https://petsgi.org/c128/meatloaf/> and
+L<https://github.com/oodler577/p5-PETSGI/wiki/C128-BASIC-7-and-1764>.
+
+=head1 OPTIONAL CROSS-LOAD 1764 CACHE (0.007)
+
+Use the ordinary URLs above to run without expansion memory. To try
+the optional client, choose C<GRAPHIC 0> for 40 columns or C<GRAPHIC 5>
+for 80 columns in native C128 BASIC 7. Run one command pair at a time.
+Replace 8 with your Meatloaf unit if necessary.
+
+  LOAD"HTTP://PETSGI.ORG/ML/C128/SANTA/CACHE.PRG",8
+  RUN
+
+  LOAD"HTTP://PETSGI.ORG/ML/C128/GUESTBOOK/CACHE.PRG",8
+  RUN
+
+B<Press Y only if you can lose the contents of REU bank 0 at
+C<$C000-$FFFF>.> The cache overwrites this 16 KiB region. Any other
+key declines. Never share the region with another program. Power off
+before attaching or disconnecting expansion hardware.
+
+=head2 Navigating and measuring a hit
+
+On a list with at least three pages, press N, N, P, P. The first N
+uses the second page already in main memory. The next N loads page
+three from the server. Watch H rise as P retrieves earlier pages from
+the REU. M counts misses. F searches the names in the currently
+loaded records, up to two pages at startup and one after a hit. Return
+opens a record from the server. B can restore its list with the same
+record selected.
+
+Press V to inspect the counters, including C<REPLACEMENTS>.
+C<LAST HIT TICKS> covers the local hit through redraw and includes
+C<LOOKUP TICKS> for lookup and validation. C<STORE> measures list
+setup and storage in this program. BASIC TI ticks have limited resolution. In
+0.006 the retrieval timer stopped before redraw, so the two readings
+cover different work. For a real comparison, time from pressing P on
+page three to a usable page two on the same machine, first in the
+ordinary app and then in the cache client. Time opening the application
+separately. Repeat for each display and confirm H advanced on each
+measured hit.
+
+R requests fresh server data and starts a fresh session. A cached list
+may be out of date until a server request reveals a new generation.
+Adds, edits, checks, workshop and signing leave the session. Load
+C<CACHE.PRG> again to opt in. The server handles all writes.
+
+=head2 What crosses the LOAD
+
+The Perl renderer includes 8502 code in the PRG. Each of six slots holds
+one packed C<PS07> page. A hit transfers 2,560 bytes in a single direct
+memory access (DMA) operation. The client checks the page before drawing
+the list and preview in 40-column VIC or 80-column VDC memory. The
+program never executes data from the REU. Incompatible or corrupt pages
+cannot be hits. Start a new session when moving from 0.006.
+
+No assembler is required on the CGI host. This feature changes neither
+the IEC protocol nor Meatloaf firmware. GO64 continues to use C64 URLs.
+
+Only in 80 columns, the CPU briefly uses 2 MHz for RAM validation.
+It restores C<$D030> before returning. Always load the original PRG.
+Editing or saving just the BASIC source can lose the appended engine.
+
+=head2 Stock VICE application timings
+
+In x128 3.7.1 with a private D71 and 256 KiB REU, the median of six
+alternating N/P hits was 16 to 19 BASIC TI ticks through redraw.
+The first P goes from page three to two. B restores the selected row
+after a detail LOAD. Each column below reports ticks.
+
+  Application   Display    First P    N/P median    B
+  Santa           40          19          18       23
+  Santa           80          19          19       23
+  Guestbook       40          15          16       19
+  Guestbook       80          16          17       22
+
+=head2 Read-only diagnostics
+
+  LOAD"HTTP://PETSGI.ORG/ML/C128/DIAGNOSTICS/REUBENCH.PRG",8
+  RUN
+
+  LOAD"HTTP://PETSGI.ORG/ML/C128/DIAGNOSTICS/REUCACHE.PRG",8
+  RUN
+
+Each diagnostic asks before reading the REU. C<REUBENCH.PRG> compares
+equal byte counts with BASIC 7 FETCH. Each pass reads thirteen blocks
+of 192 bytes plus 64 bytes, or one block of 2,560 bytes. The totals
+include BASIC loop and setup costs. They exclude list validation,
+redraw and network time. C<REUCACHE.PRG> checks the handoff and six
+slot headers without showing their contents. A valid header alone
+cannot establish page integrity or freshness. Neither test writes to
+expansion memory or proves its capacity.
+
+See L<https://github.com/oodler577/p5-PETSGI/wiki/C128-REU-Cache>
+and F<docs/C128-REU-CACHE.md> for the VICE fixtures and physical checks.
+Only measurements on the C128, 1764 and S3 establish the actual
+difference from a Meatloaf LOAD.
 
 =cut

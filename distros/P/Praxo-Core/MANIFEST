@@ -21,6 +21,9 @@ tests/authorization.pl
 tests/candidate.pl
 tests/candidate_binding.pl
 tests/correlation.pl
+tests/correlation_profile.pl
+tests/correlation_cor.pl
+tests/correlation_cor_extra.pl
 tests/execution.pl
 tests/http_integration.pl
 tests/http_integration.py
@@ -48,6 +51,10 @@ lib/Praxo/Core.pm
 lib/Praxo/Errors.pm
 lib/Praxo/Execution.pm
 lib/Praxo/ExecutionCorrelation.pm
+lib/Praxo/Correlation/Mapping.pm
+lib/Praxo/Correlation/Model.pm
+lib/Praxo/Correlation/Propagation.pm
+lib/Praxo/Correlation/Transitions.pm
 lib/Praxo/Experimental/PortableConfig.pm
 lib/Praxo/Experimental/PortableParser.pm
 lib/Praxo/Experimental/PortableLoader.pm
@@ -85,5 +92,13 @@ lib/Praxo/PortablePattern.pm
 lib/Praxo/PortablePatternState.pm
 lib/Praxo/Runtime.pm
 lib/Praxo/Toolcall.pm
+lib/Praxo/Adapters/OtelLifecycle.pm
+lib/Praxo/Adapters/OtelLifecyclePayload.pm
+lib/Praxo/Agent/FuncTool.pm
+lib/Praxo/Agent/Model.pm
+lib/Praxo/Candidate/Model.pm
+lib/Praxo/Candidate/RegistrySnapshot.pm
+lib/Praxo/Lifecycle.pm
+tests/lifecycle.pl
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

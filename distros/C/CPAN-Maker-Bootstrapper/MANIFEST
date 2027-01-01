@@ -41,6 +41,7 @@ share/add-plugin.mk
 share/bash-completion.mk
 share/bootstrap.mk
 share/build-init.mk
+share/build-requires
 share/build.yml
 share/builder
 share/builder.env
@@ -69,10 +70,13 @@ t/00-cpan-maker-bootstrapper.t
 t/author-testing.t
 t/bash-completion.t
 t/cli-scaffolding.t
+t/config.t
 t/find-primary-package.t
 t/import-dist-comparison.t
 t/import-dist-dependencies.t
 t/import-dist-inspection.t
+t/install-safety.t
+t/module-sources.t
 t/plugin-help.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

@@ -1,12 +1,12 @@
 #!/usr/bin/perl -w
 #
-#   @(#)$Id: dtgen.pl,v 2003.1 2003/01/03 19:02:36 jleffler Exp $
+# File:        dtgen.pl
+# Description: Create exhaustive list of DATETIME & INTERVAL types for DBD::Informix
 #
-#   Create exhaustive list of DATETIME & INTERVAL types for DBD::Informix
-#
-# Copyright 1997    Jonathan Leffler
-# Copyright 2000    Informix Software Inc
-# Copyright 2002-03 IBM
+# Copyright 1997      Jonathan Leffler
+# Copyright 2000      Informix Software Inc
+# Copyright 2002-2003 IBM
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 
 # Enumerate the DATETIME types
 $i = 0;
@@ -41,10 +41,10 @@ $colno = 1;
 for ($i = 0; $i < $ndtqual1; $i++)
 {
     for ($j = $i; $j < $ndtqual2; $j++)
-	{
-		printf "    dt%03d  datetime %s to %s,\n",
-				$colno++, $dtqual1{$i}, $dtqual2{$j};
-		$ndtime++;
+    {
+        printf "    dt%03d  datetime %s to %s,\n",
+                $colno++, $dtqual1{$i}, $dtqual2{$j};
+        $ndtime++;
     }
 }
 printf "-- %d DATETIME types.\n", $ndtime;
@@ -69,10 +69,10 @@ $ndtime = 0;
 for ($i = 0; $i < $ndtqual1; $i++)
 {
     for ($j = 0; $j < $ndtqual2; $j++)
-	{
-		printf "    dt%03d  datetime %s to %s,\n",
-			$colno++, $dtqual1{$i}, $dtqual2{$j};
-		$ndtime++;
+    {
+        printf "    dt%03d  datetime %s to %s,\n",
+            $colno++, $dtqual1{$i}, $dtqual2{$j};
+        $ndtime++;
     }
 }
 printf "-- %d DATETIME synonyms.\n", $ndtime;
@@ -97,13 +97,13 @@ $nintvl1 = 0;
 for ($i = 0; $i < $nivqual1; $i++)
 {
     for ($j = $i; $j < $nivqual2; $j++)
-	{
-		for ($k = 9; $k > 0; $k--)
-		{
-			printf "    iv%03d  interval %s(%d) to %s,\n",
-				$colno++, $ivqual1{$i}, $k, $ivqual2{$j};
-			$nintvl1++;
-		}
+    {
+        for ($k = 9; $k > 0; $k--)
+        {
+            printf "    iv%03d  interval %s(%d) to %s,\n",
+                $colno++, $ivqual1{$i}, $k, $ivqual2{$j};
+            $nintvl1++;
+        }
     }
 }
 printf "-- %d INTERVAL types based on YEAR..MONTH.\n", $nintvl1;
@@ -114,10 +114,10 @@ $nintvl1 = 0;
 for ($i = 0; $i < $nivqual1; $i++)
 {
     for ($j = $i; $j < $nivqual2; $j++)
-	{
-		printf "    iv%03d  interval %s to %s,\n",
-				$colno++, $ivqual1{$i}, $ivqual2{$j};
-		$nintvl1++;
+    {
+        printf "    iv%03d  interval %s to %s,\n",
+                $colno++, $ivqual1{$i}, $ivqual2{$j};
+        $nintvl1++;
     }
 }
 printf "-- %d INTERVAL synonyms based on YEAR..MONTH.\n", $nintvl1;
@@ -147,13 +147,13 @@ $nintvl1 = 0;
 for ($i = 0; $i < $nivqual1; $i++)
 {
     for ($j = $i; $j < $nivqual2; $j++)
-	{
-		for ($k = 9; $k > 0; $k--)
-		{
-			printf "    iv%03d  interval %s(%d) to %s,\n",
-					$colno++, $ivqual1{$i}, $k, $ivqual2{$j};
-			$nintvl1++;
-		}
+    {
+        for ($k = 9; $k > 0; $k--)
+        {
+            printf "    iv%03d  interval %s(%d) to %s,\n",
+                    $colno++, $ivqual1{$i}, $k, $ivqual2{$j};
+            $nintvl1++;
+        }
     }
 }
 $i = 0;
@@ -171,10 +171,10 @@ $nivqual2 = $j;
 for ($i = 0; $i < $nivqual1; $i++)
 {
     for ($j = $i; $j < $nivqual2; $j++)
-	{
-	printf "    iv%03d  interval %s to %s,\n",
-			$colno++, $ivqual1{$i}, $ivqual2{$j};
-	$nintvl1++;
+    {
+    printf "    iv%03d  interval %s to %s,\n",
+            $colno++, $ivqual1{$i}, $ivqual2{$j};
+    $nintvl1++;
     }
 }
 printf "-- %d INTERVAL types based on DAY..FRACTION.\n", $nintvl1;
@@ -204,10 +204,10 @@ $nintvl1 = 0;
 for ($i = 0; $i < $nivqual1; $i++)
 {
     for ($j = $i; $j < $nivqual2; $j++)
-	{
-	printf "    iv%03d  interval %s to %s,\n",
-			$colno++, $ivqual1{$i}, $ivqual2{$j};
-	$nintvl1++;
+    {
+    printf "    iv%03d  interval %s to %s,\n",
+            $colno++, $ivqual1{$i}, $ivqual2{$j};
+    $nintvl1++;
     }
 }
 $i = 0;
@@ -225,10 +225,10 @@ $nivqual2 = $j;
 for ($i = 0; $i < $nivqual1; $i++)
 {
     for ($j = 0; $j < $nivqual2; $j++)
-	{
-		printf "    iv%03d  interval %s to %s,\n",
-				$colno++, $ivqual1{$i}, $ivqual2{$j};
-		$nintvl1++;
+    {
+        printf "    iv%03d  interval %s to %s,\n",
+                $colno++, $ivqual1{$i}, $ivqual2{$j};
+        $nintvl1++;
     }
 }
 printf "-- %d INTERVAL synonyms based on DAY..FRACTION.\n", $nintvl1;

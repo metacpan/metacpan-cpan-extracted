@@ -1,15 +1,19 @@
 #!/usr/bin/perl -sw
 #
-# @(#)$Id: Makefile.PL,v 2018.5 2018/10/31 03:46:33 jleffler Exp $
+# vim: set ts=4 sw=4 et:
 #
-# Configuration script for DBD::Informix
-# (Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31))
+# @(#)Configuration script for DBD::Informix
+# @(#)DBD::Informix - Informix Database Driver for Perl DBI Version 2026.1231 (2026-12-31 19:09:29)
 #
-# Copyright 1996-99 Jonathan Leffler
-# Copyright 1996    Alligator Descartes
-# Copyright 2000    Informix Software Inc
-# Copyright 2002-04 IBM
-# Copyright 2004-18 Jonathan Leffler
+# @(#)Commit Hash: 089235efb6f9a60c645461e64d4897d03d7522fd
+# @(#)Commit Date: 2026-12-31 19:08:50 -0700
+#
+# Copyright 1996      Alligator Descartes
+# Copyright 1996-1999 Jonathan Leffler
+# Copyright 2000      Informix Software Inc
+# Copyright 2002-2004 IBM
+# Copyright 2004-2018 Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 #
 # You may distribute under the terms of either the GNU General Public
 # License or the Artistic License, as specified in the Perl README file.
@@ -76,6 +80,12 @@ my $ref_DBI_ver  = $DBD::Informix::Configure::DBI_REFVERSION;    # Reference (re
 my $min_Perl_ver = $DBD::Informix::Configure::PERL_MINVERSION;   # Minimum (mandatory) version of Perl
 my $ref_Perl_ver = $DBD::Informix::Configure::PERL_REFVERSION;   # Reference (recommended) version of Perl
 
+# Defaults for development
+$min_DBI_ver  = 1.607 if $min_DBI_ver eq '1.607';
+$ref_DBI_ver  = 1.655 if $ref_DBI_ver eq '1.655';
+$min_Perl_ver = 5.012 if $min_Perl_ver eq '5.12.0';
+$ref_Perl_ver = 5.044 if $ref_Perl_ver eq '5.44.0';
+
 $| = 1;     # Ensure that Perl output is interleaved with test output.
 
 # Configure for Unix vs Windows 95/NT
@@ -89,7 +99,7 @@ if ($NTConfiguration)
     dbd_ix_die nlws(q{
     In early 2001, there was experimental support for Windows NT.
     It has not been proved, and there was never support officially
-    for XP, let alone ME, Vista, Windows 7, Windows 8, Windows 10.
+    for XP, let alone ME, Vista, Windows versions 7-11.
     Contact the maintainers if you want help re-porting to NT.
     DBD::Informix 2015.1101 has remnants of Windows NT support in it.
     That might help you.
@@ -99,7 +109,7 @@ if ($NTConfiguration)
     });
 }
 
-my $dbd_ix = "2018.1031";
+my $dbd_ix = '2026.1231';
 
 # This is for development only - the code must be recompiled each day!
 $dbd_ix = strftime("%Y.%m%d", localtime time) if $dbd_ix =~ m/^[:]VERSION[:]$/;
@@ -136,10 +146,10 @@ my %opts = (
     # and DL_FUNCS ensures boot_DBD__Informix is available.
     'DL_FUNCS'   => { 'DBD::Informix' => [] },
     'FUNCLIST'   => [qw(ifx_checkAPI)],
-           );
+);
 
 print qq%
-Configuring Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31) (aka $opts{NAME})
+Configuring Informix Database Driver for Perl DBI Version 2026.1231 (2026-12-31 19:09:29) (aka $opts{NAME})
         You are using DBI version $DBI::VERSION and Perl version $]
 Remember to actually read the README file!
 
@@ -169,24 +179,43 @@ warn "*** Ideally, you should upgrade to Perl version $ref_Perl_ver or later.\n\
 warn "*** Ideally, you should upgrade to DBI version $ref_DBI_ver or later.\n\n"
     unless ($DBI::VERSION >= $ref_DBI_ver);
 
-my ($ID, $esqlprog) = find_informixdir_and_esql(0);
-my ($epp) = "$ID/bin/$esqlprog";
+my ($IXD, $esqlprog) = find_informixdir_and_esql(0);
+my ($epp) = "$IXD/bin/$esqlprog";
 
 my ($infversion, $vernum) = get_esqlc_version($esqlprog);
-print "Using $infversion from $ID\n";
+print "Using $infversion from $IXD\n";
 
-# Check for 32-bit vs 64-bit mismatches
-# Unix versions of ESQL/C use .UCx (and .HCx on old HP-UX) to indicate a
-# 32-bit client, and .FCx to indicate a 64-bit client.  On Windows, .TCx
-# has indicated 32-bit clients.
-die "Unexpected ESQL/C version number format $infversion"
-    unless $infversion =~ m/\d+\.\d+\.([A-Z])[A-Z].*$/;
-my ($verletter) = $1;
-my ($esql_bits) = 0;
-$esql_bits = 32 if ($verletter eq 'U');
-$esql_bits = 32 if ($verletter eq 'H');
-$esql_bits = 64 if ($verletter eq 'F');
-$esql_bits = 32 if ($verletter eq 'T');
+#print "DEBUG: IXD        = $IXD\n";
+#print "DEBUG: esqlprog   = $esqlprog\n";
+#print "DEBUG: infversion = $infversion\n";
+#print "DEBUG: vernum     = $vernum\n";
+
+# Check for 32-bit vs 64-bit mismatches.
+# 32-bit versions of Informix are essentially obsolete.
+# 32-bit versions of Perl are still a possibility.
+my $verletter = '';
+my $esql_bits = 0;
+
+if ($infversion =~ m/\d+\.\d+\.([A-Z])[A-Z]\d+.*$/)
+{
+    # Legacy version format (e.g. 12.10.FC12)
+    $verletter = $1;
+    $esql_bits = 32 if ($verletter eq 'U');
+    $esql_bits = 32 if ($verletter eq 'H');
+    $esql_bits = 64 if ($verletter eq 'F');
+    $esql_bits = 32 if ($verletter eq 'T');
+} elsif ($infversion =~ m/\d+\.\d+\.\d+\.\d+/)
+{
+    # Modern CSDK 15+ numeric format (e.g. 15.0.1.10 or, briefly, 15.0.1.0.3)
+    # Only use the first four parts of these numbers.
+    $verletter = 'F'; # Treat 15+ 64-bit Linux client as 'F'
+    $esql_bits = 64;
+}
+else
+{
+    die "Unexpected ESQL/C version number format $infversion";
+}
+
 die "Unrecognized ESQL/C 'bittiness' letter $verletter"
     unless $esql_bits != 0;
 my ($perl_bits) = 8 * $Config{ptrsize};
@@ -208,12 +237,35 @@ die "Your build will fail because Perl is a $perl_bits-bit version but ESQL/C is
 # CSDK 3.50 was released with IDS 11.50.
 # CSDK 3.70 was released with IDS 11.70.
 # CSDK 4.10 was released with IDS 12.10.
+# CSDK 4.50 was released with IDS 14.10.
+# CSDK 15.0 was released with IDS 15.0.    -- Sanity restored!
 # This will be extended as necessary.
+
+# $vernum will be a value such as 15000100 for CSDK 15.0.1.0.3
+# $vernum values less than 400 are associated with obsolete versions of CSDK.
+# As of 2026-10-01:
+# IDS 12.10 + CSDK 4.10 is barely supported.
+# IDS 14.10 + CSDK 4.50 is supported.
+# IDS 15.0  + CSDK 15.0 is supported.
+# When IDS 15.1 or 16.0 or other larger version numbers are released
+
+#if ($vernum > 15000000)
+#{
+#    $vernum /= int(10000);
+#}
+#else
+#{
+#    $vernum = int($vernum);
+#}
+
 my ($effvernum) = $vernum;
-$effvernum = 960 if ($vernum >= 290 && $vernum < 300);
-$effvernum = 970 if ($vernum >= 300 && $vernum < 350);
-$effvernum = 975 if ($vernum >= 350 && $vernum < 400);
-$effvernum = 980 if ($vernum >= 400 && $vernum < 500);
+$effvernum = 960     if ($vernum >= 290 && $vernum < 300);
+$effvernum = 970     if ($vernum >= 300 && $vernum < 350);
+$effvernum = 975     if ($vernum >= 350 && $vernum < 400);
+$effvernum = 980     if ($vernum >= 400 && $vernum < 500);
+
+dbd_ix_die "\n*** Internal error: got CSDK vernum $vernum but that isn't recognized by DBD::Informix.\n\n"
+    if ($vernum >= 500 && $vernum < 15000000);
 
 dbd_ix_die "\n*** ESQL/C version $vernum is no longer supported (by IBM, HCL or DBD::Informix).\n\n"
     if ($effvernum < 970);
@@ -222,7 +274,7 @@ dbd_ix_die "\n*** Environment variable \$INFORMIXSERVER is not set and should be
     if (!defined $ENV{INFORMIXSERVER});
 
 # --- Check whether Informix is installed OK for us.
-my $INC1 = "-I$ID/incl/esql";
+my $INC1 = "-I$IXD/incl/esql";
 
 my $esql = "$esqlprog";
 my $esqlc_flags = "";
@@ -272,13 +324,12 @@ elsif ($effvernum < 970)
         $infversion is no longer supported by $opts{NAME}
     %);
 }
-elsif ($effvernum >= 970 && $effvernum < 1000)
+elsif ($effvernum >= 970 )
 {
     # ESQL/C 3.00 was released in ClientSDK 3.00 (IDS 11.10)
     # ESQL/C 3.50 was released in ClientSDK 3.50 (IDS 11.50)
     # ESQL/C 3.70 was released in ClientSDK 3.70 (IDS 11.70)
     # ESQL/C 4.10 was released in ClientSDK 4.10 (IDS 12.10) (Mar 2013)
-    # It's a bit of a misnomer to say 'new IUS types' since they are 20 years old!
     print nlws(qq%
         Beware: $opts{NAME} is not yet fully aware of all the Informix data types.
 
@@ -331,7 +382,9 @@ print "** Warning ** you will build $opts{NAME} for a relocatable INFORMIXDIR!\n
 
 $opts{INC} = " ";
 
-Write_DBD_Informix_Defaults($ID);
+Write_DBD_Informix_Defaults($IXD);
+
+write_esqlinfo_h();
 
 # Grumble: ifx_loc_t was added to CSDK (ESQL/C) 3.00/xC3 and was not in
 # 3.00.xC2.  Hence this test is more complex than I'd like.
@@ -348,7 +401,7 @@ sub check_for_ifx_loc_t
     }
     else
     {
-        my $hdr = "$ID/incl/esql/locator.h";
+        my $hdr = "$IXD/incl/esql/locator.h";
         die "Unable to open $hdr for reading\n"
             unless open my $fh, "<$hdr";
         local $/;
@@ -362,20 +415,21 @@ sub check_for_ifx_loc_t
 # The ESQL/C preprocessors do not handle conditional compilation
 # of #ifdef blocks, so such code has to be handled with $include
 # and $ifdef and so on.  Ugh!!!  Necessary for IUS support.
+sub write_esqlinfo_h
 {
-my $infofile = "esqlinfo.h";
-unlink $infofile;
-die "Unable to open $infofile for writing\n"
-    unless open my $ESQLINFO, ">$infofile";
-print $ESQLINFO "/*\n** File $infofile\n** Generated by $opts{NAME} $dbd_ix\n** For $infversion\n*/\n";
-printf $ESQLINFO "%sdefine ESQLC_VERSION_STRING \"%s\";\n", '$', $infversion;
-printf $ESQLINFO "%s%s ESQLC_BIGINT;\n", '$',
-    ($effvernum >= 975 ? "define" : "undef");
-my($ifx_loc_t) = check_for_ifx_loc_t();
-printf $ESQLINFO "%s%s ESQLC_IFX_LOC_T;\n", '$', $ifx_loc_t;
-$opts{DEFINE} .= " -DESQLC_IFX_LOC_T" if ($ifx_loc_t eq "define");
-close $ESQLINFO or die "Failed to write $infofile\n";
-print "$infofile written OK\n\n";
+    my $infofile = "esqlinfo.h";
+    unlink $infofile;
+    die "Unable to open $infofile for writing\n"
+	unless open my $ESQLINFO, ">$infofile";
+    print $ESQLINFO "/*\n** File $infofile\n** Generated by $opts{NAME} $dbd_ix\n** For $infversion\n*/\n";
+    printf $ESQLINFO "%sdefine ESQLC_VERSION_STRING \"%s\";\n", '$', $infversion;
+    printf $ESQLINFO "%s%s ESQLC_BIGINT;\n", '$',
+	   ($effvernum >= 975 ? "define" : "undef");
+    my($ifx_loc_t) = check_for_ifx_loc_t();
+    printf $ESQLINFO "%s%s ESQLC_IFX_LOC_T;\n", '$', $ifx_loc_t;
+    $opts{DEFINE} .= " -DESQLC_IFX_LOC_T" if ($ifx_loc_t eq "define");
+    close $ESQLINFO or die "Failed to write $infofile\n";
+    print "$infofile written OK\n\n";
 }
 
 # Add extra definitions to compile the code under GCC if DBD_INFORMIX_DEBUG_GCC set.
@@ -525,6 +579,7 @@ else
     $opts{DEFINE} =~ s/^\s+//;
     my $sx = $ENV{DBD_INFORMIX_DEBUG_ESQLTEST} ? 1 : 0;
     my @ccflags = split / +/, trim($Config{ccflags});
+    push @ccflags, "-O";	# Avoid problems with -D_FORTIFY_SOURCE
     my @cppflags = split / +/, trim($opts{DEFINE});
     my @ldflags = split / +/, trim($Config{ldflags});
     if ($sx)
@@ -569,15 +624,15 @@ else
 
 print "Determining which Informix libraries etc to use...\n";
 
-my $esqlscript = (-f $esql) ? $esql : "$ID/bin/esql";
+my $esqlscript = (-f $esql) ? $esql : "$IXD/bin/esql";
 # Note the double backslash to get \s to the subordinate Perl.
 my $libs = `$Perl -pe 's/^\\s*exec/echo/' $esqlscript | sh -s -- -o pseudonym $esqlc_flags dbd::ix.o`
     || die "Couldn't execute $esqlscript to determine the ESQL/C libraries\n";
 $libs =~ s/\n/ /gm;
 $libs =~ s/^.* dbd::ix.o / /;
 # Remove -L directives for Informix libraries (we add them anyway later).
-$libs =~ s%\s+-L\s*$ID/lib\s+% %;
-$libs =~ s%\s+-L\s*$ID/lib/esql\s+% %;
+$libs =~ s%\s+-L\s*$IXD/lib\s+% %;
+$libs =~ s%\s+-L\s*$IXD/lib/esql\s+% %;
 $libs =~ s%-o\s+pseudonym\s+% %;
 if ($ENV{DBD_INFORMIX_RELOCATABLE_INFORMIXDIR})
 {
@@ -597,14 +652,14 @@ print "\n";
 
 # Override default version of $opts{LD}
 $opts{dynamic_lib} =
-    { OTHERLDFLAGS => "-L$ID/lib -L$ID/lib/esql $libs"};
+    { OTHERLDFLAGS => "-L$IXD/lib -L$IXD/lib/esql $libs"};
 $opts{LD} = "$Config{ld}";
 
 print "\n";
 
 # On Solaris, setting -R flags allows DBD::Informix to be used in
 # CGI scripts or cron tasks more easily.
-${$opts{dynamic_lib}}{OTHERLDFLAGS} .= " -R$ID/lib -R$ID/lib/esql"
+${$opts{dynamic_lib}}{OTHERLDFLAGS} .= " -R$IXD/lib -R$IXD/lib/esql"
     if ($Config{osname} eq 'solaris');
 
 # On Solaris, the GCC-specific flags -z ignore, -z combreloc or -z lazyload
@@ -704,7 +759,7 @@ sub dbd_informix_postamble
         # Need to move the esql script created locally (in case the next build
         # uses a version of ESQL/C which does not need the custom esql script).
         clean::
-        \t-[ -f esql ] && mv esql esql.old
+        \t-[ ! -f esql ] || mv esql esql.old
 
         # $(O_FILES) omits the ESQL/C object files - this does not.
         $(OBJECT): $(H_FILES)
@@ -791,13 +846,17 @@ sub Write_DBD_Informix_Defaults
         or die "Cannot create $defaults ($!)";
 
     print DEFAULTS <<'EOF';
-#   Default Environment Variables for Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
+#   Default Environment Variables for DBD::Informix - Informix Database Driver for Perl DBI
 #
-#   Copyright 2002-03 IBM
-#   Copyright 2004-10 Jonathan Leffler
+#   Copyright 2002-2003 IBM
+#   Copyright 2004-2010 Jonathan Leffler
+#   Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 #
 #   You may distribute under the terms of either the GNU General Public
 #   License or the Artistic License, as specified in the Perl README file.
+#
+#   This file is generated by Makefile.PL when building DBD::Informix.
+#   You may edit it if you are careful.
 
 {
     package DBD::Informix::Defaults;
@@ -805,8 +864,8 @@ sub Write_DBD_Informix_Defaults
     require Exporter;
     @ISA = qw(Exporter);
     @EXPORT = qw(default_INFORMIXDIR default_INFORMIXSERVER);
-    $VERSION = "2018.1031";
-    $VERSION = "0.97002" if ($VERSION =~ m%[:]VERSION[:]%);
+    $VERSION = '2026.1231';
+    $VERSION = '2020.0101' if ($VERSION =~ m%[:]VERSION[:]%);
 
 EOF
 
@@ -829,7 +888,7 @@ use DBD::Informix::Defaults;
 =head1 DESCRIPTION
 
 This module was generated automatically by DBD::Informix
-(Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)).
+(DBD::Informix - Informix Database Driver for Perl DBI).
 It records the default values of INFORMIXDIR and INFORMIXSERVER
 that were in use when DBD::Informix was built.
 You can edit the returned values if you need to,

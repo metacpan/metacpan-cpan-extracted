@@ -180,11 +180,13 @@ sub _resource_bytes {
         ($request->binding || '-'),
         ($request->client_id || '-'),
         ($request->target || '-'),
+        ($request->environment->{SCRIPT_NAME} || '-'),
         $resource->name;
 
     return $self->materializer->get_or_create(
         key     => $key,
-        refresh => $request->fresh,
+        refresh => $request->binding eq 'meatloaf' && !exists($request->query->{op}) ?
+            ($request->method eq 'GET' && !length($request->headers->{range}//'')) : $request->fresh,
         create  => $create,
     );
 }

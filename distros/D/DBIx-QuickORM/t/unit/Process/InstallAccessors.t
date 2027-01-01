@@ -164,13 +164,13 @@ subtest calls => sub {
     my $err  = dies { $row->bio('x') };
     like($err,                                       qr/^bio\(\) takes options, such as set => \$value, not a lone value at \Q${\__FILE__}\E line $line\./, "A lone value croaks at the caller");
     like(dies { $row->bio(set => 1, 'x') },          qr/^Odd number of arguments to bio\(\)/,                                                               "An odd list croaks");
-    like(dies { $row->bio(bogus => 1) },             qr/^Unknown argument\(s\) to bio\(\): bogus/,                                                          "An unknown key croaks");
+    like(dies { $row->bio(bogus => 1) },             qr/^Unknown argument\(s\) to bio\(\): bogus\. It takes: cas, raw, set at/,                             "An unknown key croaks");
     like(dies { $row->bio(set => 1, cas => 2) },     qr/^bio\(\) takes 'set' or 'cas', not both/,                                                           "set with cas croaks");
     like(dies { $row->bio(raw => 0, set => 1) },     qr/^bio\(\) takes 'raw' only to read/,                                                                 "raw with set croaks, tested with exists");
     like(dies { $row->bio(raw => 1, cas => undef) }, qr/^bio\(\) takes 'raw' only to read/,                                                                 "raw with cas croaks");
 
     my $partial = $orm->handle('users')->fields(['id', 'name'])->one;
-    like(dies { $partial->bio(cas => 'x') }, qr/^bio\(\) cannot compare: 'bio' was not fetched with the row/, "cas croaks when the field was never loaded");
+    like(dies { $partial->bio(cas => 'x') }, qr/^bio\(\) cannot compare: 'bio' was not fetched with the row\. Read it first with bio\(\), or/, "cas croaks when the field was never loaded");
     is($partial->bio, 'other', "A read of an omitted field loads it");
 
     $line = __LINE__ + 1;
@@ -294,6 +294,44 @@ subtest subclass_first => sub {
     is($note->owner->field('name'), 'acme', "A subclass gets its own accessors before its parent's can shadow them");
 };
 
+# The first call for a link to a primary key uses follow_fk(). The next ones read the row without a handle, but follow
+# the same rules.
+subtest fk_to_primary_key => sub {
+    my $dbh = fk_dbh();
+    row_class('AccT::PairNote', 'pair_notes', q[fk_accessors {pair => ['pairs', link => {a => 'a', b => 'b'}]}]);
+    my @args = (generate_row_classes => {namespace => 'AccT::F4', accessors => 1}, row_classes => {pair_notes => 'AccT::PairNote'});
+    my $orm  = fk_orm(dbh => $dbh, @args);
+
+    my $handles = 0;
+    my $mock    = mock 'DBIx::QuickORM' => (before => [_fk_handle => sub { $handles++ }]);
+
+    my $ann  = $orm->insert(users => {name      => 'Ann'});
+    my $post = $orm->insert(posts => {author_id => $ann->field('id')});
+    $orm->insert(pairs => {a => 1, b => 2, note => 'both'});
+    my ($pair, $half) = map { $orm->insert(pair_notes => $_) } {a => 1, b => 2}, {a => 1};
+    for my $call ('first', 'second') {
+        $handles = 0;
+        ref_is($post->author->row_data, $ann->row_data, "$call call: the accessor finds the row in the row cache");
+        is($post->editor,              undef,  "$call call: and returns undef for a NULL link");
+        is($pair->pair->field('note'), 'both', "$call call: a link to a primary key of two fields works the same");
+        is($half->pair,                undef,  "$call call: with undef when one of them is NULL");
+    }
+    is($handles, 0, "The second calls built no handle");
+
+    my $query_row = $orm->handle(\'SELECT id, author_id FROM posts')->row_class('AccT::F4::Posts')->one;
+    like(dies { $query_row->author }, qr/^Cannot follow a foreign key from a row with no table/, "A row with no table croaks");
+
+    my $bare = DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1});
+    $bare->do($_) for "CREATE TABLE users (id INTEGER PRIMARY KEY)", "CREATE TABLE posts (id INTEGER PRIMARY KEY, author_id INTEGER)", "CREATE TABLE pair_notes (id INTEGER PRIMARY KEY, a INTEGER, b INTEGER)", "CREATE TABLE pairs (a INTEGER, b INTEGER, PRIMARY KEY (a, b))";
+    my $other = fk_orm(dbh => $bare, generate_row_classes => {namespace => 'AccT::F4', accessors => 1});
+    $other->insert(users => {id => 1});
+    like(dies { $other->insert(posts => {author_id => 1})->author }, qr/^The link \(author_id => id\) matches no foreign key between 'posts' and 'users'/, "A class shared with a database that lacks the foreign key croaks there");
+
+    no warnings 'once';
+    local *AccT::F4::Posts::follow_fk = sub { my $self = shift; $self->DBIx::QuickORM::Row::follow_fk(@_)->and({name => 'nobody'}) };
+    is($post->author->count, 0, "A class with its own follow_fk() gets it called");
+};
+
 subtest explicit => sub {
     row_class('AccT::X1', 'posts',      q[field_accessors 'title', {author_id => 'author_key'}; fk_accessors 'editor_id'; fk_accessors {author_id => 'writer'}, {boss => ['users', link => {owner => 'id'}]}]);
     row_class('AccT::X2', 'posts',      q[accessors; field_accessors {title => 'headline'}; fk_accessors {writer => ['users', link => {author_id => 'id'}]}]);
@@ -323,6 +361,38 @@ subtest explicit => sub {
 
     fk_orm(dbh => fk_dbh(), row_classes => {posts => 'AccT::X2'});
     is(names_of('AccT::X2', qw/headline title writer author/), {headline => 1, title => 0, writer => 1, author => 0}, "A renamed field and a listed link get no generated accessor");
+};
+
+# PostgreSQL copies a foreign key to a partitioned table for each of its partitions.
+subtest partitions => sub {
+    my $dbh   = DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1});
+    my @names = qw/events events_a events_b/;
+    $dbh->do("CREATE TABLE $_ (id INTEGER PRIMARY KEY, title TEXT)") for @names;
+    $dbh->do("CREATE TABLE tags (id INTEGER PRIMARY KEY, event_id INTEGER, " . join(', ' => map { "FOREIGN KEY (event_id) REFERENCES $_ (id)" } @names) . ")");
+    $dbh->do("INSERT INTO $_ (id, title) VALUES (1, 'from $_')") for @names;
+
+    my $scan = DBIx::QuickORM->new(dbh => $dbh)->db_map;
+    my $orm  = sub {
+        my ($partitions, @args) = @_;
+        my $map = $scan->clone;
+        $map->table_ref($_)->{partition} = 1 for @$partitions;
+        return DBIx::QuickORM->new(dbh => $dbh, db_map => $map, @args);
+    };
+    my $generate = sub { (generate_row_classes => {namespace => "AccT::$_[0]", accessors => 1}) };
+
+    $orm->([], $generate->('P1'));
+    ok(!AccT::P1::Tags->can('event'), "Links to three tables that would share a name get no accessor");
+
+    my $tag = $orm->([qw/events_a events_b/], $generate->('P2'))->insert(tags => {event_id => 1});
+    is($tag->event->title, 'from events', "Links to partitions give way to the link to the whole table");
+    ok(AccT::P2::EventsA->can('tags_via_event'), "while a partition keeps its accessor back");
+
+    $orm->(\@names, $generate->('P3'));
+    ok(!AccT::P3::Tags->can('event'), "Several links to nothing but partitions get no accessor");
+
+    row_class('AccT::P4', 'tags', q[fk_accessors {event_id => 'party'}]);
+    my $named = $orm->([qw/events_a events_b/], row_classes => {tags => 'AccT::P4'})->insert(tags => {event_id => 1});
+    is($named->party->field('title'), 'from events', "An entry that names the field means the link to the whole table");
 };
 
 subtest explicit_errors => sub {

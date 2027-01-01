@@ -20,6 +20,7 @@ t/misc/more_leaks.t
 t/misc/perl_minimum_version.t
 t/misc/pod.t
 t/misc/pod_coverage.t
+t/misc/regressions.t
 t/misc/segfault.t
 t/misc/threads.t
 t/misc/undef.t
@@ -31,6 +32,7 @@ t/object/flags.t
 t/object/includes.t
 t/object/insert.t
 t/object/intersection.t
+t/object/keyed.t
 t/object/magic.t
 t/object/members.t
 t/object/Person.pm

@@ -2,7 +2,7 @@ package DBIx::QuickORM::WhereBuilder::SQLAbstract;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Role::Tiny::With qw/with/;
 with 'DBIx::QuickORM::Role::WhereBuilder';
@@ -76,7 +76,7 @@ Binds inside L<SQL::Abstract> literal SQL are C<[$field, $value]> pairs.
 
 =item 3.
 
-An C<sql()> marker directly under a field supplies its own operator, as any L<SQL::Abstract> literal does.
+If you give an C<sql()> marker as the value of a field, start its SQL with the operator, such as C<< {id => sql('> ?', 10)} >>.
 
 =back
 
@@ -104,7 +104,7 @@ $where - Required: The condition given to C<where()> on the handle.
 
 =item ($sql, \@binds) = $wb->build_where($where, $source, $dialect, arrays_as => 'or')
 
-Returns the condition written by L<SQL::Abstract>, and its binds.
+Returns the condition as L<SQL::Abstract> writes it, and its binds.
 
 B<Arguments:>
 
@@ -153,6 +153,9 @@ sub build_where {
     my ($where, $source, $dialect, %params) = @_;
 
     my $builder = $SQL_BUILDER //= do { require DBIx::QuickORM::SQLBuilder::SQLAbstract; DBIx::QuickORM::SQLBuilder::SQLAbstract->new };
+    my @plain   = $builder->_plain_where($dialect, $where, $params{arrays_as});
+    return @plain if @plain;
+
     my ($sql, @binds) = $builder->sqla($dialect, arrays_as => $params{arrays_as})->where($builder->convert_where($where));
     $sql =~ s/^ WHERE //;
     return ($sql, \@binds);

@@ -75,7 +75,7 @@ do_for_all_dbs {
     unlike($sql, qr/reporting_job\b/, "and leaves the covered index alone");
 
     if ($set->{family} eq 'SQLite') {
-        like($sql, qr/^-- SQLite cannot rename an index\. To use our name, drop "my_run_status" and run: CREATE INDEX "run_status"/m, "SQLite says how to replace a renamed index");
+        like($sql, qr/^-- SQLite cannot rename an index\. To use our name, drop \W?my_run_status\W? and run: CREATE INDEX \W?run_status\W?/m, "SQLite says how to replace a renamed index");
         return;
     }
 

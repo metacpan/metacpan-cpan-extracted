@@ -73,28 +73,28 @@ eval $code or die $@;
 
 my %generated = (
     sqlite => <<'EOT',
-CREATE TABLE "users" (
-    "id"         integer         PRIMARY KEY,
+CREATE TABLE `users` (
+    `id`         integer         PRIMARY KEY,
 
-    "uuid"       uuid                                                     UNIQUE,
-    "name"       text                                         NOT NULL,
-    "email"      varchar(255)                                             UNIQUE,
-    "prefs"      json,
-    "created"    datetime        DEFAULT CURRENT_TIMESTAMP    NOT NULL
+    `uuid`       uuid                                                     UNIQUE,
+    `name`       text                                         NOT NULL,
+    `email`      varchar(255)                                             UNIQUE,
+    `prefs`      json,
+    `created`    datetime        DEFAULT CURRENT_TIMESTAMP    NOT NULL
 );
 
-CREATE TABLE "posts" (
-    "id"         integer    PRIMARY KEY,
+CREATE TABLE `posts` (
+    `id`         integer    PRIMARY KEY,
 
-    "user_id"    integer                       NOT NULL,
-    "title"      text                          NOT NULL,
-    "status"     text       DEFAULT 'draft'    NOT NULL,
-    "views"      integer    DEFAULT '0'        NOT NULL,
+    `user_id`    integer                       NOT NULL,
+    `title`      text                          NOT NULL,
+    `status`     text       DEFAULT 'draft'    NOT NULL,
+    `views`      integer    DEFAULT '0'        NOT NULL,
 
-    CHECK ("status" IN ('draft', 'published')),
-    FOREIGN KEY ("user_id") REFERENCES "users" ("id")
+    CHECK (`status` IN ('draft', 'published')),
+    FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
 );
-CREATE INDEX "posts_user_id_idx" ON "posts" ("user_id");
+CREATE INDEX `posts_user_id_idx` ON `posts` (`user_id`);
 EOT
     postgresql => $SCHEMA,
     mariadb    => <<'EOT',

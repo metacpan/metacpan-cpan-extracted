@@ -5,6 +5,7 @@ use lib 't/lib';
 use DBIx::QuickORM::Test::TypeMapper;
 use DBIx::QuickORM::Test::StubConn;
 use DBIx::QuickORM::Dialect;
+use DBIx::QuickORM::Value qw/sql/;
 use DBIx::QuickORM::Dialect::Exasol;
 use DBIx::QuickORM::Type::Boolean;
 use DBIx::QuickORM::Type::DateTime;
@@ -42,6 +43,38 @@ subtest limit_sql => sub {
     is($D->limit_sql(undef, 5,     0), 'ORDER BY FALSE LIMIT 9223372036854775807 OFFSET 5', "An offset alone");
 };
 
+subtest upsert => sub {
+    my $t = {name => 't', fields => {a => {db_type => 'BOOLEAN'}, b => {}}};
+    is($D->supports_upsert($t),               1, "A table can be written with MERGE");
+    is($D->supports_upsert({%$t, view => 1}), 0, "but not a view");
+    is($D->supports_upsert($t, undef, [], {values => {a => 1, b => sql('x')}}), 0, "nor a row with an sql() value");
+    my ($head) = $D->upsert_write_sql($t, ['a', 'b'], ['(?, ?)', '(?, UPPER(?))'], ['a'], []);
+    like($head, qr/\Q(SELECT ?, ? FROM DUAL UNION ALL SELECT ?, UPPER(?) FROM DUAL)\E/, "One SELECT for each row");
+    like($head, qr/\QSELECT CAST("new a" AS BOOLEAN) AS "new a", "new b" FROM\E/,       "A field without a known type is not cast");
+};
+
+subtest counted_write_sql => sub {
+    my %fields = map { $_ => {name => $_, affinity => $_ eq 'live' ? 'boolean' : 'numeric'} } qw/id age live a"b/;
+    my $t      = {name => 'logs', fields => \%fields};
+    my $write  = sub { $D->counted_write_sql($t, $_[0]) };
+
+    for my $where (q{"id" = ?}, q{( "age" = ? )}, q{( ( "age" = ? AND "a""b" = ? ) )}, q{"id" = ? AND "age" = ?;}, q{"age" < 5}, q{"live" = TRUE}) {
+        my $sql = qq{DELETE FROM "logs" WHERE $where};
+        is($write->($sql), $sql, "Exasol prepares this DELETE: $where");
+    }
+    for my $where (q{( "age" < ? )}, q{"id" IN (?, ?)}, q{( ( "age" = ? OR "age" = ? ) )}, q{( NOT ( "age" = ? ) )}, q{"live" = ?}, q{"age" > ? -- old}, q{"age" > ? OR "id" = ';'}) {
+        is(
+            $write->(qq{DELETE FROM "logs" WHERE $where}),
+            qq{MERGE INTO "logs" "t" USING (SELECT ROWID AS "row" FROM "logs" WHERE $where\n) "gone" ON "t".ROWID = "gone"."row" WHEN MATCHED THEN DELETE},
+            "but not this one: $where",
+        );
+    }
+    is($write->(q{DELETE FROM "logs" WHERE "age" < ?;}), $write->(q{DELETE FROM "logs" WHERE "age" < ?}), "The MERGE leaves out a semicolon at the end");
+    for my $sql (q{DELETE FROM "logs"}, q{UPDATE "logs" SET "age" = ? WHERE "age" < ?}, q{INSERT INTO "logs" ("age") VALUES (?)}, q{DELETE FROM "other" WHERE "age" < ?}) {
+        is($write->($sql), $sql, "Left alone: $sql");
+    }
+};
+
 subtest init_session => sub {
     my @sql;
     my $dbh = mock {Driver => {Name => 'Exasol'}} => (add => [do => sub { push @sql => $_[1]; 1 }]);
@@ -56,16 +89,22 @@ subtest init_session => sub {
         ],
         "The zone is quoted, then the formats are set",
     );
+    is($dbh->{odbc_putdata_start}, undef, "No attribute of DBD::ODBC is set for another driver");
+
+    $dbh->{Driver} = {Name => 'ODBC'};
+    $D->init_session($dbh, 'UTC');
+    is($dbh->{odbc_putdata_start}, 8_000_001, "DBD::ODBC sends every value whole");
 };
 
 subtest session_reads => sub {
-    my (@sql, @binds);
+    my (@sql, @binds, @cached);
     my %answer = (
         'SELECT CURRENT_SCHEMA'                                                             => 'QORM',
         q{SELECT PARAM_VALUE FROM EXA_METADATA WHERE PARAM_NAME = 'databaseProductVersion'} => '2026.2.0-nano.9',
     );
     my $dbh = mock {AutoCommit => 1} => (
         add => [
+            prepare_cached  => sub { push @cached => $_[1]; $_[1] },
             selectrow_array => sub {
                 my ($self, $sql, undef, @b) = @_;
                 push @sql   => $sql;
@@ -86,6 +125,7 @@ subtest session_reads => sub {
     is($D->last_insert_id($dbh, 'users', 'id'), 7, "Inside a transaction, the identity counter");
     like($sql[0], qr/SELECT COLUMN_IDENTITY FROM EXA_ALL_COLUMNS WHERE COLUMN_SCHEMA = CURRENT_SCHEMA AND COLUMN_TABLE = \? AND COLUMN_NAME = \?/, "read from EXA_ALL_COLUMNS");
     is($binds[-1], ['users', 'id'], "for the table and field");
+    is(\@cached,   \@sql,           "with a statement that is prepared once");
 };
 
 subtest error_kind => sub {
@@ -161,8 +201,8 @@ subtest schema_building => sub {
 
 subtest scan => sub {
     my $dbh = mock {} => ();
-    like($D->$_($dbh),                 qr/CURRENT_SCHEMA|WHERE FALSE/,               "$_ reads the current schema") for qw/tables_sql fields_sql pk_sql unique_sql fk_sql/;
-    like(dies { $D->$_($dbh, 'tmp') }, qr/^Exasol has no temporary tables or views/, "$_ refuses a temporary name") for qw/tables_sql fields_sql pk_sql unique_sql fk_sql/;
+    like($D->$_($dbh),                   qr/CURRENT_SCHEMA|WHERE FALSE/,               "$_ reads the current schema") for qw/tables_sql fields_sql pk_sql unique_sql fk_sql/;
+    like(dies { $D->scan($dbh, 'tmp') }, qr/^Exasol has no temporary tables or views/, "scan() refuses a temporary name");
 
     my %facts = (
         'VARCHAR(100) UTF8'                 => {type => 'varchar',                        size     => 100, affinity => 'string'},

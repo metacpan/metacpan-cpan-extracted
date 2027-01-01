@@ -10,6 +10,7 @@ use Cwd qw(abs_path getcwd);
 use Data::Dumper;
 use English qw(-no_match_vars);
 use File::Basename qw(basename dirname);
+use File::Compare qw(compare);
 use File::Copy qw(copy);
 use File::Find;
 use File::Path qw(make_path remove_tree);
@@ -20,7 +21,10 @@ use Time::HiRes qw(time);
 
 use Role::Tiny;
 
-our $VERSION = '2.6.7';
+our $VERSION = '2.6.8';
+
+# Files that are removed before the project is installed
+my @INTERMEDIATE_FILES = qw(resources buildspec.yml.tmpl test.t.tmpl provides module.pm.tmpl extra-files);
 
 ########################################################################
 sub cmd_install {
@@ -101,7 +105,7 @@ sub cmd_install {
   }
 
   if ( @{$import_paths} ) {
-    $self->_import_file_listing;
+    $self->_import_file_listing( $self->get_project_tarball ? () : $self->_resolve_install_dir($module_name) );
   }
 
   if ( $self->get_dry_run ) {
@@ -158,11 +162,38 @@ sub _import_project {
     $self->_create_resources_file( $module_name, $tmpdir );
   }
 
-  eval { $self->_import_files; };
+  eval {
+    $self->_import_files;
+
+    if ($installdir) {
+      $self->_keep_readme( $tmpdir, $installdir );
+    }
+  };
 
   if ($EVAL_ERROR) {
     $self->get_logger->error( sprintf "error importing files: %s\n", $EVAL_ERROR );
     return $FAILURE;
+  }
+
+  # The build can take a while, so look now for what we already know
+  if ( $installdir && !$self->get_force ) {
+    my @existing = $self->_find_replaced_files( $tmpdir, $installdir );
+
+    if ( !$self->get_import_file_listing ) {
+      push @existing, _existing_source( $installdir, sprintf 'lib/%s.pm.in', $module_name =~ s{::}{/}xsmgr );
+    }
+
+    if (@existing) {
+      $self->_report_existing_files( $installdir, @existing );
+      return $FAILURE;
+    }
+  }
+
+  if ( !$self->get_username || !$self->get_email ) {
+    $self->get_logger->warn('WARNING: your name or email address was not found. To set the author of your project use:');
+    $self->get_logger->warn('  git config --global user.name "Your Name"');
+    $self->get_logger->warn('  git config --global user.email you@example.org');
+    $self->get_logger->warn('and edit the author in buildspec.yml');
   }
 
   my $dist_dir = $self->get_dist_dir;
@@ -227,10 +258,11 @@ sub _import_project {
     return $ENV{SYNTAX_CHECKING}
       if exists $ENV{SYNTAX_CHECKING};
 
-    return 'off'
-      if !$self->get_syntax;
+    return $self->get_syntax ? 'on' : 'off'
+      if defined $self->get_syntax;
 
-    return 'on';
+    # the dependencies of modules that are imported may not be installed
+    return $self->get_import_file_listing ? 'off' : 'on';
   };
 
   push @args, sprintf q{SYNTAX_CHECKING='%s'}, $syntax_checking;
@@ -307,7 +339,7 @@ sub _import_project {
   }
 
   # cleanup intermediate and possibly existing files
-  foreach my $f (qw(resources buildspec.yml.tmpl test.t.tmpl provides module.pm.tmpl extra-files)) {
+  foreach my $f (@INTERMEDIATE_FILES) {
     unlink $f;
   }
 
@@ -328,7 +360,22 @@ sub _import_project {
     };
   }
   else {
+    my @replaced = $self->_find_replaced_files( $tmpdir, $installdir );
+
+    if ( @replaced && !$self->get_force ) {
+      $self->_report_existing_files( $installdir, @replaced );
+      return $FAILURE;
+    }
+
     $self->get_logger->info("installing project to $installdir...");
+
+    eval {
+      $self->_prepare_install_dir( $tmpdir, $installdir, @replaced );
+      1;
+    } or do {
+      $self->get_logger->error($EVAL_ERROR);
+      return $FAILURE;
+    };
 
     require File::Copy::Recursive;
 
@@ -338,6 +385,7 @@ sub _import_project {
       return $FAILURE;
       };
 
+    $self->_remove_converted_files($installdir);
   }
 
   if ( $self->get_project_tarball ) {
@@ -458,10 +506,10 @@ sub _validate_import_destination {
   foreach my $import_path ( @{$import_paths} ) {
     my $source = abs_path($import_path);
 
-    my $relative = File::Spec->abs2rel( $installdir, $source );
-    $relative =~ s{\\}{/}gxsm;
+    my $relative = _relative_path( abs_path($installdir) // $installdir, $source );
 
-    if ( $relative eq '.' || $relative !~ m{\A[.][.](?:/|\z)}xsm ) {
+    # they can be the same directory, see _remove_converted_files
+    if ( defined $relative && $relative ne '.' ) {
       croak sprintf
         "ERROR: installation directory '%s' is inside import directory '%s'\n",
         $installdir,
@@ -486,37 +534,250 @@ sub _create_install_dir {
 
   $self->get_logger->info( sprintf 'attempting to install module %s into %s', $module_name, $installdir );
 
-  return $installdir
-    if -d $installdir && !-e "$installdir/Makefile";
-
-  croak sprintf 'ERROR: could not create %s', $installdir
-    if !-d $installdir;
-
-  croak sprintf q{ERROR: Found '%s/Makefile' - project may already exist! Use --force to overwrite}, $installdir
-    if !$self->get_force;
-
-  $self->_remove_existing_files($installdir);
-
   return $installdir;
 }
 
 ########################################################################
-sub _remove_existing_files {
+# Every file in a directory, relative to it
 ########################################################################
-  my ( $self, $installdir ) = @_;
+sub _list_files {
+########################################################################
+  my ($dir) = @_;
 
-  # remove existing files
-  unlink "$installdir/Makefile";
-  unlink "$installdir/buildspec.yml";
+  my @files;
 
-  foreach ( glob "$installdir/.includes/*" ) {
-    unlink $_;
+  find(
+    { no_chdir => 1,
+      wanted   => sub {
+        return
+          if -d $File::Find::name;
+
+        push @files, File::Spec->abs2rel( $File::Find::name, $dir );
+      },
+    },
+    $dir
+  );
+
+  return sort @files;
+}
+
+########################################################################
+# The file of yours that would be lost if we add a source file. A module
+# without a .pm.in would be lost too, since make creates it from the
+# .pm.in that we add.
+########################################################################
+sub _existing_source {
+########################################################################
+  my ( $installdir, $file ) = @_;
+
+  return $file
+    if -e "$installdir/$file";
+
+  my $generated = $file =~ s/[.]in\z//xsmr;
+
+  return $generated ne $file && -e "$installdir/$generated" ? $generated : ();
+}
+
+########################################################################
+# We create README.md. If you wrote one, make it our source for it. In a
+# project of ours that has no README.md.in we created it from the POD.
+########################################################################
+sub _readme_source {
+########################################################################
+  my ($dir) = @_;
+
+  return "$dir/README.md.in"
+    if -e "$dir/README.md.in";
+
+  return
+    if !-e "$dir/README.md" || -d "$dir/.includes";
+
+  return "$dir/README.md";
+}
+
+########################################################################
+sub _keep_readme {
+########################################################################
+  my ( $self, $newdir, $installdir ) = @_;
+
+  my $readme = _readme_source($installdir);
+
+  # one that was imported comes first
+  return
+    if !$readme || -e "$newdir/README.md.in";
+
+  copy( $readme, "$newdir/README.md.in" )
+    or croak "ERROR: could not copy $readme: $OS_ERROR\n";
+
+  if ( $readme =~ /[.]md\z/xsm ) {
+    $self->get_logger->info('your README.md becomes README.md.in, and README.md is created from it');
   }
-
-  $self->get_logger->warn('existing files will be overwritten...you have been warned');
 
   return;
 }
+
+########################################################################
+# Files of the installation directory that are not the same in the new
+# project. We add lines to .gitignore, and the logs are ours.
+########################################################################
+sub _find_replaced_files {
+########################################################################
+  my ( $self, $newdir, $installdir ) = @_;
+
+  my %ignore = map { $_ => 1 } @INTERMEDIATE_FILES, qw(.gitignore make.err make.log);
+
+  my %replaced;
+
+  foreach my $file ( grep { !$ignore{$_} } _list_files($newdir) ) {
+    my ($existing) = _existing_source( $installdir, $file );
+
+    next
+      if !$existing;
+
+    # it's the same, or it's now the source of that file
+    next
+      if any { -e "$newdir/$_" && compare( "$newdir/$_", "$installdir/$existing" ) == 0 } $existing, "$existing.in";
+
+    $replaced{$existing} = 1;
+  }
+
+  return sort keys %replaced;
+}
+
+########################################################################
+# The path of a file relative to a directory, if that is where it is
+########################################################################
+sub _relative_path {
+########################################################################
+  my ( $file, $dir ) = @_;
+
+  my $relative = File::Spec->abs2rel( $file, $dir );
+  $relative =~ s{\\}{/}gxsm;
+
+  return $relative =~ m{\A[.][.](?:/|\z)}xsm ? undef : $relative;
+}
+
+########################################################################
+# If you import from the installation directory, a module or script that
+# now has a .in file is a generated file, or was moved. We only remove a
+# file if the .in file has what was in it.
+########################################################################
+sub _remove_converted_files {
+########################################################################
+  my ( $self, $installdir ) = @_;
+
+  my $listing = $self->get_import_file_listing
+    or return;
+
+  my $root = abs_path($installdir);
+
+  foreach my $file ( @{ $listing->{files} } ) {
+    my ( $source, $destination ) = @{$file}{qw(source destination)};
+
+    my $relative = _relative_path( abs_path($source) // $source, $root );
+
+    next
+      if !defined $relative || $destination !~ /[.]in\z/xsm || $relative eq $destination;
+
+    # README.md has been created from README.md.in
+    if ( $destination ne 'README.md.in' ) {
+      next
+        if !-e $source || compare( $source, "$installdir/$destination" ) != 0;
+
+      unlink $source
+        or do {
+        $self->get_logger->warn( sprintf 'WARNING: could not remove %s: %s', $relative, $OS_ERROR );
+        next;
+        };
+    }
+
+    $self->get_logger->info( sprintf '%s is now %s', $relative, $destination );
+  }
+
+  return;
+}
+
+########################################################################
+sub _report_existing_files {
+########################################################################
+  my ( $self, $installdir, @files ) = @_;
+
+  $self->get_logger->error( sprintf 'ERROR: these files are already in %s and would be replaced:', $installdir );
+
+  foreach my $file ( sort @files ) {
+    $self->get_logger->error("  $file");
+  }
+
+  $self->get_logger->error('Nothing was changed. Use --force to replace them, and any other file that the new project has.');
+
+  if ( !$self->get_import_file_listing && any {m{\Alib/.*[.]pm\z}xsm} @files ) {
+    $self->get_logger->error('To create a project from the modules that are already there, use --import with that directory.');
+  }
+
+  return;
+}
+
+########################################################################
+# The new project is ready, so now we can remove what it replaces
+########################################################################
+sub _prepare_install_dir {
+########################################################################
+  my ( $self, $newdir, $installdir, @replaced ) = @_;
+
+  foreach my $file (@replaced) {
+    $self->get_logger->warn( sprintf 'replacing %s', $file );
+
+    unlink "$installdir/$file"
+      or croak sprintf "ERROR: could not replace %s/%s: %s\n", $installdir, $file, $OS_ERROR;
+  }
+
+  $self->_merge_gitignore( $newdir, $installdir );
+
+  # any of these may be read-only
+  foreach my $file ( _list_files($newdir) ) {
+    next
+      if !-e "$installdir/$file";
+
+    if ( compare( "$newdir/$file", "$installdir/$file" ) == 0 ) {
+      unlink "$newdir/$file";
+    }
+    else {
+      unlink "$installdir/$file"
+        or croak sprintf "ERROR: could not replace %s/%s: %s\n", $installdir, $file, $OS_ERROR;
+    }
+  }
+
+  return;
+}
+
+########################################################################
+sub _merge_gitignore {
+########################################################################
+  my ( $self, $newdir, $installdir ) = @_;
+
+  return
+    if !-e "$newdir/.gitignore" || !-e "$installdir/.gitignore";
+
+  my $gitignore = slurp("$installdir/.gitignore");
+
+  my %have = map  { $_ => 1 } split /\n/xsm, $gitignore;
+  my @add  = grep { !$have{$_} } split /\n/xsm, slurp("$newdir/.gitignore");
+
+  if ( length $gitignore && $gitignore !~ /\n\z/xsm ) {
+    $gitignore .= "\n";
+  }
+
+  open my $fh, '>', "$newdir/.gitignore"
+    or croak "ERROR: could not write .gitignore: $OS_ERROR\n";
+
+  print {$fh} $gitignore, map {"$_\n"} @add;
+
+  close $fh
+    or croak "ERROR: could not write .gitignore: $OS_ERROR\n";
+
+  return;
+}
+
 ########################################################################
 sub check_return_code {
 ########################################################################
@@ -769,6 +1030,10 @@ sub _exclude_import_dir {
   my $relative = File::Spec->abs2rel( $name, $root );
   $relative =~ s{\\}{/}gxsm;
 
+  # installed by us, and built by ExtUtils::MakeMaker or Module::Build
+  return $TRUE
+    if any { $relative eq $_ } qw(local blib);
+
   my %hard_excludes = map { $_ => 1 } qw(
     .git
     .hg
@@ -840,7 +1105,9 @@ sub _create_resources_file {
 ########################################################################
 sub _import_file_listing {
 ########################################################################
-  my ($self) = @_;
+  my ( $self, $installdir ) = @_;
+
+  my $install_root = $installdir && -d $installdir ? abs_path($installdir) : undef;
 
   my @import_paths = ref $self->get_import ? @{ $self->get_import } : ( $self->get_import );
   $self->get_logger->debug( 'import paths: ' . join "\n", @import_paths );
@@ -909,6 +1176,23 @@ sub _import_file_listing {
           return;
         }
 
+        if ( $relative eq 'README.md' || $relative eq 'README.md.in' ) {
+          my $readme = _readme_source($abs_path);
+
+          if ( $readme && basename($readme) eq $relative ) {
+            push @files,
+              {
+              class       => 'project',
+              source      => $name,
+              import_root => $path,
+              relative    => $relative,
+              destination => 'README.md.in',
+              };
+          }
+
+          return;
+        }
+
         my ($ext) = $name =~ /[.]([^.]+)\z/xsm;
 
         return
@@ -916,6 +1200,15 @@ sub _import_file_listing {
 
         return
           if $self->_classify_test_file( $name, $relative, $path, \%tests );
+
+        # Your data and shell scripts stay where they are if that is where
+        # we create the project
+        if ( $install_root && $name !~ /[.](?:pm|pl|t)\z/xsm ) {
+          my $here = _relative_path( $name, $install_root );
+
+          return
+            if defined $here && $here !~ m{\Abin/}xsm;
+        }
 
         $self->get_logger->info( 'importing ' . $name );
 
@@ -1109,7 +1402,7 @@ sub _classify_test_file {
   my ( $self, $name, $relative, $root, $tests ) = @_;
 
   return
-    if $name !~ /[.](?:pm|pl|t)\z/xsm;
+    if $name !~ /[.](?:pm|pl|t|sh|dat)\z/xsm;
 
   if ( $relative =~ m{\At/(.+)\z}xsm ) {
     push @{ $tests->{t} }, { source => $name, relative => $1, import_root => $root };

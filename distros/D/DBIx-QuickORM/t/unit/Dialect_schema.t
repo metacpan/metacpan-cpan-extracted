@@ -79,6 +79,11 @@ subtest create_table => sub {
         "MySQL writes the collation as a bare name",
     );
     like(dies { $D{sqlite}->create_table_sql('t', $spec, foreign_keys => [{%{$fks->[0]}, on_delete => 'explode'}]) }, qr/'explode' is not a foreign key action\. Use one of: 'cascade', 'no action', 'restrict', 'set default', 'set null'/, "An unknown action croaks");
+    for my $db (['mysql', 'MySQL'], ['mariadb', 'MariaDB']) {
+        my ($name, $label) = @$db;
+        like(dies { $D{$name}->create_table_sql('t', $spec, foreign_keys => [{%{$fks->[0]}, $_ => 'Set Default'}]) }, qr/^$label has no SET DEFAULT action for foreign keys\. Use 'cascade', 'set null', 'restrict', or 'no action'/, "$label: $_ refuses 'set default'") for qw/on_delete on_update/;
+        like([$D{$name}->create_table_sql('t', $spec, foreign_keys => $fks)]->[0],                                    qr/ ON DELETE CASCADE ON UPDATE SET NULL/,                                                                      "$label: and takes the other actions");
+    }
 };
 
 subtest duckdb => sub {
@@ -110,7 +115,7 @@ subtest table_options => sub {
     is([$D{mysql}->create_table_sql('t', $spec)]->[0],   'CREATE TABLE `t` (`id` integer, PRIMARY KEY (`id`), INDEX `t_idx_1` (`id`)) ROW_FORMAT=COMPRESSED ENGINE=InnoDB', "Each entry's SQL for the dialect follows the parenthesis, in order, trimmed");
     is([$D{mariadb}->create_table_sql('t', $spec)]->[0], 'CREATE TABLE `t` (`id` integer, PRIMARY KEY (`id`), INDEX `t_idx_1` (`id`)) ROW_FORMAT=COMPRESSED',               "an entry for another dialect is skipped");
     is([$D{postgresql}->create_table_sql('t', $spec)],   [q{CREATE TABLE "t" ("id" integer, PRIMARY KEY ("id"))}, q{CREATE INDEX "t_idx_1" ON "t" ("id")}],                 "If the entry is undef, nothing is added, and the index follows the table");
-    is([$D{sqlite}->create_table_sql('t', $spec)]->[0],  'CREATE TABLE "t" ("id" integer, PRIMARY KEY ("id")) WITHOUT ROWID',                                               "any covers the rest");
+    is([$D{sqlite}->create_table_sql('t', $spec)]->[0],  'CREATE TABLE `t` (`id` integer, PRIMARY KEY (`id`)) WITHOUT ROWID',                                               "any covers the rest");
     is(
         [$D{mysql}->create_table_sql('t', $spec, pretty => 1)]->[0],
         qq{CREATE TABLE `t` (\n    `id`    integer,\n\n    PRIMARY KEY (`id`),\n    INDEX `t_idx_1` (`id`)\n) ROW_FORMAT=COMPRESSED ENGINE=InnoDB},
@@ -157,6 +162,9 @@ subtest pretty_layout => sub {
 
     my ($long) = $D{postgresql}->create_table_sql('l', {columns => [{name => 'a', db_type => 'integer'}, {name => 'long_name', sql => \'text'}], pk => undef}, pretty => 1);
     is($long, qq{CREATE TABLE "l" (\n    "a"            integer,\n    "long_name"    text\n)}, "A column given as SQL takes part in the name width");
+
+    my ($odd) = $D{sqlite}->create_table_sql('o', {columns => [{name => 'a', db_type => 'integer', default => \"1 -- one\n"}, {name => 'b', sql => \''}], pk => undef}, pretty => 1);
+    is($odd, qq{CREATE TABLE `o` (\n    `a`    integer    DEFAULT 1 -- one\n,\n    `b`\n)}, "A comment at the end of a column's SQL does not take the comma, and a column can have no SQL");
 };
 
 subtest indexes => sub {
@@ -190,11 +198,11 @@ subtest indexes => sub {
     );
     is(
         [$D{sqlite}->create_table_sql('t', $spec)],
-        ['CREATE TABLE "t" ("id" integer, "c" integer, "g" text, PRIMARY KEY ("id"))', 'CREATE INDEX "t_c_idx" ON "t" ("c")', 'CREATE INDEX "t_idx_1" ON "t" ("c", "g")'],
+        ['CREATE TABLE `t` (`id` integer, `c` integer, `g` text, PRIMARY KEY (`id`))', 'CREATE INDEX `t_c_idx` ON `t` (`c`)', 'CREATE INDEX `t_idx_1` ON `t` (`c`, `g`)'],
         "SQLite: undef skips, a missing entry is a plain index"
     );
     is([$D{mysql}->create_table_sql('t', {columns => [{name => 'g', db_type => 'text', indexed => {mysql => \'CREATE INDEX z ON t (g(5))'}}]})], ['CREATE TABLE `t` (`g` text)', 'CREATE INDEX z ON t (g(5))'], "MySQL writes a full statement after the table");
-    like(dies { $D{postgresql}->create_table_sql('t', $spec, temp => 1) }, qr/An index of the table 't' gives the PostgreSQL dialect the index's SQL, which a temporary table cannot take/, "Temporary tables refuse full statements");
+    like(dies { $D{postgresql}->create_table_sql('t', $spec, temp => 1) }, qr/An index of the table 't' has SQL as its entry for PostgreSQL, which does not work for a temporary table\. Use a hashref of options or undef at/, "Temporary tables refuse full statements");
 };
 
 subtest add_foreign_key => sub {
@@ -206,7 +214,7 @@ subtest add_foreign_key => sub {
 
 subtest views => sub {
     is($D{mysql}->create_view_sql('v', 'SELECT 1'),             'CREATE VIEW `v` AS SELECT 1',           "An ordinary view, even where there are no temporary ones");
-    is($D{sqlite}->create_view_sql('v', 'SELECT 1', temp => 1), 'CREATE TEMPORARY VIEW "v" AS SELECT 1', "and a temporary one");
+    is($D{sqlite}->create_view_sql('v', 'SELECT 1', temp => 1), 'CREATE TEMPORARY VIEW `v` AS SELECT 1', "and a temporary one");
 };
 
 subtest orm_level => sub {
@@ -225,12 +233,13 @@ subtest orm_level => sub {
 
     is([$D{postgresql}->enum_column('m', 'mood', ['a', 'b'])], ['"mood"',          undef],                "An enum column of the named type");
     is([$D{mariadb}->enum_column('m', 'mood', ['a', 'b'])],    [q{ENUM('a', 'b')}, undef],                "an inline ENUM on the MySQL family");
-    is([$D{sqlite}->enum_column('m', 'mood', ['a', 'b'])],     ['text',            q{"m" IN ('a', 'b')}], "text and a check on SQLite");
+    is([$D{sqlite}->enum_column('m', 'mood', ['a', 'b'])],     ['text',            q{`m` IN ('a', 'b')}], "text and a check on SQLite");
 
-    is([$D{$_}->enum_column('m', 'mood', ['a', 'b'], temp => 1)], ['text',            q{"m" IN ('a', 'b')}], "$_: a temporary table's enum column is text and a check, since a type would outlive the table") for qw/postgresql duckdb sqlite/;
-    is([$D{$_}->enum_column('m', 'mood', ['a', 'b'], temp => 1)], [q{ENUM('a', 'b')}, undef],                "$_: an inline ENUM, temporary or not")                                                          for qw/mysql mariadb/;
-    is([DBIx::QuickORM::Dialect->enum_column('m', 'mood', ['a'], temp => 1)], ['text',   q{"m" IN ('a')}], "The base dialect does the same");
-    is([$D{duckdb}->enum_column('m', 'mood', ['a'])],                         ['"mood"', undef],           "DuckDB has the named type otherwise");
+    is([$D{$_}->enum_column('m', 'mood', ['a', 'b'], temp => 1)],             ['text',            q{"m" IN ('a', 'b')}], "$_: a temporary table's enum column is text and a check, since a type would outlive the table") for qw/postgresql duckdb/;
+    is([$D{sqlite}->enum_column('m', 'mood', ['a', 'b'], temp => 1)],         ['text',            q{`m` IN ('a', 'b')}], "sqlite: text and a check there too");
+    is([$D{$_}->enum_column('m', 'mood', ['a', 'b'], temp => 1)],             [q{ENUM('a', 'b')}, undef],                "$_: an inline ENUM, temporary or not") for qw/mysql mariadb/;
+    is([DBIx::QuickORM::Dialect->enum_column('m', 'mood', ['a'], temp => 1)], ['text',            q{"m" IN ('a')}],      "The base dialect does the same");
+    is([$D{duckdb}->enum_column('m', 'mood', ['a'])],                         ['"mood"',          undef],                "DuckDB has the named type otherwise");
 };
 
 subtest rowid_alias => sub {

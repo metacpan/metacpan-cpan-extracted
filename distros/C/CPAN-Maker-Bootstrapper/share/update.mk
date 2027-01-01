@@ -29,7 +29,7 @@ post-update:: pre-update
 	    exit 1; \
 	  fi; \
 	  cp "$$src" "$(INCLUDES_DIR)$$f"; \
-	  chmod -w "$(INCLUDES_DIR)$$f"; \
+	  chmod a-w "$(INCLUDES_DIR)$$f"; \
 	done;	if [[ -e .gitignore ]]; then \
 	  our_ignore="$$(mktemp)"; sort "$(BOOTSTRAPPER_DIST_DIR)/gitignore" > $$our_ignore; \
 	  their_ignore="$$(mktemp)"; sort .gitignore > $$their_ignore; \
@@ -39,7 +39,7 @@ post-update:: pre-update
 	fi; \
 	chmod +w Makefile; \
 	cp $(BOOTSTRAPPER_DIST_DIR)/Makefile.txt Makefile; \
-	chmod -w Makefile .includes/*; \
+	chmod a-w Makefile .includes/*; \
 	echo "Update complete. Review changes with: git diff"
 
 .PHONY: update  ## update managed project files from the installed bootstrapper

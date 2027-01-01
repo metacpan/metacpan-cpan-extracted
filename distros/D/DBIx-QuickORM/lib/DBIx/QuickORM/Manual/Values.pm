@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Values;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 =pod
 
@@ -14,16 +14,71 @@ DBIx::QuickORM::Manual::Values - How values move between Perl and the database: 
 
 =head1 DESCRIPTION
 
-This manual explains how values are deflated on the way to the database
-and inflated on the way back, and how the markers of
-L<DBIx::QuickORM::Value> change that for one value.
+The ORM deflates a Perl value to the form that the database stores, and
+inflates a stored value back to a Perl value. This page lists what C<field()>
+returns for each built-in type. It also shows the markers of
+L<DBIx::QuickORM::Value>, which change the conversion of one value.
 
 See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
 documentation uses.
 
-=head1 DEFLATION
+=head1 WHICH MARKER TO USE
+
+=over 4
+
+=item * No marker - A hashref for a JSON field, or a L<DateTime> for a timestamp, in an insert or update. The type deflates it.
+
+=item * C<sql()> - A value that the database computes, such as C<sql('CURRENT_TIMESTAMP')> (L</"THE sql() MARKER">).
+
+=item * C<raw()> - A value that its type must not change, or a reference for a field without a type, such as a PostgreSQL array (L</"THE raw() MARKER AND THE raw OPTION">).
+
+=item * C<inflated()> - A Perl value under C<< raw => 1 >>, or in C<where()> if the type of the field does not deflate query values (L</"THE inflated() MARKER">).
+
+=item * C<binary()> - Bytes in a query over raw SQL (L</"THE binary() MARKER">).
+
+=back
+
+=head1 THE BUILT-IN TYPES
 
 =for highlighter language=perl
+
+    my $row = $orm->find(users => $id);
+
+    my $uuid  = $row->field('uuid');                       # '0190a6e8-1d2c-7c3b-9f00-123456789abc'
+    my $theme = $row->field('prefs')->{theme};             # 'dark'
+    my $year  = $row->field('created')->datetime->year;    # 2024
+
+=over 4
+
+=item * UUID - C<field()> returns the UUID as a string of 36 characters, even if the column holds 16 bytes (L<DBIx::QuickORM::Type::UUID>).
+
+=item * JSON - C<field()> returns Perl data, such as a hashref (L<DBIx::QuickORM::Type::JSON>).
+
+=item * DateTime - C<field()> returns a lazy DateTime. Call C<datetime()> on it for a L<DateTime> that you may change, or C<datetime_ref()> for one that you only read (L<DBIx::QuickORM::Type::DateTime::Lazy>).
+
+=item * Boolean - C<field()> returns C<JSON::PP::true> or C<JSON::PP::false>, which work as true and false in Perl (L<DBIx::QuickORM::Type::Boolean>).
+
+=back
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+A lazy DateTime has none of L<DateTime>'s own methods, so C<< $row->field('created')->year >> croaks. C<datetime()> returns a copy. C<datetime_ref()> returns the object that the row keeps, so never change it. If you do, later reads of the field return the changed value.
+
+=item 2.
+
+C<field()> decodes JSON again on each call. If you change the returned data, the row does not change. To save a change, pass the data to C<update()>.
+
+=item 3.
+
+For the column type that each database uses, see L<DBIx::QuickORM::Manual::Dialects/"Common names">. To set or remove the type of a field, see L<DBIx::QuickORM::Manual::ScanOverrides/TYPES>.
+
+=back
+
+=head1 DEFLATION
 
     use DateTime;
 
@@ -60,6 +115,10 @@ The ORM treats a plain value on a JSON field as JSON text already. To store a Pe
 
 =item 5.
 
+On Oracle, Firebird, Exasol, and SQL Server before 2025, C<prefs> is a plain text column, so it gets no type, and a hashref for it croaks. Pass C<< types => {users => {prefs => 'JSON'}} >> to C<new()> (L<DBIx::QuickORM::Manual::Dialects/JSON>).
+
+=item 6.
+
 Values given to C<where()> are sent as given, unless the field's type deflates query values. UUID, DateTime, and Boolean do, so you can pass a UUID string, a DateTime, or C<'true'> to C<where()>. See L</"THE inflated() MARKER">.
 
 =back
@@ -83,7 +142,7 @@ C<raw_field()> returns the value as the database returned it.
 
 =item 3.
 
-For an untyped field, both return the same value.
+For a field without a type, C<field()> and C<raw_field()> return the same value.
 
 =item 4.
 
@@ -123,7 +182,7 @@ The ORM rejects C<sql()> in primary key lookups and compare-and-swap comparisons
 
 =item 4.
 
-Without C<RETURNING> (MySQL, and MariaDB updates), the row is read back after the write by default, so the computed value is already in the row. If the row is not read back, as with C<< read_back => 'off' >>, the ORM fetches a field set by C<sql()> when you first read it (L<DBIx::QuickORM::Manual::ReadBack>).
+The ORM reads the row back after the write by default, so the computed value is already in the row. With C<< read_back => 'off' >>, the ORM fetches the field when you first read it (L<DBIx::QuickORM::Manual::ReadBack>).
 
 =item 5.
 
@@ -178,7 +237,7 @@ C<update()> on a row takes no C<raw> option. Mark each value with C<raw()> inste
     );
 
     my $cutoff = DateTime->new(year => 2024, month => 6, day => 1);
-    my @before = $orm->handle('users')->where({created => {'<' => inflated($cutoff)}})->order_by('id')->all;    # deflated whatever the type does in queries
+    my @before = $orm->handle('users')->where({created => {'<' => inflated($cutoff)}})->order_by('id')->all;    # deflated, even if the type does not deflate query values
 
 B<NOTES:>
 
@@ -194,7 +253,13 @@ DateTime, UUID, and Boolean deflate query values themselves, so C<$cutoff> alone
 
 =item 3.
 
-If a value has no field, for example in a query over raw SQL, the ORM has no type to deflate it with, so deflate it yourself, or give an object with C<qorm_deflate()>.
+A value in a query over raw SQL has no field, so the ORM does not know its type. Deflate the value yourself, or pass an object with a C<qorm_deflate()> method.
+
+=item 4.
+
+If you give C<where()> an C<inflated()> hashref for a JSON field, the database compares the whole stored value. MySQL finds no row that way. The query croaks on Oracle, Firebird, and SQL Server 2025, and for a PostgreSQL C<json> column.
+
+To find rows by a value inside the JSON, write the SQL. The PostgreSQL form is C<< where(sql("prefs->>'theme' = ?", 'dark')) >>.
 
 =back
 
@@ -203,10 +268,12 @@ If a value has no field, for example in a query over raw SQL, the ORM has no typ
 This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
 
     my $bytes = pack('C*', 0, 255, 10, 13);
-    my $file  = $orm->insert(files => {name => 'blob', data => $bytes});    # a binary field binds as binary on its own
+    my $file  = $orm->insert(files => {name => 'blob', data => $bytes});    # the ORM sends the value of a binary field as binary
 
-    my $same  = $orm->handle('files')->where({data => $bytes})->only;                         # so does a where on the table
-    my $found = $orm->handle(\'SELECT * FROM files')->where({data => binary($bytes)})->only;    # raw SQL knows no fields, so mark the bytes
+    my $same = $orm->handle('files')->where({data => $bytes})->only;    # the same in where() on a table
+
+    # a query over raw SQL has no fields, so mark the bytes
+    my $found = $orm->handle(\'SELECT * FROM files')->where({data => binary($bytes)})->only;
 
 =head1 OBJECTS THAT DEFLATE THEMSELVES
 
@@ -241,22 +308,6 @@ C<qorm_deflate()> takes priority over the field's type. If the type has C<valida
 =item 3.
 
 A C<raw()> marker sends the object itself, without calling C<qorm_deflate()>.
-
-=back
-
-=head1 WHICH MARKER TO USE
-
-=over 4
-
-=item * A hashref for JSON or a DateTime for a timestamp - no marker, the type deflates it.
-
-=item * A value computed by the database - C<sql()>.
-
-=item * A reference on an untyped field, or a value its type must not touch - C<raw()>.
-
-=item * Inflated data under C<< raw => 1 >>, or in a C<where()> on a field whose type does not deflate query values - C<inflated()>.
-
-=item * Bytes in a query over raw SQL - C<binary()>.
 
 =back
 

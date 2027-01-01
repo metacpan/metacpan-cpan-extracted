@@ -24,7 +24,9 @@ sub capture_stdout {
     my $output = do { local $/; <$fh> };
     close $fh;
     die $err if $err;
-    return $output // '';
+    $output //= '';
+    $output =~ s/\r//g;
+    return $output;
 }
 
 sub capture_stderr {
@@ -39,8 +41,17 @@ sub capture_stderr {
     my $output = do { local $/; <$fh> };
     close $fh;
     die $err if $err;
-    return $output // '';
+    $output //= '';
+    $output =~ s/\r//g;
+    return $output;
 }
+
+# ------------------------------------------------------------- comment_suffix -
+
+is(comment_suffix(undef), '', 'comment_suffix: undef returns empty string');
+is(comment_suffix(''), '', 'comment_suffix: empty string returns empty string');
+is(comment_suffix('hello'), ' hello', 'comment_suffix: comment gets default space separator');
+is(comment_suffix('hello', "\t"), "\thello", 'comment_suffix: custom separator is used');
 
 # ----------------------------------------------------------------- verbose ---
 
@@ -93,6 +104,9 @@ sub capture_stderr {
     $out = capture_stdout(sub { fu_printfasta('seq1', 'my comment', 'ACGT') });
     like($out, qr/^>seq1 my comment\n/, 'fu_printfasta: comment included in header');
 
+    $out = capture_stdout(sub { fu_printfasta('seq1', '', 'ACGT') });
+    like($out, qr/^>seq1\n/, 'fu_printfasta: empty comment does not add trailing space');
+
     # Errors
     eval { fu_printfasta(undef, undef, 'ACGT') };
     like($@, qr/Name parameter required/, 'fu_printfasta: dies when name is undef');
@@ -129,6 +143,9 @@ sub capture_stderr {
 
     $out = capture_stdout(sub { fu_printfastq('r1', 'cmt', $seq, $qual) });
     like($out, qr/^\@r1 cmt\n/, 'fu_printfastq: comment in header');
+
+    $out = capture_stdout(sub { fu_printfastq('r1', '', $seq, $qual) });
+    like($out, qr/^\@r1\n/, 'fu_printfastq: empty comment does not add trailing space');
 
     # Errors
     eval { fu_printfastq(undef, undef, $seq, $qual) };

@@ -2,7 +2,12 @@
 use Test2::V0;
 
 use Role::Tiny();
-use DBIx::QuickORM::Role::Type;
+
+my $WARNINGS;
+
+BEGIN {
+    $WARNINGS = warnings { local $^W = 1; require DBIx::QuickORM::Role::Type };
+}
 
 package My::Type {
     use Role::Tiny::With qw/with/;
@@ -11,6 +16,7 @@ package My::Type {
     with 'DBIx::QuickORM::Role::Type';
 }
 
+is([grep { m/DBIx\W+QuickORM/ } @$WARNINGS], [], "The role loads without a warning under perl -w");
 ok(My::Type->DOES('DBIx::QuickORM::Role::Type'), "A class with inflate and deflate consumes the role");
 is(My::Type->is_inflated('x'),   undef, "is_inflated cannot tell by default");
 is(My::Type->deflate_in_queries, 0,     "Query values are sent as given by default");

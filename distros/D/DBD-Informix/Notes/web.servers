@@ -2,7 +2,7 @@ Problems using DBD::Informix with Web Servers
 =============================================
 
 If you have problems using DBD::Informix in conjunction with a web server,
-then abuot 99 times out of 100 the trouble is with the Informix-specific
+then about 99 times out of 100 the trouble is with the Informix-specific
 environment variables such as INFORMIXDIR and INFORMIXSERVER.  Web servers
 generally control the environment very carefully.  These are typically not
 set by the web server nor passed through by the web server even if they are
@@ -19,7 +19,14 @@ used it and it is the cause of the trouble..
 The other problem that can occur is with permissions; the web server is
 typically running as a low-privileged user (eg nobody).
 
+NB: the DBD::Informix::Defaults module sets default values for
+INFORMIXDIR and INFORMIXSERVER when the product is compiled.  If
+possible, ensure that the values you use then are the ones you want to
+use in production.  The code will pick up the defaults even if the web
+server does not define them.
+
 ---------------------------------------------------------------------------
 
-Author: Jonathan Leffler (jleffler@us.ibm.com)
-@(#)$Id: web.servers,v 100.1 2002/02/08 22:50:04 jleffler Exp $
+Author: Jonathan Leffler (jonathan.leffler@hcl-software.com)
+
+Copyright 2026 HCL Technologies Ltd.  All rights reserved.

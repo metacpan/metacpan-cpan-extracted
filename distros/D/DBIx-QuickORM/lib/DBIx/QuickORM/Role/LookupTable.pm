@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role::LookupTable;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Role::Tiny;
 
@@ -12,7 +12,7 @@ use Role::Tiny;
 
 =head1 NAME
 
-DBIx::QuickORM::Role::LookupTable - What a connection needs from a lookup table.
+DBIx::QuickORM::Role::LookupTable - The role composed by every lookup table.
 
 =head1 DESCRIPTION
 
@@ -144,6 +144,9 @@ $value - Required: The key value.
 
 sub lookup_value { $_[0]->lookup($_[1], {$_[2] => $_[3]}) }
 
+# A lookup table that holds rows returns a sub here that takes a hash of the given table out of its levels.
+sub _dropper { undef }
+
 =pod
 
 =over 4
@@ -260,7 +263,7 @@ my %CANON_REASON = (
     not_in_db     => ['the row is not in the database.'],
     rolled_back   => ['it was read or written in a transaction that rolled back.'],
     txn           => ['it was read before the open transaction began, and rows from before a transaction are not canonical in it.'],
-    not_cached    => ['the row cache holds no copy of it (it was read around the cache, its transaction rolled back, or the cache was cleared).', 'Last cache clear:'],
+    not_cached    => ['the row cache holds no copy of it (another copy took its place and is gone now, it was read around the cache or before a reconnect or a fork, its transaction rolled back, or the cache was cleared).', 'Last cache clear:'],
 );
 
 sub canon_reason {
@@ -500,8 +503,8 @@ $table - Optional: The table name.
 
 =item $lookup->remove_table($table)
 
-Tells the lookup table that the table no longer exists, as when a temporary
-table or view ends. The lookup table must drop everything it holds for that
+Tells the lookup table that the table no longer exists, because a temporary
+table or view ended. The lookup table must drop everything it holds for that
 table, at every level.
 
 B<Arguments:>

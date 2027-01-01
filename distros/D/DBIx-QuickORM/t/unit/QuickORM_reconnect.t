@@ -5,6 +5,7 @@ use lib 't/lib';
 use DBI;
 use Time::HiRes();
 use DBIx::QuickORM;
+use DBIx::QuickORM::Exception::DB;
 use DBIx::QuickORM::Test;
 
 my $CLOSED = qr/^Cannot commit the transaction opened at .* line \d+: its connection has been closed/;
@@ -54,7 +55,7 @@ do_for_all_dbs {
 
     {
         my $dbh = $db->connect;
-        $dbh->do('CREATE TABLE things (id INTEGER PRIMARY KEY, name VARCHAR(50))');
+        $dbh->do('CREATE TABLE things (id INTEGER PRIMARY KEY, name VARCHAR(50), done BOOLEAN)');
     }
 
     my $new = sub {
@@ -123,7 +124,7 @@ do_for_all_dbs {
 
     subtest disconnect => sub {
         my $orm = $new->();
-        my $row = $orm->insert(things => {id => 1, name => 'a'});
+        my $row = $orm->insert(things => {id => 1, name => 'a', done => 1});
         my $old = $orm->connection;
         my $dbh = $old->dbh;
 
@@ -131,6 +132,9 @@ do_for_all_dbs {
         ok(!$dbh->{Active},            "and closes the handle");
         is($old->pid, 0, "the old connection's pid is 0");
         ok(lives { $orm->disconnect }, "a second disconnect() does nothing");
+
+        ok($row->field('done'), "a row still gives its boolean, which it converts on each read");
+        is($orm->connected_to, undef, "without connecting again");
 
         is(count($orm), 1, "the next query connects again");
         my $now = $orm->connection;
@@ -157,10 +161,10 @@ do_for_all_dbs {
 
     subtest dbh_form => sub {
         my $orm = DBIx::QuickORM->new(dbh => $db->connect);
-        like(dies { $orm->disconnect }, qr/^This ORM was given a 'dbh', so it cannot open another database connection, which disconnect\(\) needs/, "disconnect() croaks with the dbh form");
-        like(dies { $orm->reconnect },  qr/^This ORM was given a 'dbh', so it cannot open another database connection, which reconnect\(\) needs/,  "and so does reconnect()");
+        like(dies { $orm->disconnect }, qr/^This ORM was given a 'dbh', so it cannot open another database connection, which disconnect\(\) needs\. Build the ORM with 'connect' or 'credentials' instead/, "disconnect() croaks with the dbh form");
+        like(dies { $orm->reconnect },  qr/^This ORM was given a 'dbh', so it cannot open another database connection, which reconnect\(\) needs\. Build the ORM with 'connect' or 'credentials' instead/,  "and so does reconnect()");
         is(count($orm), 1, "and the connection still works");
-        like(dies { DBIx::QuickORM->new(dbh => $db->connect, ping_after => 30) }, qr/'ping_after' connects again when a ping fails, which an ORM given a 'dbh' cannot do/, "ping_after croaks with the dbh form");
+        like(dies { DBIx::QuickORM->new(dbh => $db->connect, ping_after => 30) }, qr/'ping_after' connects again when a ping fails, which an ORM given a 'dbh' cannot do\. Build the ORM with/, "ping_after croaks with the dbh form");
     };
 
     subtest txn_ended_elsewhere => sub {
@@ -270,6 +274,32 @@ do_for_all_dbs {
         $orm->handle('things')->where({id => 4})->delete;
     };
 
+    # A dialect with the driver's own transactions gives up the session when the driver cannot roll back. Of the drivers
+    # tested here, only DBD::SQLite dies in rollback() on a closed handle.
+    subtest retry_after_a_lost_session => sub {
+        skip_all "SQLite only" unless $family eq 'SQLite';
+        my $orm  = $new->(dialect => 'DBIx::QuickORM::Dialect::Generic');
+        my $runs = 0;
+        my $err;
+        my $warnings = warnings {
+            $err = dies {
+                $orm->txn(
+                    retry => 1,
+                    sub {
+                        $orm->insert(things => {id => 9, name => 'r'});
+                        return if $runs++;
+                        $orm->connection->dbh->disconnect;
+                        die DBIx::QuickORM::Exception::DB->new(kind => 'deadlock', message => "deadlock\n");
+                    },
+                );
+            };
+        };
+        like($err, qr/^deadlock$/, "A retriable error whose rollback lost the session is thrown");
+        is($runs,                   1,     "without running the block again");
+        is($orm->find(things => 9), undef, "so nothing is written outside the transaction");
+        like($warnings, [qr/^Rolling back the transaction opened at .* after its block threw an exception failed/], "with a warning that the rollback failed");
+    };
+
     return unless $family =~ m/^(?:PostgreSQL|MariaDB|MySQL)$/;
 
     subtest killed_in_block => sub {
@@ -316,7 +346,7 @@ do_for_all_dbs {
                 my $it   = $orm->handle('things')->async->iter;
                 my $name = $in_txn ? "$method() inside a transaction" : "$method()";
                 is(warnings { $orm->$method }, [], "$name with an async query pending does not warn");
-                like(dies { $it->all }, qr/^This async query was cancelled when the transaction it ran in was rolled back, or its connection was closed/, "collecting the query croaks");
+                like(dies { $it->all }, qr/^This async query was canceled when the transaction it ran in was rolled back, or its connection was closed/, "collecting the query croaks");
                 ok(lives { $txn->rollback }, "rolling back the held transaction does nothing") if $txn;
                 is(count($orm), 1, "the next query works");
             }

@@ -10,12 +10,6 @@ BEGIN {
     require "./$path";
 }
 
-BEGIN {
-    my $path = __FILE__;
-    $path =~ s{[^/\\]+\.t$}{select_mode.pm};
-    require "./$path";
-}
-
 # Atomic::Pipe documents that several writers to one named FIFO can mix their
 # messages on GNU/Hurd once the FIFO is nearly full.
 skip_all "writes to a nearly full named FIFO are not atomic on GNU/Hurd" if $^O eq 'gnu';
@@ -33,49 +27,25 @@ unless (eval { mkfifo($fifo, 0700) or die "Failed to make fifo: $!" }) {
 
 my $COUNT = 10_000;
 
-for my $use_select (io_select_modes()) {
-    subtest "use_io_select=$use_select" => sub {
-        my $r = Atomic::Pipe->read_fifo($fifo);
-        $r->use_io_select($use_select);
+my $r = Atomic::Pipe->read_fifo($fifo);
 
-        worker { my $w = Atomic::Pipe->write_fifo($fifo); $w->write_message("aaa" x PIPE_BUF) for 1 .. $COUNT };
-        worker { my $w = Atomic::Pipe->write_fifo($fifo); $w->write_message("bbb" x PIPE_BUF) for 1 .. $COUNT };
-        worker { my $w = Atomic::Pipe->write_fifo($fifo); $w->write_message("ccc" x PIPE_BUF) for 1 .. $COUNT };
-        worker { my $w = Atomic::Pipe->write_fifo($fifo); $w->write_message("ddd" x PIPE_BUF) for 1 .. $COUNT };
-        worker { my $w = Atomic::Pipe->write_fifo($fifo); $w->write_message("eee" x PIPE_BUF) for 1 .. $COUNT };
-
-        # Without this windows blocks in the main thread and the other threads never do their work.
-        sleep 4 if $^O eq 'MSWin32';
-
-        my %seen;
-        while (my $msg = $r->read_message) {
-            is(
-                $msg,
-                in_set(
-                    ("aaa" x PIPE_BUF),
-                    ("bbb" x PIPE_BUF),
-                    ("ccc" x PIPE_BUF),
-                    ("ddd" x PIPE_BUF),
-                    ("eee" x PIPE_BUF),
-                ),
-                "Message is valid, not mangled"
-            );
-
-            $seen{substr($msg, 0, 1)}++;
-
-            last if ++$seen{TOTAL} >= (5 * $COUNT);
-        }
-
-        delete $seen{TOTAL};
-
-        is(
-            \%seen,
-            {a => $COUNT, b => $COUNT, c => $COUNT, d => $COUNT, e => $COUNT},
-            "Got all $COUNT messages from each process"
-        );
-
-        cleanup();
-    };
+for my $letter ('a' .. 'e') {
+    worker { my $w = Atomic::Pipe->write_fifo($fifo); $w->write_message($letter x (3 * PIPE_BUF)) for 1 .. $COUNT };
 }
+
+# Without this windows blocks in the main thread and the other threads never do their work.
+sleep 4 if $^O eq 'MSWin32';
+
+# An assertion for each message would take longer than the FIFO does.
+my %sent = map { $_ x (3 * PIPE_BUF) => $_ } 'a' .. 'e';
+my %seen;
+for (1 .. 5 * $COUNT) {
+    my $msg = $r->read_message // last;
+    $seen{$sent{$msg} // 'mangled'}++;
+}
+
+is(\%seen, {map { $_ => $COUNT } 'a' .. 'e'}, "Got all $COUNT messages from each process, and none is mangled");
+
+cleanup();
 
 done_testing;

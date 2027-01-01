@@ -41,7 +41,7 @@ my @project=qw(PETSGI.pm PETSGI/Adapter/X16CGI.pm PETSGI/BASIC/CursorMenu.pm
     PETSGI/Target/X16/Reader.pm PETSGI/Target/X16/Theme.pm PETSGI/Target/X16/Music.pm
     PETSGI/Adapter/CGITiny.pm PETSGI/App/IECLab.pm PETSGI/App/PETPilot.pm
     PETSGI/App/Files.pm PETSGI/App/PETdiskFiles.pm PETSGI/Application.pm
-    PETSGI/Binding/Meatloaf.pm PETSGI/Binding/PETdiskMax.pm PETSGI/Context.pm
+    PETSGI/HTTPRange.pm PETSGI/Binding/Meatloaf.pm PETSGI/Binding/PETdiskMax.pm PETSGI/Context.pm
     PETSGI/Directory/Entry.pm PETSGI/Materializer/File.pm PETSGI/Request.pm
     PETSGI/Resource.pm PETSGI/Response.pm PETSGI/Target/C64.pm PETSGI/Target/IEC.pm
     PETSGI/Target/PET40.pm PETSGI/Target/PET40/Christmas.pm);

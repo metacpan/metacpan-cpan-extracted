@@ -75,7 +75,7 @@ for my $file (@ARGV) {
 		next if (defined $opt_minlen and $l < $opt_minlen);
 		next if (defined $opt_pattern and $seq_name !~/$opt_pattern/);
 		next if (defined $opt_list and not $seq_names{ $seq_name });
-		my $comment = $seq->{comment} ? " $seq->{comment}" : '';
+		my $comment = comment_suffix($seq->{comment});
 
 		say '>', $seq->{name}, $comment, "\n", $seq->{seq};
 	}
@@ -128,7 +128,7 @@ fu-extract - Get sequences by name (also using lists)
 
 =head1 VERSION
 
-version 1.7.2
+version 1.7.3
 
 =head1 SYNOPSIS
 

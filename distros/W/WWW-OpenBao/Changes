@@ -1,5 +1,69 @@
 Revision history for WWW-OpenBao
 
+0.004     2026-12-31 14:36:27Z
+
+ - SECURITY: the client no longer follows HTTP redirects. Versions 0.001 to
+   0.003 did, and could send the token and login credentials along to the
+   redirect target, whatever host it was. A 3xx response now croaks with the
+   status and the target's scheme, host and port (behaviour change)
+ - read_secret, read_secret_metadata, write_secret, delete_secret,
+   soft_delete_secret, undelete_secret and destroy_secret croak on an empty
+   path or one ending in "/", before anything is sent (behaviour change).
+   delete_secret('app/') could delete app before
+ - Secret paths and mount paths are cleaned before sending: leading slashes
+   are dropped and repeated ones collapsed. A "." or ".." segment croaks
+   instead of being sent (behaviour change)
+ - SECURITY: error messages carry less that may be secret: a 2xx response
+   that is not JSON is described by status, content type and length, and
+   credentials and secret values the client sent are redacted, in the usual
+   encodings, from quoted error bodies
+ - A 2xx response that is valid JSON but not an object croaks
+ - The POD links to every method resolve: method headings are the bare method
+   name, the call form stands in the first line; the 404 contract says it is
+   a soft miss on reads, approle_secret_id says it returns undef
+   for an unknown role, and token names login_approle
+ - Requires perl 5.10, which the module is written for: an older perl stops
+   at install time instead of failing every test
+ - The cpanfile names its prerequisites in house form - alphabetical and
+   without the empty pins
+ - The /health documentation names the fields OpenBao delivers (initialized,
+   sealed, standby, version, replication_performance_mode and
+   replication_dr_mode) and marks performance_standby as a Vault field that
+   OpenBao does not deliver
+ - A 2xx response whose body is not JSON croaks with method and path instead
+   of a bare decode error
+ - A trailing slash on endpoint no longer produces // in request URLs
+ - KV secret paths are percent-escaped (UTF-8, "/" kept) so keys with a
+   space, ?, # or % no longer break the URL; a caller that pre-escapes paths
+   would now be double-escaped (behaviour change)
+ - Write calls (write_secret, delete_secret, soft/undelete/destroy_secret,
+   init, unseal, enable_engine, enable_auth, policy, AppRole, token role,
+   database and lease writes) croak on a 404 instead of returning undef, so
+   a mistyped kv_mount no longer drops a secret silently (behaviour change)
+ - login_k8s croaks on a 404 (auth method not mounted at k8s_auth_mount)
+   instead of wiping the token and returning {} (behaviour change)
+ - POD and README: describe the policy, AppRole, token role, database and
+   lease calls (SYNOPSIS, DESCRIPTION, 404 contract, README sections); drop
+   the stale "no lease renewal, no policy management" statement
+ - New write_policy, read_policy and delete_policy manage ACL policies
+ - New enable_auth, and AppRole support on top of it: enable_approle,
+   ensure_approle_role, approle_role_id, approle_secret_id and login_approle;
+   the approle_auth_mount attribute (default 'approle') reaches a method
+   mounted elsewhere
+ - New ensure_token_role
+ - Database secrets engine: configure_database, database_role,
+   database_credentials (dynamic credentials, returned together with their
+   lease) and rotate_root; the database_mount attribute (default 'database')
+   names the mount
+ - New renew_lease and revoke_lease
+ - SECURITY: the server certificate of an https endpoint is always verified,
+   whatever HTTP::Tiny is installed (its own default is off before 0.083) and
+   whatever PERL_HTTP_TINY_SSL_INSECURE_BY_DEFAULT says
+ - New verify_ssl attribute (default true); verify_ssl => 0 is the one way to
+   turn certificate verification off, for a dev server with a self-signed
+   certificate
+ - New ssl_ca_file attribute to verify the server against a private CA
+
 0.003     2026-09-22 19:42:46Z
 
  - New k8s_auth_mount attribute (default 'kubernetes') lets login_k8s reach
@@ -23,7 +87,7 @@ Revision history for WWW-OpenBao
 
 0.001     2026-04-25 04:36:23Z
 
- - Initial release extracted from HI::Daemon
+ - Initial release
  - HTTP client for OpenBao / HashiCorp Vault KV v2 API
  - read_secret / write_secret / delete_secret / list_secrets / secret_exists
  - login_k8s for Kubernetes ServiceAccount auth

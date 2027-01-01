@@ -20,10 +20,17 @@ t/06-coerce.t
 t/07-errors.t
 t/08-http-mock.t
 t/09-insert-build.t
+t/10-driver-mock.t
+t/11-driver-fetch-insert-mock.t
+t/12-types-branches.t
+t/13-http-errors.t
+t/14-zstd.t
 t/20-live-basic.t
 t/21-live-stream.t
 t/22-live-insert.t
 t/23-live-meta.t
+t/24-live-zstd.t
+t/lib/CHMock.pm
 t/lib/CHTest.pm
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

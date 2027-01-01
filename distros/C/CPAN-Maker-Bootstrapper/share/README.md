@@ -23,6 +23,7 @@
   * [Previewing an Import](#previewing-an-import)
   * [Creating a Project Tarball](#creating-a-project-tarball)
   * [Import Destination Safety](#import-destination-safety)
+  * [Converting a Directory](#converting-a-directory)
   * [Import Build Policy](#import-build-policy)
   * [First Task After a Successful Import](#first-task-after-a-successful-import)
   * [Next Steps](#next-steps)
@@ -841,12 +842,14 @@ Files not matching one of the recognized categories are not imported.
 
 ## Excluding Import Paths
 
-Use `--exclude` to omit directories beneath an import root.
+Use `--exclude` to omit directories beneath an import root. `local/` and
+`blib/` are always excluded, because they have files that were installed or
+built.
 
 The option may be supplied more than once:
 
     cmb --import . 
-        --exclude local 
+        --exclude examples
         --exclude Foo-Bar-1.2.3
 
 Each exclusion is interpreted relative to the import root and excludes
@@ -854,13 +857,13 @@ that directory and everything beneath it.
 
 For example:
 
-    --exclude local
+    --exclude examples
 
 excludes:
 
-    local/
-    local/lib/
-    local/bin/
+    examples/
+    examples/lib/
+    examples/bin/
 
 but does not exclude an unrelated directory with the same name outside
 the import root.
@@ -944,17 +947,41 @@ For example, this is not allowed:
 
 when `converted/` would be created beneath the import root.
 
-The bootstrapper also refuses to use the import root itself as the
-installation directory.
-
-These checks prevent the generated project from becoming part of the
+This check prevents the generated project from becoming part of the
 source tree while that source tree is being scanned and imported.
 
 `--force` does not override this safety check.
 
+You can use the import root itself as the installation directory. See
+["Converting a Directory"](#converting-a-directory).
+
 The check applies only when installing the generated project into a
 directory. `--project-tarball` does not create an installation
 directory and therefore does not require this restriction.
+
+## Converting a Directory
+
+To turn a directory that has your modules into a project, import it into
+itself:
+
+    cd My-App
+    cmb --import . --installdir .
+
+Use `--dry-run` first to see what would happen to each file.
+
+Once the new project has been built, each module and Perl script that was
+imported is replaced by its `.in` file:
+
+    lib/My/App.pm is now lib/My/App.pm.in
+
+Edit the `.in` files from then on. `make` creates the others from them.
+Modules that were not in `lib/`, and Perl scripts that were not in `bin/`,
+are moved there. Use `--exclude` for directories where they should stay,
+such as `examples/`.
+
+All other files stay where they are. If the build fails, nothing is changed.
+As always, a file that is already there is not replaced unless you use
+`--force`.
 
 ## Import Build Policy
 
@@ -967,6 +994,8 @@ The initial import build enforces the following settings:
     SYNTAX_CHECKING=off
     LINT=off
     SKIP_TESTS=1
+
+Use `--syntax` to check the syntax of the files.
 
 Dependency scanning remains enabled during the initial import build.
 
@@ -1444,7 +1473,9 @@ regenerated so the build incorporates the updated settings.
 - `make clean`
 
     Removes build artifacts registered for cleaning. Does not affect
-    `buildspec.yml`, `VERSION`, or any `*.in` source files.
+    `buildspec.yml`, `VERSION`, or any `*.in` source files. A writable
+    `.pm` file that has no `.pm.in` file is not removed, because it may be
+    yours.
 
     If your project needs a project-specific clean recipe, use the
     `clean-local` target with a double-colon.
@@ -1619,7 +1650,11 @@ edit the `buildspec.yml` file.
 
 If you want to generate `README.md` from a custom source, create a
 `README.md.in` file. That file will be filtered through
-`md-utils.pl` (from [Markdown::Render](https://metacpan.org/pod/Markdown%3A%3ARender)) to produce a `.md` file.
+`markdown-render` (from [Markdown::Render](https://metacpan.org/pod/Markdown%3A%3ARender)) to produce a `.md` file.
+
+If you create a project in a directory that already has a `README.md`, or
+import a project that has one, it becomes `README.md.in`. Edit that file
+from then on, because `README.md` is created from it.
 
 # COMMANDS
 
@@ -1827,7 +1862,7 @@ If you want to generate `README.md` from a custom source, create a
     with values drawn from the environment (or from a `--vars-file`). This
     is the mechanism the generated `Makefile` uses to turn `.pm.in` and
     `.pl.in` sources into their built `.pm`/`.pl` counterparts -- for
-    example filling `2.6.7` from the `VERSION` file or
+    example filling `2.6.8` from the `VERSION` file or
     `@BUILD_DATE@` at build time.
 
     A placeholder is required to have a value only when it appears in live
@@ -1891,8 +1926,20 @@ If you want to generate `README.md` from a custom source, create a
 
 - `--force|-f`
 
-    Overwrite an existing project. Without this flag, the command dies if a
-    `Makefile` already exists in the target directory.
+    Replace files that are already in the installation directory.
+
+    Without this option, the bootstrapper never replaces a file that differs
+    from the one in the new project. It shows the files that it would replace,
+    including your modules, and stops without changing anything. A `.pm` file
+    that has no `.pm.in` file counts too, because `make` would replace it.
+
+    With this option, it shows the files and replaces them once the new project
+    has been built. If the build fails, nothing is changed.
+
+    Lines are added to an existing `.gitignore`, with or without this option.
+    Your `README.md` is kept too. See ["README.md"](#readmemd).
+
+    To refresh the build system of a project, use `make update` instead.
 
 - `--github-user|-g` USER
 
@@ -1981,6 +2028,13 @@ If you want to generate `README.md` from a custom source, create a
     `--module` option for details.
 
     When specifying a stub you cannot use the `--import` option.
+
+- `--syntax`, `--no-syntax`
+
+    Check the syntax of your modules and scripts during the first build of a new
+    project. This is off by default when you import files, because the modules
+    that they need may not be installed. After that, `make` checks them unless
+    you use `SYNTAX_CHECKING=off`.
 
 - `--username|-u` NAME
 
@@ -2382,6 +2436,11 @@ prerequisites require regeneration, so any edit you make directly to a
 generated `.pm` would be silently lost on the next `make`.  The
 `chmod -w` is there to stop you from making that mistake. Edit the
 `.pm.in` source, not the generated `.pm`.
+
+The build stops if there is a `.pm` file in `lib/` that has no `.pm.in`
+file, because it would be added to the distribution. If you wrote it, rename
+it to `.pm.in`. If you removed the `.pm.in` file, remove the `.pm` file
+too, or run `make clean`.
 
 ## How the Makefile Works
 
@@ -3603,7 +3662,7 @@ are managed separately and are not part of the distribution metadata.
 
 # VERSION
 
-This documentation refers to version 2.6.7
+This documentation refers to version 2.6.8
 
 # AUTHOR
 

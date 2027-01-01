@@ -38,10 +38,10 @@ do_for_all_dbs {
 
         like(dies { $orm->vivify(people => {nope => 1}) }, qr/has no field 'nope'/, "An unknown field croaks");
 
-        like(dies { $row->update({name => 'x'}) },     qr/^Cannot update a row that is not in the database\. Insert it first/,     "update croaks");
-        like(dies { $row->cas_update({name => 'x'}) }, qr/^Cannot cas_update a row that is not in the database\. Insert it first/, "cas_update croaks");
-        like(dies { $row->delete },                    qr/^Cannot delete a row that is not in the database\. Insert it first/,     "delete croaks");
-        like(dies { $row->refresh },                   qr/^Cannot refresh a row that is not in the database\. Insert it first/,    "refresh croaks");
+        like(dies { $row->update({name => 'x'}) },     qr/^Cannot update a row that is not in the database\. Insert it first/,                 "update croaks");
+        like(dies { $row->cas_update({name => 'x'}) }, qr/^Cannot call cas_update\(\) on a row that is not in the database\. Insert it first/, "cas_update croaks");
+        like(dies { $row->delete },                    qr/^Cannot delete a row that is not in the database\. Insert it first/,                 "delete croaks");
+        like(dies { $row->refresh },                   qr/^Cannot refresh a row that is not in the database\. Insert it first/,                "refresh croaks");
 
         my $data = $row->row_data;
         ref_is($row->modify({name => 'changed'}), $row, "modify returns the row");
@@ -164,6 +164,12 @@ do_for_all_dbs {
         my $state = sub { DBIx::QuickORM::RowState->state($_[0]) // 'in db' };
         is([map { $_->is_in_db } $viv, @many, $found], [0, 0, 0, 0],  "A row insert, insert_many, and find_or_insert are undone too");
         is($state->($data),                            'rolled_back', "and so is a plain insert's row data");
+
+        my $why = "it was inserted in a transaction that rolled back";
+        like(dies { $orm->insert(people => $data) },                                  qr/^insert\(\) cannot write the row: $why/,              "insert() refuses the data");
+        like(dies { $orm->insert_many(people => [{id => 27, name => 'ok'}, $data]) }, qr/^insert_many\(\) cannot write one of the rows: $why/, "insert_many() too");
+        like(dies { $orm->connection->insert_many(people => [$data]) },               qr/^insert_many\(\) cannot write one of the rows: $why/, "on the connection too");
+        like(dies { $orm->connection->upsert_many(people => [$data]) },               qr/^upsert_many\(\) cannot write one of the rows: $why/, "and upsert_many() there");
 
         $orm->txn(sub { $row = $orm->insert(people => {id => 26, name => 'kept'}) });
         ok($row->is_in_db, "A root commit keeps the insert");

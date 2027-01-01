@@ -55,6 +55,4 @@ Checklist for Releasing a New Version of DBD::Informix
     - Run postbld to add a new reported working version when all is
       well.
 
---
-
-@(#)$Id: Release.Checklist,v 2018.2 2018/05/11 22:08:01 jleffler Exp $
+Copyright 2026 HCL Technologies Ltd.  All rights reserved.

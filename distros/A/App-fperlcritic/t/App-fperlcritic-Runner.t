@@ -15,23 +15,39 @@ use Test2::Plugin::NoWarnings;
 use List::Util                 ();
 use MCE                        ();
 use Perl::Critic::Distribution ();
+use File::Temp                 ();
+use IO::File                   ();
 use Test::MockModule           ();
-use Time::HiRes                ();
+
+use FindBin::libs;
+use FperlcriticPoll ();
 
 use App::fperlcritic::Runner;
 
 # Jobs that note each run in this process, so that a run in a worker leaves
-# no note.  Each takes long enough that one worker cannot take them all.
+# no note.  While $spread is true, a job waits until three workers run one,
+# so that one worker cannot take them all.
 my @ran;
-my @jobs = map {
+my $spread  = 0;
+my $workers = File::Temp->newdir;
+my @jobs    = map {
     my $at = $_;
-    sub { push @ran, $at; Time::HiRes::sleep(0.05); return $at == 3 ? undef : { at => $at, pid => $$ } }
+    sub {
+        push @ran, $at;
+        if ($spread) {
+            IO::File->new( "$workers/$$", '>' ) or die "Cannot write $workers/$$: $!";
+            FperlcriticPoll::poll( sub { my @pids = glob "$workers/*"; return @pids >= 3 } );
+        }
+        return $at == 3 ? undef : { at => $at, pid => $$ };
+    }
 } 0 .. 4;
 
 subtest run => sub {
     local $App::fperlcritic::Runner::WORKERS = 3;
-    @ran = ();
+    @ran    = ();
+    $spread = 1;
     my $results = App::fperlcritic::Runner::run( \@jobs );
+    $spread = 0;
 
     is( scalar @$results,                     5,                     'a result for each job' );
     is( [ map { $_ && $_->{at} } @$results ], [ 0, 1, 2, undef, 4 ], 'in the order of the jobs, with undef where a job returned it' );

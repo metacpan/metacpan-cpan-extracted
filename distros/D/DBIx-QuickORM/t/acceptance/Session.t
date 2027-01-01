@@ -57,6 +57,8 @@ do_for_all_dbs {
         is($orm->refresh_row($table, {id => 1})->{$field}, $TEXT,  "Text goes in and comes back as characters, names included");
         is($orm->refresh_row($table, {id => 2})->{$field}, $latin, "A Latin-1 string that was never upgraded too");
         is($orm->refresh_row($table, {id => 1})->{b},      $bytes, "Binary fields stay bytes both ways");
+        $orm->clear_cache;
+        is($orm->find($table, 1), {id => 1, $field => $TEXT, b => $bytes}, "find() by the key alone gives the same names and values");
         ok($orm->update_row($table, {id => 2, $field => $latin}, {$field => $TEXT}, cas => [$field], enforce_canon => 0), "Text compares as characters");
 
         my $source = DBIx::QuickORM::Source::Table->new(table => $table, db_map => $orm->db_map);

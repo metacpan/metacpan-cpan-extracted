@@ -13,6 +13,11 @@ sub frame_at {
     return array { item 'main'; item $FILE; item $line; item $sub; etc; };
 }
 
+# An accessor's name in a frame. Perl before 5.22 can lack Sub::Util, and then the accessor has no name.
+my $ACCESSOR = sub {
+    eval { require Sub::Util; 1 } ? $_[0] : match(qr/::__ANON__\z/);
+};
+
 do_for_all_dbs {
     my ($db, $set) = @_;
 
@@ -81,15 +86,41 @@ do_for_all_dbs {
         my $two = $narrow->find(people => 5);
         $set_name->('lazy', 5);
         $two->field('bio');
-        is($one->canon_status, {cause => 'replaced'}, "Reading a missing field with field() replaces the copy, but field() reaches it through inflated_field(), so no call is recorded");
-        like(dies { $one->update({name => 'x'}) }, qr/leaving this copy stale\. Refresh the row/, "and the croak leaves the call out");
+        my $field_line = __LINE__ - 1;    # the call above
+        is($one->canon_status, {cause => 'replaced', by => frame_at(match(qr/::field\z/), $field_line)}, "Reading a missing field with field() replaces the copy, naming the call");
 
         my $three = $narrow->find(people => 6);
         my $four  = $narrow->find(people => 6);
         $set_name->('lazier', 6);
         $four->inflated_field('bio');
-        my $line = __LINE__ - 1;    # the call above
-        is($three->canon_status, {cause => 'replaced', by => frame_at(match(qr/::inflated_field\z/), $line)}, "Called directly, the reader is recorded");
+        my $line = __LINE__ - 1;          # the call above
+        is($three->canon_status, {cause => 'replaced', by => frame_at(match(qr/::inflated_field\z/), $line)}, "and so does inflated_field()");
+    };
+
+    subtest accessors => sub {
+        my $gen = DBIx::QuickORM->new(dbh => $dbh, debug => 1, generate_row_classes => {namespace => 'CanonStatus::Gen', accessors => 1});
+
+        for my $write (qw/set cas/) {
+            my $row = $gen->find(people => 7);
+            my $was = $row->row_data;
+            $row->name($write => "by $write");
+            my $line = __LINE__ - 1;    # the call above
+            is($gen->canon_status(people => $was), {cause => 'replaced', by => frame_at($ACCESSOR->('CanonStatus::Gen::People::name'), $line)}, "A write through an accessor with $write names the accessor and its caller");
+        }
+
+        my $slim = DBIx::QuickORM->new(dbh => $dbh, debug => 1, omit => {people => ['bio']}, generate_row_classes => {namespace => 'CanonStatus::Slim', accessors => 1});
+        my ($held, $other) = map { $slim->find(people => 8) } 1, 2;
+        $set_name->('slim', 8);
+        $other->bio;
+        my $bio_line = __LINE__ - 1;    # the call above
+        is($held->canon_status, {cause => 'replaced', by => frame_at($ACCESSOR->('CanonStatus::Slim::People::bio'), $bio_line)}, "and so does reading a missing field with one");
+
+        # Two rows without owner_id. The accessor of the second one fetches it, and finds a changed name.
+        my ($one, $two) = map { $gen->handle('pets')->fields(['name'])->where({id => 1})->only } 1, 2;
+        $dbh->do("UPDATE pets SET name = 'max' WHERE id = 1");
+        $two->owner;
+        my $line = __LINE__ - 1;
+        is($one->canon_status, {cause => 'replaced', by => frame_at($ACCESSOR->('CanonStatus::Gen::Pets::owner'), $line)}, "and so does a foreign key accessor that fetches its link field");
     };
 
     subtest follow_fk => sub {
@@ -97,6 +128,14 @@ do_for_all_dbs {
         $orm->follow_fk(pets => {id => 1}, 'people');
         my $line = __LINE__ - 1;                                                     # the call above
         is($pet->canon_status, {cause => 'replaced', by => frame_at('DBIx::QuickORM::follow_fk', $line)}, "follow_fk reading a missing link field replaces the copy, naming the call");
+    };
+
+    subtest find_or_insert => sub {
+        my $one = $orm->insert(people => {id => 50, name => 'held'});
+        $dbh->do('DELETE FROM people WHERE id = 50');
+        my $two  = $orm->find_or_insert(people => {id => 50, name => 'again'});
+        my $line = __LINE__ - 1;                                                     # the call above
+        is($one->canon_status, {cause => 'replaced', by => frame_at('DBIx::QuickORM::find_or_insert', $line)}, "find_or_insert() that inserts a deleted row again is recorded as the call");
     };
 
     subtest cleared => sub {
@@ -112,7 +151,7 @@ do_for_all_dbs {
         is($two->canon_status, {cause => 'not_cached', last_clear => frame_at('DBIx::QuickORM::clear_cache', $table_line)}, "Clearing the table walks no rows, but is given as the last clear");
         like(
             dies { $two->update({name => 'x'}) },
-            qr/: the row cache holds no copy of it \(it was read around the cache, its transaction rolled back, or the cache was cleared\)\. Last cache clear: DBIx::QuickORM::clear_cache call in \Q$FILE\E at line $table_line\./,
+            qr/: the row cache holds no copy of it \(another copy took its place and is gone now, it was read around the cache or before a reconnect or a fork, its transaction rolled back, or the cache was cleared\)\. Last cache clear: DBIx::QuickORM::clear_cache call in \Q$FILE\E at line $table_line\./,
             "and named in the croak as the last clear",
         );
     };
@@ -130,6 +169,14 @@ do_for_all_dbs {
         $inside->update({name => 'rolled'});
         $txn->rollback;
         is($inside->canon_status->{cause}, 'rolled_back', "A row written in a transaction that rolled back says so");
+
+        my $line;
+        $orm->txn(sub {
+            my ($one, $two) = map { $orm->find(people => 9) } 1, 2;
+            $two->update({name => 'in block'});
+            $line = __LINE__ - 1;    # the call above
+            is($one->canon_status, {cause => 'replaced', by => frame_at(match(qr/::update\z/), $line)}, "A write in the block is recorded as itself, not as txn()");
+        });
     };
 
     subtest deleted => sub {
@@ -175,15 +222,35 @@ do_for_all_dbs {
         is($orm->canon_status(people => $data)->{cause}, 'not_cached', "nor is a bare hashref");
     };
 
+    subtest reconnected => sub {
+        skip_all "this database takes one connection" unless $orm->connection->dialect->supports_second_connection($dbh);
+
+        my $own = DBIx::QuickORM->new(connect => sub { $db->connect }, debug => 1);
+        my $one = $own->find(people => 8);
+        $own->reconnect;
+        my $line = __LINE__ - 1;    # the call above
+        is($one->canon_status, {cause => 'not_cached', last_clear => frame_at('DBIx::QuickORM::reconnect', $line)}, "For a row from before a reconnect(), that call is the last clear");
+
+        my $two = $own->find(people => 8);
+        $own->disconnect;
+        $own->connect;
+        $line = __LINE__ - 1;       # the call above
+        is($two->canon_status, {cause => 'not_cached', last_clear => frame_at('DBIx::QuickORM::connect', $line)}, "and so is the connect() after a disconnect()");
+
+        my $three = $own->find(people => 8);
+        $own->connection->dbh->disconnect;
+        $own->ensure_connected;
+        $line = __LINE__ - 1;       # the call above
+        is($three->canon_status, {cause => 'not_cached', last_clear => frame_at('DBIx::QuickORM::ensure_connected', $line)}, "and an ensure_connected() that opened a new connection");
+    };
+
     subtest without_debug => sub {
         my $plain = DBIx::QuickORM->new(dbh => $dbh);
-        my $slot  = 0;
-        my $mock  = mock 'DBIx::QuickORM::LookupTable::Identity' => (around => [_store => sub { my $orig = shift; $slot++ if $_[0]->{debug} && $_[0]->{debug}->{caller}; $orig->(@_) }]);
 
         my $one = $plain->find(people => 10);
         my $two = $plain->handle('people')->fields(['name'])->where({id => 10})->only;
         $two->update({name => 'ten'});
-        is($plain->debug,      undef,                 "Without debug there is no Debug object to hold a caller slot");
+        is($plain->debug,      undef,                 "Without debug there is no Debug object");
         is($one->canon_status, {cause => 'replaced'}, "A replaced row still says so, with no call");
         like(
             dies { $one->update({name => 'x'}) },
@@ -195,14 +262,10 @@ do_for_all_dbs {
         $plain->clear_cache(people => 11);
         is($three->canon_status, {cause => 'not_cached'}, "A cleared key cannot be told apart from a copy read around the cache");
 
-        $slot = 0;
         my $traced = $orm->find(people => 11);
-        my $line   = __LINE__ + 1;
-        $traced->update({name => 'eleven'});
-        ok($slot, "With debug the update sets it");
-        my $was = $traced->row_data;
+        my $was    = $traced->row_data;
         $orm->update_row(people => $traced, {name => 'e11'});
-        is($orm->canon_status(people => $was), {cause => 'replaced', by => array { item 'main'; item $FILE; item __LINE__ - 1; item 'DBIx::QuickORM::update_row'; end }}, "recording a frame of four: package, file, line, and the call");
+        is($orm->canon_status(people => $was), {cause => 'replaced', by => array { item 'main'; item $FILE; item __LINE__ - 1; item 'DBIx::QuickORM::update_row'; end }}, "With debug the frame has four values: package, file, line, and the call");
     };
 };
 

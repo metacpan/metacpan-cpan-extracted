@@ -67,8 +67,4 @@ subtest results => sub {
     like(dies { $orm->handle('nope') }, qr/^The table 'nope' is not in the database map/, "An unknown table still croaks");
 };
 
-like(dies { DBIx::QuickORM::Source::Table->new(table => 'nope', db_map => $map) }, qr/^The table 'nope' is not in the database map/, "An unknown table croaks");
-like(dies { DBIx::QuickORM::Source::Table->new(table => '',     db_map => $map) }, qr/^A 'table' is required/,                       "A table is required");
-like(dies { DBIx::QuickORM::Source::Table->new(table => 'users') }, qr/^A 'db_map' is required/, "and so is the map");
-
 done_testing;

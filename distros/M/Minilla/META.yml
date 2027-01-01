@@ -7,14 +7,13 @@ build_requires:
   File::Copy::Recursive: '0'
   File::Temp: '0'
   JSON: '0'
-  Module::Build::Tiny: '0.035'
   Test::More: '0.98'
   Test::Output: '0'
   Test::Requires: '0'
 configure_requires:
   Module::Build::Tiny: '0.035'
 dynamic_config: 0
-generated_by: 'Minilla/v3.3.0, CPAN::Meta::Converter version 2.150013'
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150013'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -33,7 +32,7 @@ no_index:
 provides:
   Minilla:
     file: lib/Minilla.pm
-    version: v3.3.2
+    version: v3.3.3
   Minilla::CLI:
     file: lib/Minilla/CLI.pm
   Minilla::CLI::Build:
@@ -157,6 +156,7 @@ requires:
   Getopt::Long: '2.36'
   IO::Compress::Gzip: '0'
   JSON::PP: '0'
+  Module::Build::Tiny: '0.035'
   Module::CPANfile: '0.9025'
   Module::Metadata: '1.000037'
   Module::Runtime: '0'
@@ -177,7 +177,7 @@ resources:
   bugtracker: https://github.com/tokuhirom/Minilla/issues
   homepage: https://github.com/tokuhirom/Minilla
   repository: https://github.com/tokuhirom/Minilla.git
-version: v3.3.2
+version: v3.3.3
 x_contributors:
   - 'Alex Kapranoff <alex@kapranoff.ru>'
   - 'Alex Kapranoff <kappa@yandex.ru>'
@@ -186,6 +186,7 @@ x_contributors:
   - 'Anirvan Chatterjee <anirvan@users.noreply.github.com>'
   - 'Chris White <chrisw@leehayes.com>'
   - 'Chris White <cxwembedded@gmail.com>'
+  - 'Claude <noreply@anthropic.com>'
   - "Dabrien 'Dabe' Murphy <dabe@parabon.com>"
   - 'Daisuke Maki <lestrrat+github@gmail.com>'
   - 'Daisuke Murase <typester@cpan.org>'
@@ -207,7 +208,6 @@ x_contributors:
   - 'Klaus Eichner <klaus03@gmail.com>'
   - 'Manni Heumann <github@lxxi.org>'
   - 'Masahiro Nagano <kazeburo@gmail.com>'
-  - 'Masayuki Matsuki <y.songmu@gmail.com>'
   - 'Nathaniel Nutter <iam@nnutter.com>'
   - 'Oleg Gashev <oleg@gashev.net>'
   - 'Peter Oliver <git@mavit.org.uk>'
@@ -217,6 +217,7 @@ x_contributors:
   - 'Shohei YOSHIDA <syohex@gmail.com>'
   - 'Shoichi Kaji <skaji@cpan.org>'
   - 'Shoichi Kaji <skaji@outlook.com>'
+  - 'Songmu <y.songmu@gmail.com>'
   - 'TAGOMORI Satoshi <tagomoris@gmail.com>'
   - 'Takumi Akiyama <t.akiym@gmail.com>'
   - 'Tatsuhiko Miyagawa <miyagawa@bulknews.net>'
@@ -226,6 +227,7 @@ x_contributors:
   - 'Zak B. Elep <zakame@zakame.net>'
   - 'aereal <aereal@aereal.org>'
   - 'amarnus <amar@semantics3.com>'
+  - 'dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>'
   - 'hideo55 <hide.o.j55@gmail.com>'
   - 'iwata-motonori <motonori.iwata@dena.com>'
   - 'karupanerura <karupa@cpan.org>'

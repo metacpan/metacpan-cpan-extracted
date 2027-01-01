@@ -1,7 +1,7 @@
 use strict;
 use warnings;
 
-our $VERSION = '0.001002';
+our $VERSION = '0.001003';
 
 use Test2::Harness::UI::Config;
 use Test2::Harness::UI::Dumper;

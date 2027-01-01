@@ -29,6 +29,9 @@
          }
       },
       "runtime" : {
+         "recommends" : {
+            "Atomic::Pipe::XS" : "0.006"
+         },
          "requires" : {
             "Atomic::Pipe" : "0.033",
             "Cpanel::JSON::XS" : "3.0224",
@@ -58,6 +61,7 @@
       },
       "test" : {
          "requires" : {
+            "Carp" : "1.25",
             "DateTime::Format::Strptime" : "0",
             "Test2::Tools::QuickDB" : "0.000066",
             "Test2::V0" : "0.000060"
@@ -74,7 +78,7 @@
          "url" : "https://github.com/exodist/DBIx-QuickORM/"
       }
    },
-   "version" : "0.000041",
+   "version" : "0.000042",
    "x_generated_by_perl" : "v5.44.0",
    "x_serialization_backend" : "Cpanel::JSON::XS version 4.83",
    "x_spdx_expression" : "Artistic-1.0-Perl OR GPL-1.0-or-later"

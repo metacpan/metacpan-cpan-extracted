@@ -1,5 +1,9 @@
 Revision history for RT-Extension-TimeTracking
 
+0.25 2026-12-31
+ - Calculate week start date in user's timezone
+ - Fix My Week and Time Search dates on days DST changes
+
 0.24 2024-09-09
  - Avoid loading time related cfs for unprivileged users
 

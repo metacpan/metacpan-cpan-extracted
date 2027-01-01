@@ -1,0 +1,1334 @@
+Vertigan-File v0.0.7
+
+INSTALLATION
+
+  cpanm Vertigan::File
+
+or, from this directory:
+
+  perl Makefile.PL
+  make
+  make test
+  make install
+
+NAME
+    Vertigan::File
+
+DESCRIPTION
+    This is the library I wish I'd had when I started writing in PERL one
+    score and ten years ago. It allows you to operate directly on filenames
+    without having to think about file handles, locks, codesets and race
+    conditions (unless you want to). It defaults to doing the right thing so
+    when you slurp a file it's already been locked and converted to UTF8.
+    When you write a file it's locked and atomically written so you won't
+    get bitten by race conditions. If you need granular control all
+    functions can be configured with a universal options hash.
+
+    It's not just baby's first file slurper though - things the gurus won't
+    tell you about like an unsafe option to flag text as UTF8 without
+    parsing for a 100X speed increase lie below as well as a customisable
+    error handling routine that can be configured to die, ignore, output to
+    a web browser, log or even send you an email on file errors allowing
+    seamless transition between development and production modes. Error
+    handling is configured with Vertigan::Logging, and adding ":fatal" to an
+    import list makes the functions you import croak instead (see "use
+    Vertigan::File qw ( :fatal );").
+
+    There's also a motley collection of utility functions I've had need for
+    over the years. It should allow for any file operation you need to do in
+    a platform agnostic manner without having to use shell operations or
+    backticks that don't work on other people's computers. Should work with
+    any windows, mac or unix system. On VMS, filename_parts understands
+    native VMS file specs, but the rest of the module builds paths by
+    joining names with a separator, so use Unix-style paths there (which
+    Perl on VMS accepts).
+
+VERSION
+    Version 0.0.7
+
+COPYRIGHT & LICENSE
+    Copyright (c) 2023 Steven Vertigan. All rights reserved.
+
+    This program is free software; you can redistribute it and/or modify it
+    under the same terms as Perl itself.
+
+SYNOPSIS
+      use Vertigan::File;
+  
+      my @lines = slurp $file;
+      burp $file, @lines;
+
+      my %conf = file2hash $file;
+      hash2file \%conf, $file;
+
+  use Vertigan::File qw ( :fatal );
+      use Vertigan::File qw(:std :fatal);          # the defaults, made fatal
+      use Vertigan::File qw(read_file :fatal);     # just read_file, made fatal
+      use Vertigan::File qw(:io :lock :fatal);
+
+      my $conf = read_file($file);   # croaks, at this line, if it can't be read
+
+    Not a group of functions but a switch that can be added to any import
+    list. It makes the functions you import in that list croak when they
+    fail, as "autodie" does for Perl's own, instead of reporting the error
+    and returning false. The message is the reason, as it would have been
+    reported, and the croak is at your line. The error is then not also
+    reported to the outputs set by Vertigan::Logging, so it appears once.
+
+    Every function that reports an error when it fails is covered, which is
+    all but "file_default". A function covered by ":fatal" does not croak
+    for a result that is simply empty, such as an empty file read as a list.
+    The functions of Vertigan::File::Util have a ":fatal" of their own, in
+    that module's import.
+
+    Only the names in your own import list are changed, and only in your own
+    package. Calls by the full name, such as Vertigan::File::read_file(...),
+    are not covered, nor are the module's own calls to its functions.
+
+  use Vertigan::File qw ( :std );
+    Exports all the top level functions that allow file operations on
+    filenames and abstract away the gory details of file handles: the
+    "slurp", "burp", "file2hash", "hash2file" and "file_default" functions,
+    and "path", which makes an object of a path. These are the defaults,
+    which you get with no list.
+
+   file_default
+      file_default({ tries => 10, delay => 100, mode => '0640' });
+      file_default(tries => 10, delay => 100);   # flat list also accepted
+
+    Overrides the module-wide defaults used when an option isn't supplied
+    explicitly. Currently covers "tries", "delay", "mode" and "dirmode".
+    Takes either a hash reference or a flat list of key/value pairs. "mode"
+    and "dirmode" are read as described for "mode" in the options hash; an
+    invalid one croaks.
+
+    It returns the values the defaults had before the call, so they can be
+    put back afterwards. In scalar context it returns the previous value of
+    the one default being set; in list context it returns a hash of the
+    previous values of every default named, whatever their number. Setting
+    several defaults in scalar context croaks, as there is no single value
+    to return. In void context nothing is returned. A default that was never
+    set comes back as "undef", and "mode" and "dirmode" come back as
+    numbers, ready to pass in again. The keys come back in lower case. A
+    call that croaks changes nothing.
+
+      my $olddelay = file_default(delay => 25);       # 50, unless changed before
+      my %old = file_default(delay => 10, tries => 5);
+      # ... code that needs different defaults ...
+      file_default(%old);                             # put both back
+
+   slurp
+      @array = slurp $file;             # Return $file as an array
+      @array = slurp $file, {chomp=>0}; # Don't chomp line endings.
+
+    Reads in a file and returns it as an array with the line endings
+    chomped. Can also return a scalar or load an array string by pointer. Is
+    a wrapper for the more extensively documented "read_file" with the
+    "chomp" option preset to true. Can be extensively modified through the
+    standard options hash. If the file can't be read the reason is reported
+    at error level and, as for "read_file", it returns undef in scalar
+    context or an empty list in list context. A missing file name croaks.
+
+   burp
+      burp $file, @array;              # Write @array to $file
+      burp $file, @array, {EOL=>undef}; # Don't append line endings.
+
+    Takes a filename and an array/string/pointer to write to it. By default
+    each line of an array gets $/ (normally "\n") appended. That is a plain
+    LF on every platform, Windows included; pass "{EOL=>"\r\n"}" for CRLF.
+    Is a wrapper for the more extensively documented "write_file" with the
+    "EOL" option preset to default. Can be extensively modified through the
+    standard options hash. Returns 1 on success. If the file can't be
+    written the reason is reported at error level and, as for "write_file",
+    it returns undef. A missing file name croaks.
+
+   file2hash
+      my %hash = file2hash $file;          # Reads key:val from each line of $file
+      file2hash($file,\%hash);             # Pass hash reference instead
+      file2hash($file,\%hash,'=');         # Use '=' as the separator
+      file2hash($file,\%hash,'\s*=\s*');   # A string is a regexp, so this is too
+      file2hash($file,\%hash,qr/\s*=\s*/); # ...as is a qr// object
+      file2hash($file,\%hash,\%opts);      # Pass an options hash
+      # Passing anonymous options hash
+      my %hash = file2hash($file, { nolock=>1, encoding=>'UTF8' }, '=');
+      # Ignore lines starting with '#'
+      my %hash = file2hash($file, { comment=>'#' }, '=');
+
+    Takes a file name as the first parameter and returns/fills a hash made
+    from splitting each line at the first ':' or a supplied separator. The
+    separator is a regular expression, given as a string or a "qr//" object,
+    so '=' and '\h*=\h*' both work. Write a character that is special in a
+    regexp ("|", ".", "*", "+", "?", "(", "[", "\", "^", "$") with a
+    backslash, or quote it with "qr/\Q|\E/". A pattern that doesn't compile
+    croaks. Captures inside the pattern are fine: the key is always what
+    comes before the first match.
+
+    NB: what a hash reference argument means depends on context. In list
+    context ("my %h = file2hash(...)") it is the standard options hash;
+    otherwise the first hash reference is the hash to be filled, and an
+    options hash must come after it. The options hash and separator can be
+    passed in any order but come after a passed hash reference.
+
+    Keys and values come back exactly as the file holds them: nothing is
+    unescaped, so a backslash is a backslash. Windows (CRLF) line endings
+    are accepted, blank lines are skipped, and if a key appears more than
+    once the last line wins. With the "comment" option set to a string, any
+    line that starts with that string is ignored: "comment=>'#'" skips "#
+    note" but not " # note", since the line has to start with it, and a key
+    that starts with the string can't be read while it is set. The line is
+    dropped before the separator is looked for, so a comment may contain the
+    separator. The string must be non-empty with no line ending, otherwise
+    it croaks. "undef" or leaving it out turns it off. A line with no
+    separator is skipped, and the skipped lines are reported in a single
+    warning that gives their line numbers but not their content, which may
+    be sensitive. An empty file is not a problem: it gives an empty hash and
+    no warning.
+
+    When it fills a hash it returns 1, including for an empty file, so a
+    failure (undef) is the only false result. In list context an empty file
+    and a failure both give an empty list; pass a hash reference to tell
+    them apart.
+
+   hash2file
+      hash2file \%hash, $file;           # Writes %hash to $file as "key:val\n"
+      hash2file(\%hash,$file,'|');       # Use pipe char instead of ':'
+      hash2file(\%h,$f,{EOL=>"\r\n"});   # Use windows line feeds
+
+    The counterpart to "file2hash", this function writes a hash to disk with
+    one "key:value" line per key. The separator is written as it is, but
+    file2hash reads it as a regular expression, so a separator such as "|"
+    is read back with '\|' or "qr/\Q|\E/". The separator and options hash
+    can be passed in either order but the first 2 parameters must be a hash
+    reference and file name.
+
+    This is a plain, quick way to save a hash, not a data format. To keep
+    every line one record, line endings (LF and CR) are removed from keys
+    and values, and the separator is removed from keys (and so is the end of
+    a key that would join the separator written after it into an earlier
+    one), so no content can add, remove or alter records when the file is
+    read back. A value may contain the separator, since lines are split at
+    its first occurrence. An "undef" value is written as an empty one.
+    Nothing else is changed, so what comes back is what was written less
+    those characters, and different keys that become the same text collapse
+    into one. Use the same separator to read the file back: "file2hash"
+    takes it as a regular expression (see above).
+
+    The separator must be a non-empty string with no line ending. "EOL" may
+    only be "\n" or "\r\n". If the separator or "EOL" is invalid, or the
+    first argument isn't a hash reference, it croaks and nothing is written.
+    Returns 1 on success; if the file can't be written the reason is
+    reported at error level and it returns undef.
+
+   path
+      my $p = path('/etc/motd');                 # any file or directory
+      my @lines = $p->slurp;                     # slurp('/etc/motd')
+      path($file)->copy($to);                    # copy_file($file, $to)
+      my $t = path('?');                         # a new temporary directory
+
+    Returns a Vertigan::File::Path object for a path, which has the
+    functions of this module as methods. It is "Vertigan::File::Path->new",
+    and loads that module on the first call.
+
+  use Vertigan::File qw ( :lock );
+    Exports the dot_lock, dot_unlock, lock_file and unlock_file functions.
+
+   dot_lock
+      use Vertigan::File qw ( :lock );
+      dot_lock('/etc/passwd');                  # Create /etc/passwd.lck
+      dot_lock('/etc/passwd', { ext=>'.locked', # Create /etc/passwd.locked
+                                tries => 10,    # Attempt 10 times
+                                delay => 100,   # Sleep 100 ms between attempts
+                                keep => 1,      # Don't remove automatically
+                              } );
+
+      # Break a lock left behind by a dead process, or one simply too old
+      dot_lock('/etc/passwd', { checkpid => 1 });      # local processes only
+      dot_lock('/etc/passwd', { staleage => 300 });    # older than 5 minutes
+      dot_lock('/etc/passwd', { checkpid => 1, staleage => 300 }); # both
+
+      # Don't wait for a lock this process already holds
+      dot_lock('/etc/passwd', { failfast => 1 });
+
+    Create an advisory lock semaphore with the current PID in it.
+
+    The lock is made so that it exists only once it is complete: the PID is
+    written to a file of its own in the same directory, which is then
+    hard-linked to the lock name. Linking fails if the name is already
+    taken, so only one process can hold the lock, and nobody can find it
+    empty or half-written, or find it left that way by a process that died.
+    On a file system without hard links (some network shares and FAT) the
+    lock is created and the PID written afterwards, which leaves a moment in
+    which it is empty; "checkpid" and "pidgrace" allow for that. If the
+    process is killed at the wrong instant a hidden file named
+    .lck.*something*.tmp can be left beside the lock; it is not a lock and
+    is safe to delete.
+
+    "checkpid" and "staleage" break a lock that has been left behind. Both
+    are off by default, so normally a lock is only ever waited for.
+
+    "checkpid"
+      Reads the PID written into the existing lock file and checks whether
+      that process is still running. If it isn't, the lock is removed at
+      once, before any waiting. Only use this for locks taken on the same
+      host: PIDs aren't shared between machines, so for a lock shared over
+      NFS a live process on another host would look like a dead one here.
+      Even locally it isn't airtight, since PIDs are reused: rarely, a lock
+      may be judged live because an unrelated process now has the same PID.
+
+    "staleage"
+      A lock file older than this many seconds (by modification time) is
+      treated as stale, but only once the normal "tries"/"delay" wait has
+      run out, so a holder that is merely slow gets its full chance first.
+      This works across hosts, but it can't tell a dead holder from a busy
+      one, so choose a value well above how long the lock is ever normally
+      held. There is no default.
+
+    "pidgrace"
+      Used with "checkpid". A lock made by this module is complete from the
+      moment it exists, but one made on a file system without hard links, by
+      an older version, or by another program may have been created empty
+      with its PID written a moment later. So an empty lock file, or one
+      holding a PID whose newline has not arrived, belongs to a process that
+      is about to finish writing it, or that died before it could. It is
+      left alone for this many seconds after it was created and, if it is
+      still not complete after that, is treated as stale like a dead
+      holder's. A lock already that old when "dot_lock" first looks is
+      broken at once; a younger one is looked at again when the normal
+      "tries"/"delay" wait has run out. Defaults to 2. Anything else that
+      isn't a PID, such as text from another program, is never judged by
+      "checkpid"; only "staleage" can break it.
+
+    With both, the PID check is made first, and the age is used when the
+    lock file has no readable PID. A lock that is broken is replaced by a
+    new one for this process.
+
+    "failfast"
+      If the lock already exists and holds this process's own PID, give up
+      at once instead of waiting for it. Nothing else in this process can
+      release it while the call waits, so waiting for it would only delay
+      the same failure by "tries" times "delay"; the call reports "it is
+      already held by this process" and returns undef, as for any lock that
+      can't be taken. It is a mistake in the program that taking the same
+      lock twice shows, such as a function that locks a file calling another
+      that locks it again. Off by default, because a lock that holds our PID
+      is not always held by us: a stale one left by a dead process whose PID
+      this one has since been given looks the same, and so does one
+      inherited across "fork" by a child that has the same PID as its dead
+      parent (never, in practice). Neither "checkpid" nor "staleage" is
+      consulted for it, since a lock of this process is never stale.
+
+    A stale lock is removed only if, at the moment of removal, it is still
+    the very file that was judged stale (same inode, size, modification time
+    and PID). If another process has broken it and taken the lock in the
+    meantime, that new lock is left alone and the call carries on waiting
+    for it. This makes two processes breaking the same stale lock safe in
+    all but one case: a process that releases a lock, and another that takes
+    it, in the few microseconds between this check and the removal. That
+    cannot be closed without a lock of its own to break locks, which is
+    itself a lock that can be left behind.
+
+    Returns 1 once every file is locked. A file that doesn't exist, or whose
+    lock can't be taken, is reported as an error with the reason, the others
+    are still tried, and it returns undef.
+
+   dot_unlock
+      use Vertigan::File qw ( :lock );
+      dot_lock('/etc/passwd');                    # Create /etc/passwd.lck
+      dot_unlock('/etc/passwd');                  # Remove /etc/passwd.lck
+
+      dot_lock('/etc/passwd', {ext=>'.locked'});  # Create /etc/passwd.locked
+      dot_unlock('/etc/passwd');                  # Remove /etc/passwd.locked
+                                                   # (extension is remembered)
+      dot_unlock('/etc/passwd',{ext=>'.locked'}); # Explicit ext also works,
+                                                   # e.g. after a restart when
+                                                   # nothing is remembered
+
+    Returns 1 once every lock is removed. A lock file that can't be removed
+    is reported as an error with the reason, the others are still tried, and
+    it returns undef.
+
+    Only a lock this process owns is removed. The lock file holds the PID of
+    the process that took it, and "dot_unlock" removes it only if that is
+    its own. A lock that holds another PID is left alone and reported,
+    naming the process that holds it. That is what happens when the lock
+    this process took was broken as stale and taken by someone else in the
+    meantime, or when a forked child tries to release its parent's lock. A
+    lock file that is not a lock of this process in any other way, such as
+    an empty one, is left alone and reported in the same way.
+
+      dot_unlock('/etc/passwd', { force => 1 });  # remove it whoever holds it
+
+    "force" removes the lock without looking at who holds it. It is for a
+    lock taken with "keep" and released by a different process, or one left
+    behind by a process that has gone. The check is made just before the
+    file is removed and again immediately before the removal, so a lock
+    replaced in between is not removed. What remains is a window of a few
+    microseconds in which a lock could be released by its owner and taken by
+    another process between that last look and the removal, which only
+    matters if two processes are both removing the same lock.
+
+   lock_file
+      use Vertigan::File qw ( :lock :io );
+      my $filehandle = open4write($file);
+
+      lock_file($filehandle);   # Lock with shared lock
+      lock_file($filehandle,1); # Lock with exclusive lock
+      lock_file($file, { 
+                  tries => 40,  # Attempt 40 times
+                  delay => 50,  # Sleep 50 ms between attempts
+                  exclusive=>1  # Lock $file's handle with exclusive lock
+                });
+
+    If the given filename is registered as open (via "open4read" or
+    "open4write"), its handle will be locked. If passed a file handle lock
+    it with a shared lock by default or exclusive if second parameter is
+    true. By default will attempt 40 times with a 50ms wait between attempts
+    (about 2 seconds) before giving up. Only contention is waited out: if
+    the lock can't be taken for any other reason, such as a closed handle or
+    a filesystem without lock support, it gives up at once. Returns 1 once
+    the lock is held; otherwise the reason is reported at error level and it
+    returns undef.
+
+    This is called automatically by all opening routines unless disabled by
+    passing {nolock => 1}. A lock that can't be taken fails the open, so
+    nothing is read or written without it.
+
+   unlock_file
+      unlock_file($file); # Unlock $file
+
+    If passed a filename will unlock the filehandle. If passed a file handle
+    unlock the handle directly. Closing a file with "close_file" releases
+    its lock as well, so this is only needed to give up a lock while keeping
+    the file open. Returns 1 on success. If the unlock fails an error is
+    reported and it returns undef. A name that isn't open croaks.
+
+  use Vertigan::File qw ( :io );
+    Import lower level opening routines that can operate on the file handle
+    Exports "read_file", "write_file", "open4read", "open4write",
+    "close_file", "clear_file", "move_file", "safe_cat", "tmpfile" and
+    "atomic_open".
+
+   read_file
+      use Vertigan::File qw ( :io);
+      my $scalar = read_file($file);         # Slurp $file and return as scalar
+      my $scalar; read_file($file,\$scalar); # Slurp $file into $scalar
+      my @array = read_file($file);          # Slurp file and return as array
+      my @array; read_file($file,\@array);   # Slurp $file into @array
+      read_file($file,\@array, {chomp =>1}); # Remove CR/LF from returned lines
+      my @arr = read_file($file,{nolock=>1});# Slurp $file without locking
+      read_file($file,\@arr, { noclose =>1});# Leave filehandle open
+      # Use a newline as the line terminator. Default is any line ending (\R)
+      my @arr = read_file($file,{EOL=>"\n"});
+      my @rec = read_file($file,{EOL=>'|', chomp=>1});   # Split on a literal |
+      my @arr = read_file($file,{EOL=>qr/\r?\n/});      # Split on a pattern
+      # Attempt to lock file 10 times, with 100ms delay between attempts
+      my @arr = read_file $file, { tries => 10, delay => 100 };
+
+    "EOL" is a literal string in every context, so '|' and '.' mean those
+    characters; pass a "qr//" for a pattern. Note that '\n' in single quotes
+    is a backslash and an "n": write "\n". With no "EOL" a file is split
+    into lines at any line ending ("\R") and a scalar is chomped by $/; an
+    undefined or empty "EOL" returns the whole file as a single element.
+
+    Reads a file into memory and into the provided string/array ref or
+    returns it as a string/array. Will take either a filehandle or filename
+    as the first parameter. An optional second parameter is the string or
+    array to load the file into. Will default to using unbuffered sysread
+    and explicit encoding but can also use perls buffered IO and layers
+    depending on what you put in the options hash. By default the content is
+    decoded as UTF-8; bytes that aren't valid UTF-8 are kept as Latin-1
+    rather than lost. If you use the layer or encoding parameters to force
+    the use of Perl's IO, the layer you give does the decoding instead.
+    "buffer" is shorthand for using Perl's IO and layers: with no layer
+    named it uses :encoding(UTF-8), so the text comes back the same as by
+    default, except that a PerlIO ":encoding" layer turns each invalid byte
+    into the text "\xHH" (with a warning) rather than keeping it as a
+    Latin-1 character. The "encode" options only apply to the sysread path.
+
+    A handle that sysread can't read uses Perl's IO automatically: one that
+    already has a character layer (":utf8" or an ":encoding") is read
+    through the layers it has, and an in-memory handle ("open $fh, '<',
+    \$text") is read as if "buffer" had been given. An "encoding" or "layer"
+    option still takes precedence.
+
+    Like most IO functions in this module the default behavior is to attempt
+    to lock the file before opening. See the options hash for more info.
+
+    "read_file" only closes a handle it opened itself. A handle you pass, or
+    a file you opened with "open4read" or "open4write", is left open.
+    Reading a file this process has open for writing works too: a read-write
+    handle is read through (from the start), while for a write-only one the
+    writer is flushed and the file is read through a second handle, leaving
+    the writer untouched.
+
+    A string or array reference you pass is filled with the file's content,
+    replacing whatever it held before (it is never appended to). If the file
+    can't be opened or read, the reason is reported at error level and
+    "read_file" returns undef in scalar context or an empty list in list
+    context, and a reference you passed is left untouched. An empty file
+    returns an empty string, so "defined" tells a failed read from an empty
+    one. Content from a read that failed part way through is never returned.
+    A pipe is read until the other end closes it, which it waits for.
+
+   SYSREAD OPTIONS
+      # Force UTF8 conversion
+      read_file($file,\@arr,{ encode=>'UTF-8' });
+
+      # Read file in Latin1 encoding
+      read_file $file, \@arr, { encode => 'iso-8859-1' };
+
+      # Assume file is UTF8 and flag without checking (dangerous but fast)
+      read_file $file, \@array, { encode => 'flagutf8' };
+
+      # Treat file as binary, do no conversions
+      $string = read_file $file, { encode => 'bytes' };
+
+   PERLIO OPTIONS
+      # Force PerlIO and buffered reads (UTF-8, as by default)
+      @array = read_file($file, { buffer => 1 });
+
+      # Read as UTF-8 (Note 'encoding' vs 'encode' for sysread options)
+      @array = read_file $file, { encoding => 'UTF-8' }
+
+      # Decode UTF-16LE, then convert CRLF to LF
+      @array = read_file $file, {layer => ':raw:encoding(UTF-16LE):crlf'};
+
+    The layer option overwrites the encoding option so "{encoding=>'UTF-8',
+    layer=>':crlf'}" will lose the UTF-8 conversion. Instead do
+    "{layer=>':encoding(UTF-8):crlf'}" although given read_file defaults to
+    splitting arrays with a "\R" regex that covers unix, windows and legacy
+    mac encodings a better solution is to use "{ chomp=>1 }" and never have
+    to think about line endings again. You can read more about layers on the
+    PerlIO man page and encoding options at Encode.
+
+   write_file
+      use Vertigan::File qw( :io );
+
+      write_file($file, @lines);             # Write a list of lines
+      write_file($file, \@array);            # Write an array by reference
+      write_file($file, \$scalar);           # Write a scalar by reference
+      write_file($fh, @lines);               # Write to an open handle
+
+      write_file($file, @lines, { EOL => "\n" });   # Set the line ending
+      write_file($file, @lines, { append => 1 });   # Append to the file
+      write_file($file, @lines, { notemp => 1 });   # Skip the temp file
+      write_file($file, @lines, { noclose => 1 });  # Leave handle open
+      write_file($file, @lines, { sync => 1 });     # Survive a crash or power loss
+
+      # Permissions (see PERMISSIONS below)
+      write_file($file, @lines, { mode => 0644 });  # Force mode 0644
+      write_file($file, @lines, { mode => '0640' }); # Octal string ok
+      write_file($file, @lines, { mode => undef }); # Don't force a mode
+
+      # Encoding (see ENCODING AND IO below)
+      write_file($file, \$data, { encode => 'bytes' });    # Raw bytes
+      write_file($file, \$data, { encoding => 'UTF-8' });  # Buffered PerlIO
+      write_file($file, \$data, { layer => ':encoding(UTF-16LE):crlf' });
+
+    Writes content to a file or an open filehandle. The first argument is a
+    filename or an open glob; the rest is the content, supplied as a list of
+    lines, a single array reference, or a scalar reference. An optional
+    trailing hash reference carries options. By default the write is atomic:
+    content goes to a temporary file in the same directory and is renamed
+    into place on success, so a reader never sees a partial file. Content is
+    UTF-8 encoded unless an explicit "encoding", "layer" or "encode" option
+    is given. Locking and retry options ("tries", "delay", "nolock") pass
+    down to the opening routines; see the options hash for the full list.
+
+    Returns 1 once the content has reached the target with the requested
+    permissions. On any failure (opening, writing, closing, the final rename
+    or the chmod) the reason is reported once at error level and it returns
+    undef. On the atomic path a failed write never touches the existing
+    target and leaves no temporary file behind.
+
+    A scalar reference is never modified: content is encoded into a private
+    copy, so passing a reference only saves the copy that joining a list of
+    lines makes, and a reference to a constant ("\"text"") is fine.
+
+   WRITE PATHS
+    How the write happens depends on the first argument and a couple of
+    options:
+
+    * Atomic (the default). Content is staged in a temporary file and
+      "rename"d over the target, so readers only ever see the old content or
+      the new, never a mixture (for crash safety, see "DURABILITY"). The
+      file being replaced is locked while this happens, so it waits for
+      readers and other writers using it; "nolock => 1" skips that. If the
+      target is a symlink, the file it points to is replaced and the link is
+      kept. The owner, group and permissions of the replaced file are
+      carried over; only root can give a file to another user, so for anyone
+      else the group is kept where they belong to it and the file otherwise
+      becomes theirs.
+
+      Because the target becomes a fresh inode, anything tied to the old
+      inode is not carried over: other hard links to it keep the old
+      content, and ACLs and extended attributes are lost. Use "notemp" where
+      those matter.
+
+      Locking each write doesn't make a read-modify-write safe: another
+      process can write between your read and your write. For that, hold one
+      lock across both, for example:
+
+        my $fh = open4write($file, { access => 'update' });   # exclusive lock
+        my $data = read_file($file);
+        write_file($file, change($data));
+        close_file($file);                                      # lock released
+
+    * notemp. Pass "notemp => 1" to write straight to the destination with
+      no temporary file. This keeps the original inode but is not atomic: an
+      interrupted write can leave a partial file.
+
+    * noclose. Pass "noclose => 1" to write directly and leave the handle
+      open and registered for further writes. This also skips the temp file.
+
+    * Open handle. If the first argument is a glob, or a filename already
+      opened with "open4write", the data is written straight to that handle.
+      No temp file, no rename, and no locking is managed for you; you
+      control the handle yourself. The handle is flushed, so a write error
+      is reported by this call, but it is not closed: "write_file" only
+      closes handles it opened itself.
+
+    "append => 1" also forces a non-atomic write (it implies "notemp"):
+    appending to a fresh temporary file and then renaming it over the target
+    would discard the existing content.
+
+   DURABILITY
+    A successful write is in the operating system's cache, not necessarily
+    on disk: after a crash or power loss the file can turn out empty or
+    partial, and on the atomic path even the rename may be lost, depending
+    on the filesystem. Pass "sync => 1" to flush and "fsync" the data before
+    success is reported, on any write path; on the atomic path the temporary
+    file is synced before the rename and the directory after it. If the sync
+    fails the write fails, and the atomic path keeps the original. Syncing
+    costs time on every write (from a fraction of a millisecond on an SSD to
+    tens of milliseconds on a spinning disk or NFS), so it is off by
+    default. Only regular files are synced; a pipe, device or in-memory
+    handle is just flushed.
+
+   PERMISSIONS
+    The "mode" option controls the permissions of the resulting file. It
+    applies only when the target is a plain filename; for a passed glob or
+    an already-open handle it is ignored, since the caller owns the handle.
+
+    "mode => 0644"
+      Force an exact mode after writing, regardless of umask. An octal
+      string such as '0640' works too and is converted for you.
+
+    "mode" omitted
+      An existing file keeps its current permissions across the write; a new
+      file is created with the default mode (0644 unless changed through
+      "file_default").
+
+    "mode => undef"
+      Do not force a mode. The file keeps whatever its creation produced,
+      subject to the process umask.
+
+    NB: On the atomic path the target is replaced by a new inode, so the
+    preserved or requested mode is re-applied with an explicit "chmod". The
+    full permission bits are carried (mask 07777), so setuid, setgid and the
+    sticky bit survive a rewrite. The "chmod" is skipped when the file
+    already has the wanted mode, so writing to a file you can write but
+    don't own doesn't fail.
+
+   ENCODING AND IO
+    Two mechanisms can write the content, and the options decide which.
+
+    By default the content is encoded to bytes and written with "syswrite".
+    The "encode" option controls that conversion:
+
+      write_file($file, \$data, { encode => 'UTF-8' });    # the default
+      write_file($file, \$data, { encode => 'iso-8859-1' });
+      write_file($file, \$data, { encode => 'flagutf8' }); # fast UTF-8
+      write_file($file, \$data, { encode => 'bytes' });    # no conversion
+
+    "flagutf8" is the fast path for text: it writes the same UTF-8 bytes as
+    the default, but uses Perl's own internal UTF-8 representation of the
+    string instead of running a full encoder, and writes pure ASCII without
+    any conversion at all. "bytes" writes the string's bytes unchanged and
+    is for data that is already encoded; a character above 0xFF can't be
+    written that way and is reported as an error.
+
+    Supplying "encoding", "layer", or "buffer" instead switches to Perl's
+    buffered IO: the content is written with "print" through the layers you
+    name, with the character set encoded as described below. "buffer" is
+    shorthand for this path: with no layer named it uses :encoding(UTF-8),
+    so it writes the same bytes as the default path. The "encode" options
+    only apply to the syswrite path.
+
+    On current Perls a PerlIO ":encoding" layer doesn't report write errors,
+    so a full disk would go unnoticed (and on the atomic path a truncated
+    file would replace the original). "write_file" therefore never writes
+    through one: the character set it names (from "encoding", "buffer", or
+    an :encoding(...) at the top of a "layer", optionally with ":crlf" above
+    it) is encoded by the module and the bytes are printed through the
+    remaining layers, which do report errors. The bytes written are the
+    same. A "layer" with anything else above its ":encoding" is used exactly
+    as given, as is the layer on a handle you pass in, so write errors
+    through those can't be detected.
+
+    A handle that syswrite can't write to uses this path automatically: one
+    that already has a character layer is written through the layers it has,
+    and an in-memory handle is written as if "buffer" had been given. An
+    "encoding" or "layer" option still takes precedence.
+
+      write_file($file, \$data, { encoding => 'UTF-8' });
+      write_file($file, \$data, { layer => ':encoding(UTF-16LE):crlf' });
+
+    As with "read_file", "layer" overrides "encoding", and note that
+    "encode" (the syswrite path) and "encoding" (the PerlIO path) are
+    distinct options.
+
+   open4read
+      use Vertigan::File qw ( :io );
+      my $fh = open4read($file);               # Open, lock and return handle
+      my $fh = open4read($file,{ nolock => 1 });# Open but don't try to lock
+      open4read($file, { encoding => 'UTF-8' });# Apply a PerlIO :encoding(UTF-8) layer
+      open4read($file, { layer => ':raw' });    # Open and disable Perl IO
+      open4read($file, { binmode => 1,         # Open in binary mode
+                           tries => 10,        # Attempt to lock 10 times
+                           delay => 100 } );   # Sleep 100ms between attempts
+
+    Will open a read-only filehandle for the passed filename and store it in
+    the internal register for future read operations. Can return the file
+    handle for direct operations. By default no PerlIO encoding layer is
+    applied - the handle is opened raw - and it will attempt to lock the
+    file 40 times with a 50ms sleep (2 seconds) before giving up if a shared
+    lock cannot be gotten. This routine is used by "read_file" and "slurp".
+
+    It returns the handle. If the file doesn't exist, can't be opened, or
+    can't be locked in time, the reason is reported once at error level and
+    it returns undef, with nothing left open. A missing file name croaks.
+
+    NB: "encoding"/"layer" here only matter if you intend to read the handle
+    yourself with Perl's buffered IO ("<$fh>", "read"). By default
+    "read_file" reads with "sysread" and does its own UTF-8 conversion via
+    "decode", so that all the encoding logic lives in one place. If you do
+    open a handle with a layer and then give it to "read_file", it notices
+    the layer and reads through it.
+
+   open4write
+      use Vertigan::File qw ( :io );
+      my $fh = open4write($file);               # Open, lock and return handle
+      my $fh = open4write($file,{ nolock => 1 });# Open but don't try to lock
+      open4write($file, { encoding => 'UTF-8' });# Apply a PerlIO :encoding(UTF-8) layer
+      open4write($file, { layer => ':raw' });    # Open and disable Perl IO
+      open4write($file, { bytes => 1 });        # No encoding layer (as by default)
+      open4write($file, { binmode => 1,         # Open in binary mode
+                           tries => 10,         # Attempt to lock 10 times
+                           delay => 100 } );    # Sleep 100ms between attempts
+
+      # The 'access' option selects how the handle is opened
+      open4write($file, { access => 'overwrite'  }); # Truncate, write-only 
+      open4write($file, { access => 'append'     }); # Write to end, write-only
+      open4write($file, { access => 'update'     }); # Read+write, keep content
+      open4write($file, { access => 'rewrite'    }); # Read+write, truncate first
+      open4write($file, { access => 'readappend' }); # Read+write, write to end
+
+    Will open a filehandle for the passed filename and store it in the
+    internal register for future writing operations. Can return the file
+    handle for direct operations. By default no PerlIO encoding layer is
+    applied - the handle is opened raw - and it will attempt to lock the
+    file 40 times with a 50ms sleep (2 seconds) before giving up if an
+    exclusive lock cannot be gotten. This routine is used by "write_file"
+    and "burp".
+
+    It returns the handle. If the file can't be opened, locked in time or
+    truncated, the reason is reported once at error level and it returns
+    undef, with nothing left open. A missing file name croaks.
+
+    NB: On current Perls an ":encoding" layer doesn't report write errors,
+    so if you write through a handle opened with one, a full disk goes
+    unnoticed. "write_file" avoids this by encoding itself.
+
+    "encoding"/"layer" here only matter if you intend to write the handle
+    yourself with Perl's buffered IO ("print"). By default "write_file"
+    writes with "syswrite" and does its own UTF-8 conversion via "encode",
+    so that all the encoding logic lives in one place. If you do open a
+    handle with a character layer and then give it to "write_file", it
+    notices the layer and writes through it, though write errors through an
+    ":encoding" layer still can't be detected.
+
+    By default the handle is opened write-only with truncation (">"). The
+    "access" option chooses a different open mode using a plain English
+    word, or the traditional fopen/Perl token if you prefer. The standalone
+    "append" boolean is equivalent to "access => 'append'"; if both are
+    supplied, "access" wins. Note that "update" ("+<") opens read-write
+    without truncating and requires the file to already exist, whereas
+    "rewrite" and "readappend" create the file if it is not there. A file
+    open in any mode can be read back with "read_file": a read-write handle
+    is read through, and for a write-only one a second handle is used.
+
+    The full set of accepted "access" values is below; any word in a row is
+    interchangeable:
+
+      Access word   Perl mode   Effect                                  Aliases
+      -----------   ---------   --------------------------------------  ---------------------------
+      overwrite     >           truncate then write (the default)       truncate, clobber, >
+      append        >>          write to the end of file                add, a, >>
+      update        +<          read+write, keep content (must exist)   modify, inplace, rw, r+, +
+      rewrite       +>          read+write, truncate first              rwt, w+, +>
+      readappend    +>>         read+write, write to the end            rwa, a+, +>>
+
+   close_file
+      use Vertigan::File qw ( :io);
+      close_file($file);   # Close handle registered under $file
+      close_file($fh);     # Close a glob handle directly
+
+    Closes the handle registered under a filename (or a glob you pass),
+    removes it from the register and so releases its lock. Returns 1 on
+    success. A write error can first show up when the file is closed: that
+    is reported as an error with the reason and the function returns undef.
+    Closing a filename that isn't open croaks.
+
+   file_write
+      file_write $file, $msg;  # Append $msg to $file and leave open
+
+    This appends a line/array to a file and leaves it open for further
+    writes. Equivalent to calling "write_file" with "append=>1" and
+    "noclose=>1" which is, in fact, what it does. Useful for logging updates
+    to a results file as you process large jobs. Returns 1 on success; on
+    failure the reason is reported at error level and it returns undef, as
+    for "write_file".
+
+   atomic_open
+      use Vertigan::File qw( :io );
+      my ($fh, $name) = atomic_open();          # Open a new unique file
+      my $fh = atomic_open($name);              # Open a specific filename
+        
+      # Open unique file in $dir
+      my ($fh, $name) = atomic_open({ dir => $dir });
+
+      # Open with custom retries
+      my ($fh, $name) = atomic_open({ tries => 40, delay => 100 });
+
+      # Open with custom sysopen flags
+      my ($fh, $name) = atomic_open({ flags => O_WRONLY|O_CREAT|O_EXCL });
+
+    Opens a file exclusively using "sysopen" with "O_RDWR|O_CREAT|O_EXCL" by
+    default, retrying while the name is already taken until the attempt
+    limit is reached. Any other failure, such as a missing directory, no
+    permission or a full disk, is final at once. When called without a
+    filename, generates a unique name via "unique_name", retrying with a
+    fresh name on each failure; in this mode returns both the filehandle and
+    the filename. When called with an explicit filename, retries on the same
+    name and returns only the filehandle. The "dir" option prepends a
+    directory to the generated or supplied name. "tries" defaults to 40 and
+    "delay" to 50ms.
+
+    If every attempt fails, one error is reported with the reason and the
+    function returns undef (an empty list when called without a filename).
+
+   tmpfile
+      use Vertigan::File qw( :io );
+      my ($fh, $name) = tmpfile();              # Create temp file in default dir
+      my ($fh, $name) = tmpfile($dir);          # Create temp file in $dir
+  
+      # Create temp file with options
+      my ($fh, $name) = tmpfile({ dir => $dir, tries => 40 });
+
+    Creates a uniquely named temporary file using "atomic_open" and
+    registers it in the open file tables. The directory defaults to the
+    system temp directory via "tmpdir" if not supplied. Returns the
+    filehandle and full path on success. If no file can be created the
+    reason is reported at error level and it returns an empty list.
+
+    NB: Files opened via "tmpfile" are tracked internally and should be
+    closed with "close_file" rather than Perl's built-in "close", so they
+    are correctly removed from the open file registry. A temporary file that
+    still exists when the program exits is deleted automatically; rename or
+    move it first if you want to keep it.
+
+   move_file
+      use Vertigan::File qw( :io );
+      move_file('file1.txt','file2.txt');
+
+    Use File::Copy to move a file in a platform independent manner. Returns
+    1 on success. If the move fails an error is reported with the reason and
+    it returns undef. Leaving out either name croaks.
+
+   clear_file
+            # Delete a file
+            clear_file '/tmp/tmplog.txt';
+            clear_file('/tmp/tmplog.txt',{nolock => 1}); # Don't open and lock first
+
+            # To truncate an open file handle
+            my $fh = open4write '/etc/motd';
+            clear_file $fh;
+            print $fh "New Text";
+            clear_file($fh, {sys => 1});   # A handle used with sysread/syswrite
+
+    This dual-purpose function takes a list of files and/or filehandles. If
+    given a filehandle it will truncate (remove) the existing content for
+    writing new data; it is rewound with "seek", or with "sysseek" if you
+    pass "sys => 1" for a handle you use with "sysread"/"syswrite". If given
+    a file it will wait for a file lock then unlink it.
+
+    Any missing directories in a file's path are created, so after a
+    "clear_file" the path is ready for a fresh file; this makes it handy for
+    starting a log from empty. A file that doesn't exist counts as cleared.
+    Taking the lock never changes the file, so if the unlink fails (for
+    example because the directory isn't writable) the content is left
+    intact. A file you can delete but not open for writing is deleted
+    without the lock.
+
+    Returns 1 if every file and handle was cleared. If any couldn't be, an
+    error is reported for each and it returns undef; the others are still
+    cleared.
+
+   safe_cat
+      use Vertigan::File qw( :io );
+      my $name = safe_cat($dir, \$text);            # Add a file to $dir
+      my $name = safe_cat($dir, \@lines);           # Lines, joined as write_file does
+      my $name = safe_cat($dir, $fh);               # Stream from a file handle
+      my $name = safe_cat($dir, \*STDIN, { name => 'upload.dat' });
+
+      my $name = safe_cat($dir, $data, {
+          name  => 'report.txt',  # The name to use, if it is free
+          force => 1,             # ...and replace a file of that name if not
+          tmp   => '/data/work',  # Where it is built (default $dir/tmp)
+          mode  => 0640,          # Permissions (default 0644)
+          sync  => 0,             # Don't flush it to disk before it appears
+          paths => 'full',        # Return $dir/$name rather than $name
+      });
+
+    Writes the data to a new file in $dir in a way that can't lose or damage
+    anything, in the manner of the maildir delivery procedure and "safecat":
+    the data is first built in a file of its own in a temporary directory,
+    flushed and synced to disk, closed, and only then made to appear in $dir
+    in one atomic step. A reader of $dir sees the whole file or nothing,
+    never a partial one, and a crash at any point leaves $dir as it was. If
+    any step fails, the temporary file is removed, nothing appears in $dir,
+    a single error is reported and it returns undef, so the caller still has
+    its data. On success it returns the name of the file, which is "name" if
+    that was given and free and a generated unique name (see unique_name)
+    otherwise.
+
+    The data is one of:
+
+    * A file handle (a glob, a reference to one, an "IO::Handle", or an
+      in-memory handle). It is read in chunks of "bufsize" bytes until the
+      end and never held in memory whole, so it can be far larger than
+      memory and can be a pipe or a socket. Its bytes are copied exactly;
+      one that carries a character layer is read as characters and written
+      encoded as for a string. A read error fails the call and is never
+      mistaken for the end of the data. The handle is read but not closed.
+
+    * A reference to a scalar, written as it is.
+
+    * A reference to an array of lines, joined with "eol" (none by default,
+      so the lines carry their own endings) and followed by one.
+
+    * A string, which is the content itself and not a file name.
+
+    Strings and lines are written as UTF-8 unless "encode" names another
+    character set, 'bytes' for no conversion or 'flagutf8', as for
+    "write_file". The conversion is done by the module and never by a PerlIO
+    ":encoding" layer, which on current Perls hides write errors. "encoding"
+    is accepted as another name for "encode". The data is never modified.
+
+    An existing file is never replaced unless you say so. If the preferred
+    "name" is taken, a unique name is used instead, and the name is claimed
+    in the same atomic step that makes the file appear, so two processes
+    asking for the same name can't both get it. With "force => 1" and a
+    "name", the file of that name is replaced, atomically: a reader sees the
+    old file or the new one. "force" does nothing without a "name". The
+    replacement does not inherit the old file's owner, group or other hard
+    links, and a symbolic link of that name is replaced rather than
+    followed. A directory of that name can't be replaced and is an error.
+
+    "name"
+      The file name to use, which must be a name and not a path: one with a
+      directory separator, a NUL, or just "." or ".." croaks.
+
+    "force"
+      Replace an existing file called "name" (above).
+
+    "tmp"
+      The directory the file is built in. It defaults to tmp inside $dir and
+      must be on the same filesystem as $dir, which is checked before
+      anything is written. If it doesn't exist a warning is issued and it is
+      created, with "dirmode" (see "file_default"). So is $dir itself, if it
+      doesn't exist, with a warning, parents and all; one that exists as
+      something other than a directory is an error.
+
+    "mode"
+      The permissions of the file, whatever the umask, set before it
+      appears. It is read as described for "mode" in the options hash.
+      Defaults to the "mode" of "file_default", 0644 unless changed.
+
+    "sync"
+      True by default: the file is synced to disk before it appears and the
+      directory is synced after, so the file survives a crash or power loss
+      once the call returns. "sync => 0" skips both, which is faster but
+      leaves the data in the operating system's cache.
+
+    "paths"
+      What is returned: 'relative' (the default) is the bare file name,
+      'full' puts $dir in front of it and 'absolute' does the same with $dir
+      resolved to its real path, as for get_dir.
+
+    "dirmode"
+      The permissions to create "tmp" with.
+
+    "eol", "encode", "bufsize", "tries", "delay"
+      The line ending for an array of lines; the character set; the size of
+      the chunks a handle is read in (default 65536); and how many times
+      (default 40) to try for a free name or temporary file, and how long to
+      wait between temporary file attempts, as in "atomic_open".
+
+    Where hard links aren't supported (Windows, FAT and some network shares)
+    the file is renamed into place instead, still never over an existing
+    file; the check and the rename aren't one atomic step there. A temporary
+    file that is left behind when the program ends is removed. One left by a
+    process that was killed outright stays in "tmp", where the maildir rules
+    let it be cleaned up after a day and a half.
+
+    A missing directory or data croaks, as does a bad "name", "mode",
+    "paths" or "bufsize", an unsupported kind of data, or more than two
+    arguments. Everything else that can fail is reported once and returns
+    undef.
+
+    "maildir_write" in Vertigan::Mail delivers a message to a maildir with
+    it.
+
+  Directories, paths and other utilities
+      use Vertigan::File;
+      use Vertigan::File::Util qw(:all);
+
+    The functions that work with directories and paths, and with whole files
+    that aren't open, are in Vertigan::File::Util: check_path, clean_path,
+    copy_file, deltree, dir_sep, filename_parts, get_dir, get_mode,
+    make_dir, pwd, remove_dir, tmpdir, touch_file and unique_name. Import
+    them from there. They follow "file_default".
+
+   NB
+    This module loads Vertigan::File::Util the first time it needs it
+    itself. Reading a file doesn't, but writing one normally does. A program
+    that calls "chroot" or gives up its privileges after it starts, or forks
+    many workers, should load it at startup, with "use Vertigan::File::Util
+    ();", as it may not be readable later, and workers then share one copy.
+
+OPTIONS HASH
+    Most functions take an optional hash reference of options as their last
+    argument, and the higher-level functions pass it on to the ones they
+    call. So "file2hash($f, \%h, {encoding=>'latin1', tries=>10})" reads the
+    file as Latin-1 and makes the lock wait for up to 10 attempts. Option
+    names are not case sensitive ("EOL" and "eol" are the same). The options
+    below are understood by more than one function; options that belong to a
+    single function are described with that function.
+
+    If you haven't met an options hash before, it is a list of "name =>
+    value" pairs in curly braces, put after the other arguments. Name only
+    the settings you want to change; everything you leave out keeps its
+    default:
+
+      my @lines = slurp $file;                                  # all defaults
+      my @lines = slurp $file, { tries => 100, delay => 100 };  # wait longer
+      my @lines = slurp $file, { encode => 'iso-8859-1' };      # Latin-1 file
+
+    There is no single timeout setting. When another program has a file
+    locked, the module tries for the lock "tries" times and sleeps for
+    "delay" milliseconds between attempts, so the longest wait is roughly
+    the two multiplied together. The defaults of 40 and 50 give about 2
+    seconds, and the 100 and 100 above about 10. With "tries => 0" it never
+    gives up. To change the wait for the whole program instead of one call,
+    see "Changing the defaults".
+
+    The encoding is chosen in the same way, with "encode", which names the
+    character set the file uses on disk (UTF-8 if you don't say). Unlike the
+    wait, it can't be changed with "file_default", so if you need the same
+    one in many places, keep your options in a hash of your own and pass a
+    reference to it. This converts an old Latin-1 file to UTF-8:
+
+      my %latin1 = (encode => 'iso-8859-1');
+      my @lines  = slurp $oldfile, \%latin1;
+      burp $newfile, @lines;                  # no options, so it writes UTF-8
+
+  How options are passed down
+    The functions in this module are built on top of one another, and each
+    one hands your options on to the ones it calls. "file2hash" calls
+    "read_file", which calls "open4read", which calls "lock_file", so an
+    option given at the top works its way down to whichever function uses
+    it:
+
+      file2hash($file, \%conf, { encode => 'iso-8859-1', tries => 100 });
+
+      # file2hash     passes both options on
+      #   read_file     uses encode, to convert the text
+      #     open4read     passes them on again
+      #       lock_file     uses tries, to wait for the lock
+
+    This means that you can give a high-level function the options of the
+    lower-level ones beneath it: anything "read_file" understands also works
+    with "slurp" and "file2hash", and anything "write_file" understands also
+    works with "burp" and "hash2file". A function on the way down may fill
+    in an option of its own, as "slurp" does with "chomp", but only if you
+    haven't set it. Each function works on its own copy, so your hash is
+    never changed and you can use it for as many calls as you like.
+
+  Changing the defaults
+    "file_default" changes the value that is used when an option isn't
+    given. It covers four options: "tries", "delay", "mode" (for new files)
+    and "dirmode" (for new directories). The change reaches every function
+    in the same way, and lasts for the rest of the program, including any
+    other modules in it that use this one. An option in the call itself
+    still wins, for that call only:
+
+      file_default(tries => 100, delay => 100);  # wait about 10 seconds
+      my @lines = slurp $file;                   # 100 tries, 100 ms apart
+      my @lines = slurp $file, { tries => 5 };   # 5 tries, still 100 ms apart
+
+    It returns the values it replaced, so you can change a default for a
+    while and then put it back:
+
+      my %old = file_default(mode => '0600');    # new files are private
+      write_file($secret, \$key);
+      file_default(%old);                        # back to how it was
+
+  Locking and retries
+    "tries"
+      The number of times to attempt a file locking/opening operation, with
+      "delay" between attempts. Only contention is retried (a lock held
+      elsewhere, or a name already taken); other failures are reported at
+      once. Set to 0 to disable this behaviour and attempt operations
+      indefinitely. Defaults to 40 (see "file_default").
+
+    "delay"
+      The number of milliseconds to wait in between failed locking or
+      opening operations. Defaults to 50.
+
+    "nolock"
+      Open, read, write or delete without taking a lock. The call then
+      neither waits for other processes using the file nor makes them wait.
+
+  Opening and closing
+    "noclose"
+      Leave the handle that "read_file" or "write_file" opened open and
+      registered, so later calls on the same file reuse it. Close it with
+      "close_file".
+
+    "append"
+      Write to the end of the file instead of replacing its content. For
+      "write_file" this also means the write isn't atomic (see "notemp"
+      there).
+
+    "binmode"
+      Call "binmode" on the handle "open4read" or "open4write" opens, so it
+      reads and writes raw bytes.
+
+    "verbose"
+      Have File::Path report each directory as make_dir creates it or
+      remove_dir removes it.
+
+  Lines
+    "chomp"
+      Remove the line ending from each line "read_file" returns (or the
+      final one, in scalar context). "slurp" turns this on by default.
+
+    "eol"
+      For "read_file", the line separator: a literal string, or a "qr//" for
+      a pattern. With none, lines end at any line ending ("\R"). For
+      "write_file" and "burp", the ending added to each line of a list (none
+      for "write_file", $/ for "burp"). For "hash2file", the ending of each
+      record, "\n" or "\r\n".
+
+  Encoding and layers
+    "encode"
+      The conversion "read_file" and "write_file" do themselves on their
+      default "sysread"/"syswrite" path: 'UTF-8' (the default), any
+      character set name such as 'iso-8859-1', 'flagutf8' for fast UTF-8 (on
+      reading it doesn't check the bytes, which is fast but unsafe for
+      untrusted input), or 'bytes' for no conversion at all. It is ignored
+      when "encoding", "layer" or "buffer" chooses Perl's buffered IO
+      instead.
+
+    "encoding"
+      A character set to read or write through Perl's buffered IO. For
+      "open4read" and "open4write" it puts an ":encoding" layer on the
+      handle; "write_file" encodes the content itself instead, because an
+      ":encoding" layer doesn't report write errors.
+
+    "layer"
+      A complete PerlIO layer string, such as
+      ':raw:encoding(UTF-16LE):crlf'. It overrides "encoding".
+
+    "buffer"
+      Use Perl's buffered IO with the default UTF-8, as if "encoding" were
+      'UTF-8'.
+
+  Permissions and placement
+    "mode"
+      The permissions of a file "write_file", "atomic_open" or "tmpfile"
+      creates, or of a directory make_dir creates. See each function for
+      what happens to an existing file; the defaults (0644 for files, 0755
+      for directories) can be changed with "file_default".
+
+      A mode can be given as a number, such as 0644 written in your code,
+      which is used as is, or as text, which is read as octal digits with or
+      without a leading zero: '644', '0644' and '0o644' are all 0644, so
+      modes read from config files work, and surrounding whitespace is
+      ignored. Anything else (a non-octal digit, 'rw-r--r--', or a value
+      outside 0 to 07777) croaks, rather than using some other mode. One
+      case is ambiguous: Perl keeps a number alongside a string once the
+      string has been used in arithmetic, and from then on can't tell it
+      from a number, so text without a leading zero that has been used that
+      way ("my $m = '644'; $m + 0;") is read as the number 644. Text with a
+      leading zero is always read correctly.
+
+    "chmod"
+      Exact permissions applied after creation, whatever the umask: by
+      make_dir to the directories it creates. Read the same way as "mode".
+
+    "dir"
+      The directory "atomic_open" or "tmpfile" creates its file in.
+
+    "ext"
+      The extension of the lock file "dot_lock" creates and "dot_unlock"
+      removes. Defaults to ".lck"; "dot_unlock" remembers the one used.
+
+UNICODE HANDLING
+  The approach
+    Decode on the way in, encode on the way out, and think in characters
+    between the two. Every file module lets you do that. This one, like
+    File::Slurper, does it by default, and treats the file as the boundary.
+    You work with file names, not handles, so there is no layer to remember,
+    and the options describe the file on disk, never your string. The rest
+    follows from that:
+
+    * Don't decode what "read_file" gives you, or encode what you give to
+      "write_file": either does the job twice. If you do have encoded bytes,
+      write them with "{ encode => 'bytes' }".
+
+    * Perl's UTF-8 flag doesn't matter. The same characters write the same
+      bytes whether or not the string has it.
+
+    * The conversion belongs to the reading and writing functions, not to
+      the handle. "open4read" and "open4write" return raw handles, so give
+      one a layer ("encoding => 'UTF-8'") if you are going to use it
+      directly. "read_file" and "write_file" notice a layer that is there,
+      and don't convert again.
+
+    * Text read as 'bytes' isn't text yet. In particular, reading it as a
+      list splits on "\R", which matches the byte 0x85, and that is part of
+      some characters in UTF-8: pass "EOL => "\n"" as well.
+
+  sysread or PerlIO
+    There are two ways through the module, and the option you use picks one.
+    "encode" goes with the default, which moves the whole file with
+    "sysread" or "syswrite" and converts it in memory, in one step.
+    "encoding", "layer" and "buffer" use Perl's buffered IO, and reading
+    then goes through a PerlIO layer. These are times for 10 MB of text with
+    a few accents in each line, already in memory, on Perl 5.38; yours will
+    differ, but the proportions are the point:
+
+                                        read     write
+      default                          14 ms     20 ms
+      { encode => 'flagutf8' }          2 ms      2 ms
+      { buffer => 1 }                  60 ms      3 ms
+      open with :encoding(UTF-8)       37 ms     61 ms
+
+    Plain ASCII takes 1 or 2 ms to read by default, as there is nothing to
+    convert. For files of a few kilobytes none of this matters, since
+    opening and locking the file takes longer than reading it. ("buffer"
+    writes quickly because "write_file" does the encoding itself: see
+    "ENCODING AND IO".)
+
+    So use the default unless you need what PerlIO offers, which is a stack
+    of layers, such as "{ layer => ':raw:encoding(UTF-16LE):crlf' }".
+
+    They also differ on bytes that aren't valid UTF-8. The default reads
+    those as Latin-1 and the rest as UTF-8. A PerlIO layer turns each into
+    the text "\xHH" with a warning, except that an incomplete character at
+    the very end of the file is dropped without one.
+
+  flagutf8
+    UTF-8 is what Perl uses inside a string, so a file that is already valid
+    UTF-8 only needs the flag switched on, and "{ encode => 'flagutf8' }"
+    does just that. It read the text above 8 times faster than the default
+    and 20 times faster than an ":encoding" layer. It gains nothing on ASCII
+    or small files.
+
+    It is safe for writing, where the characters are already known to be
+    good: use it freely there. The one difference is that the default
+    replaces what isn't legal Unicode, such as half of a surrogate pair, and
+    this doesn't.
+
+    Reading is another matter: it takes your word that the bytes are valid.
+    If they aren't, the result is not a slightly wrong string but a broken
+    one, in which "length", "index" and regular expressions can disagree
+    about where the characters are. That can hide part of the content from a
+    check made on it. Under taint mode it also untaints the content. Use it
+    for big files that your own program wrote, and never for an upload, a
+    download or anything else from outside.
+
+  Compared with other modules
+    What sets them apart is the default, and what they do with bad input:
+
+      Vertigan::File    UTF-8          reads bad bytes as Latin-1, silently
+      File::Slurper     UTF-8          dies
+      Path::Tiny        bytes          slurp_utf8 warns, and substitutes
+      Mojo::File        bytes          decodes if given an encoding
+      File::Slurp       bytes          binmode => ':utf8' flags without a check
+      open              bytes          :encoding(UTF-8) warns, and substitutes
+
+    This module's choice suits real files, where one old Latin-1 line in a
+    log or a config file is no reason to lose the rest. Its price is that
+    you aren't told: a Windows-1252 file, for one, comes back looking right
+    except for its quotes and dashes. When bad input should be refused, read
+    the bytes and check them yourself:
+
+      my $text = read_file($file, { encode => 'bytes' });
+      utf8::decode($text) or die "$file is not UTF-8\n";
+
+  File names
+    The system gives file names as bytes. In character mode, which
+    Vertigan's ":UTF8", ":Unicode", ":Way" and ":all" turn on (see
+    "CHARACTER MODE" in Vertigan::String), the names this module gets from
+    the system are decoded when they are valid UTF-8: those get_dir lists
+    and the paths it returns, and the paths check_path, pwd, tmpdir and
+    "safe_cat" (with "paths => 'absolute'") return. A name that is not valid
+    UTF-8 is left as its bytes, so it still names its file. Without the mode
+    every name stays as its bytes, as before.
+
+    A name you pass in is used as Perl uses it: a decoded name (one with
+    Perl's UTF-8 flag on, as decoded text, form values in character mode and
+    literals under "use utf8" have) as its UTF-8, and any other as its
+    bytes. So a name this module returned, decoded or not, can be passed
+    back unchanged.
+
+    NB: joining a name that is not valid UTF-8, which stays as bytes, to a
+    decoded one makes the result a decoded string, in which the bytes have
+    become characters, and that path no longer names the file. get_dir
+    builds the paths it tests and returns from the bytes, so its own are
+    safe; join such names to bytes yourself, using "octets" in
+    Vertigan::String on the decoded part.
+
+SEE ALSO
+    * File::Slurper - Provides a straightforward set of functions for the
+      most common tasks of reading/writing text and binary files.
+
+    * Path::Tiny - Lightweight and comprehensive file handling, including
+      simple methods for reading, writing, and editing text and binary
+      files.
+
+    * Mojo::File - Similar to Path::Tiny for the Mojo toolkit, works in
+      bytes unless given an encoding.
+
+AUTHOR
+    Steven Vertigan, <steven@vertigan.au>
+
+ACKNOWLEDGEMENTS
+    Vertigan::File would not exist without the contributions of the
+    following folk. Some are the coding giants whose shoulder I stand on and
+    others are the gurus who took the time to tolerate, even answer my
+    questions.
+
+    *   Ikegami
+
+    *   Larry Wall, The PerlPort Team, and a host of others too numerous to
+        mention.
+
+    *   Claude.AI <https://claude.ai/>
+
+
+Generated by setup-cpan-build. Delete this line to keep your own version.

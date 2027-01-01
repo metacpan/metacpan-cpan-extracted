@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::JSON;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Cpanel::JSON::XS();
 
@@ -20,8 +20,9 @@ DBIx::QuickORM::Type::JSON - Perl data structures stored as JSON text.
 =head1 DESCRIPTION
 
 A field type that inflates JSON text into Perl data and deflates Perl data
-into canonical JSON text (hash keys sorted). JSON fields get it by default,
-and so do text fields whose name has C<json> as a word, such as C<meta_json>.
+into canonical JSON text (hash keys sorted). C<json> and C<jsonb> fields get it
+by default, and so do text fields whose name has C<json> as a word, such as
+C<meta_json>.
 
 =head1 SYNOPSIS
 
@@ -63,17 +64,21 @@ B<NOTES:>
 
 =item 1.
 
-The type treats a plain value as JSON text, even inside C<inflated()>. So C<'foo'> is not valid JSON, but C<'"foo"'> is.
+On Oracle, Firebird, Exasol, and SQL Server before 2025, C<prefs> is a plain text column, so it gets no type, and a hashref for it croaks. Pass C<< types => {users => {prefs => 'JSON'}} >> to C<new()> (L<DBIx::QuickORM::Manual::Dialects/JSON>).
 
 =item 2.
 
-Any JSON value may be stored, even a plain string or number at the top level.
+The type treats a plain value as JSON text, even inside C<inflated()>. So C<'foo'> is not valid JSON, but C<'"foo"'> is.
 
 =item 3.
 
-The text is decoded again on every read, so changing the returned data changes neither the row nor the next read.
+Any JSON value may be stored, even a plain string or number at the top level.
 
 =item 4.
+
+The text is decoded again on every read, so changing the returned data changes neither the row nor the next read.
+
+=item 5.
 
 Write changed data back with C<< $row->update >>.
 
@@ -147,7 +152,7 @@ Under C<autotype>, this type takes every C<json> and C<jsonb> field, and each te
 
 =item 2.
 
-MariaDB reports a C<JSON> column as C<longtext>, so this type takes it only by its name.
+On a database that stores JSON as plain text, such as Oracle, this type takes a field only by its name. The same is true for a C<JSON> field of a view on MariaDB, because the scan sees it as C<longtext> (L<DBIx::QuickORM::Manual::Dialects/JSON>).
 
 =back
 
@@ -247,7 +252,7 @@ sub TO_JSON { ref($_[-1]) ? $_[-1] : $_[0]->inflate($_[-1]) }
 
 =item $raw = $type->deflate($value, \%field, $conn)
 
-Given a reference, it returns canonical JSON text. Given a plain value, it returns the value unchanged.
+Returns canonical JSON text for a reference, and a plain value unchanged.
 
 B<Arguments:>
 

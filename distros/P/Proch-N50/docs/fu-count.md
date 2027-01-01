@@ -45,9 +45,9 @@ either filename (`-a`, `-b`) and reads counts (`-d`) will still work.
 
     Print full output in JSON format.
 
-- _-p,  --pretty_
+- _-p, --pretty_
 
-    Same as JSON but in "pretty" format.
+    Print JSON in "pretty" format. Can be used alone or combined with `-j/--json`.
 
 - _-x, --screen_
 
@@ -67,9 +67,9 @@ either filename (`-a`, `-b`) and reads counts (`-d`) will still work.
 
 - _-s, --sortby_
 
-    Sort by field: 'order' (default, that is the order of the input files as supplied by the user),
-    'count' (number of sequences), 'name' (filename).
-    By default will be descending for numeric fields, ascending for 'path'.
+    Sort by field: `order` (default, the order of input files as supplied by
+    the user), `count` (number of sequences), or `name` (filename).
+    By default `count` is descending, while `order` and `name` are ascending.
     See `-r, --reverse`.
 
 - _-r, --reverse_
@@ -88,7 +88,11 @@ either filename (`-a`, `-b`) and reads counts (`-d`) will still work.
 
 - _-h, --help_
 
-    Display this help page
+    Display this help page and exit.
+
+- _--version_
+
+    Print version information and exit.
 
 # MODERN ALTERNATIVE
 

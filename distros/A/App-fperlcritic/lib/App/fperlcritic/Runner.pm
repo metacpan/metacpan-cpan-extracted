@@ -1,4 +1,4 @@
-package App::fperlcritic::Runner 0.005;
+package App::fperlcritic::Runner 0.006;
 
 # ABSTRACT: Run the collectors of Perl::Critic::Distribution at the same time
 
@@ -90,7 +90,7 @@ App::fperlcritic::Runner - Run the collectors of Perl::Critic::Distribution at t
 
 =head1 VERSION
 
-version 0.005
+version 0.006
 
 =head1 SYNOPSIS
 

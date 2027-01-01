@@ -2,7 +2,7 @@ package DBIx::QuickORM::Dialect::Oracle;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak/;
 
@@ -88,45 +88,73 @@ L<DBIx::QuickORM::Dialect> for the rest, and for the arguments.
 
 =item $why = $dialect->unsupported
 
-Returns why a server older than 23ai cannot be used, or undef. QuickORM needs
-the C<BOOLEAN> type and the catalog columns that 23ai added.
+Returns undef if QuickORM can use the server. If the server is older than
+Oracle 23ai, it returns a string that says why QuickORM cannot use it.
+QuickORM needs the C<BOOLEAN> type and the catalog columns that 23ai added.
+
+    my $old = DBIx::QuickORM::Dialect->for_name('oracle', '19.0.0');
+    my $why = $old->unsupported;    # 'QuickORM needs Oracle 23ai or later for BOOLEAN columns and the catalog it reads, found 19.0.0'
 
 =item $bool = $dialect->supports_isolation
 
 Returns true. A transaction can ask for C<READ COMMITTED> or C<SERIALIZABLE>.
 
+    my $levels = $oracle->supports_isolation;    # 1
+
+=item $bool = $dialect->restates_isolation
+
+Returns false, since stating the level takes a statement of its own, and the
+session already has the ORM's level.
+
+    my $always = $oracle->restates_isolation;    # 0
+
 =item $sql = $dialect->lock_select_sql($table, $select_sql)
 
 Returns C<$select_sql> followed by C<FOR UPDATE>.
 
-=item $bool = $dialect->supports_temp_views
+    my $sql = $oracle->lock_select_sql(posts => 'SELECT "id" FROM "posts" WHERE "views" > ?');
+    # 'SELECT "id" FROM "posts" WHERE "views" > ? FOR UPDATE'
 
-Returns false. Oracle has no temporary views.
+=item $why = $dialect->temp_refused
+
+Returns a string that says why the ORM cannot make temporary tables or views
+on Oracle.
+
+    my $why = $oracle->temp_refused;    # 'Oracle has no session temporary tables or views that QuickORM can use'
 
 =item @levels = $dialect->isolation_levels
 
 Returns C<READ COMMITTED> and C<SERIALIZABLE>, the two levels Oracle has.
 
+    my @levels = $oracle->isolation_levels;    # ('READ COMMITTED', 'SERIALIZABLE')
+
 =item $dialect->begin_root($conn, $level)
 
-Oracle has no C<BEGIN> statement, so this turns C<AutoCommit> off on
-the handle (see L<DBIx::QuickORM::Role::Dialect::DriverTransactions>). With a
-level it then sends C<SET TRANSACTION ISOLATION LEVEL $level>. If that fails,
-the transaction is rolled back, or the connection is closed if the rollback
-fails too.
+Oracle has no C<BEGIN> statement, so this turns C<AutoCommit> off on the
+handle (see L<DBIx::QuickORM::Role::Dialect::DriverTransactions>). If given a
+level, it then sends C<SET TRANSACTION ISOLATION LEVEL $level>. If that fails,
+it rolls the transaction back and dies with the error. If the rollback fails
+too, it also closes the connection.
 
 =item @sql = $dialect->session_isolation_sql($level)
 
-Returns C<ALTER SESSION SET ISOLATION_LEVEL = $level>. Croaks for a level
-that is not in C<isolation_levels()>.
+Returns C<ALTER SESSION SET ISOLATION_LEVEL = $level>. Croaks for a level that
+is not in C<isolation_levels()>.
+
+    my @sql = $oracle->session_isolation_sql('SERIALIZABLE');    # ('ALTER SESSION SET ISOLATION_LEVEL = SERIALIZABLE')
 
 =item @sql = $dialect->release_savepoint_sql($name)
 
-Returns nothing. Oracle releases a savepoint when its transaction ends.
+Returns an empty list. Oracle releases a savepoint when its transaction ends.
+
+    my @sql = $oracle->release_savepoint_sql('one');    # ()
 
 =item $sql = $dialect->limit_sql($limit, $offset, $ordered)
 
-Returns C<OFFSET $offset ROWS FETCH NEXT $limit ROWS ONLY>. A part is left out when its argument is undef.
+Returns C<OFFSET $offset ROWS FETCH NEXT $limit ROWS ONLY>. If an argument is undef, its part is left out.
+
+    my $page = $oracle->limit_sql(10, 20,    1);    # 'OFFSET 20 ROWS FETCH NEXT 10 ROWS ONLY'
+    my $top  = $oracle->limit_sql(10, undef, 1);    # 'FETCH NEXT 10 ROWS ONLY'
 
 =item $bool = $dialect->supports_returning_insert
 
@@ -134,16 +162,23 @@ Returns C<OFFSET $offset ROWS FETCH NEXT $limit ROWS ONLY>. A part is left out w
 
 =item $bool = $dialect->supports_returning_delete
 
-All return false. Oracle returns values only into output binds, which the
-ORM does not use. A written row is read back by its key.
+All return false. Oracle returns values only into output binds, which the ORM
+does not use. The ORM reads a written row back by its key.
+
+    my $returning = $oracle->supports_returning_insert;    # 0
 
 =item $n = $dialect->bind_limit
 
-Returns 1000, the most values Oracle takes in one C<IN> list.
+Returns 1000. Oracle accepts up to 65535 values in one C<IN> list, but the
+time per value grows with the length of the list.
+
+    my $max = $oracle->bind_limit;    # 1000
 
 =item $rows = $dialect->insert_rows_limit
 
-Returns 1.
+Returns 1, so C<insert_many()> sends one C<INSERT> for each row.
+
+    my $rows = $oracle->insert_rows_limit;    # 1
 
 =back
 
@@ -151,8 +186,9 @@ Returns 1.
 
 sub db_type_keys          { ('oracle', 'any') }
 sub supports_isolation    { 1 }
+sub restates_isolation    { 0 }
 sub lock_select_sql       { "$_[2] FOR UPDATE" }
-sub supports_temp_views   { 0 }
+sub temp_refused          { 'Oracle has no session temporary tables or views that QuickORM can use' }
 sub bind_limit            { 1000 }
 sub insert_rows_limit     { 1 }
 sub release_savepoint_sql { () }
@@ -231,10 +267,15 @@ C<TIMESTAMP WITH LOCAL TIME ZONE> stores an instant and takes no offset. The Dat
 =item $dialect->init_session($dbh, $time_zone, $level)
 
 Sets the session's time zone, ISO formats for dates and timestamps, and C<.>
-as the decimal mark. Given a level, it then runs
-C<session_isolation_sql($level)>. Raises the handle's C<LongReadLen> to 16 MiB, unless it
-was changed from DBI's default of 80, so C<CLOB> and C<BLOB> values up to
-that size can be read.
+as the decimal mark. If given a level, it then runs
+C<session_isolation_sql($level)>.
+
+It also raises the handle's C<LongReadLen> to 16 MiB if that is still DBI's
+default of 80 bytes. The ORM can then read C<CLOB> and C<BLOB> values up to
+that size.
+
+    $oracle->init_session($dbh, 'America/New_York');
+    my ($zone) = $dbh->selectrow_array('SELECT SESSIONTIMEZONE FROM dual');    # 'America/New_York'
 
 =back
 
@@ -270,21 +311,33 @@ sub init_session {
 
 Returns the session's current schema.
 
-=item $id = $dialect->last_insert_id($dbh, $table, $field)
+    my $schema = $dialect->namespace($dbh);    # 'APP'
 
-Returns the value that the session last drew from the identity column
-C<$field>, or undef if the field is not an identity column or the session has
-not drawn from it.
+=item $sql = $dialect->counted_write_sql(\%table, $sql, $key_field)
 
-B<NOTES:>
+Adds a C<RETURNING ... INTO> clause for the key to an insert that generates it.
+Returns C<$sql> unchanged when C<$key_field> is not given.
 
-=over 4
+    my $posts = $orm->db_map->table_ref('posts');
+    my $sql   = $dialect->counted_write_sql($posts, 'INSERT INTO "posts" ("title") VALUES (?)', 'id');
+    # 'INSERT INTO "posts" ("title") VALUES (?) RETURNING "id" INTO ?'
 
-=item 1.
+=item $dialect->bind_output($sth, $n)
 
-If a trigger fills the key, C<last_insert_id()> does not find it. Give the key when you insert into such a table. L<DBIx::QuickORM::Manual::ReadBack/READING THE KEY> says what happens if you do not.
+Binds placeholder C<$n> to the place where C<last_insert_id()> finds the key.
 
-=back
+    my $sth = $dbh->prepare($sql);
+    $sth->bind_param(1, 'Hello');
+    $dialect->bind_output($sth, 2);
+    $sth->execute;
+
+=item $id = $dialect->last_insert_id
+
+Returns the key that the last insert returned through C<bind_output()>, and
+forgets it. Returns undef after an insert that did not use C<bind_output()>,
+such as one that you sent through the database handle.
+
+    my $id = $dialect->last_insert_id;    # 1
 
 =back
 
@@ -299,33 +352,22 @@ sub namespace {
     return $ns;
 }
 
-# CURRVAL belongs to the session, so another session's inserts do not change it. ORA-08002 means this session has
-# drawn no value yet.
-my $LAST_ID_SQL = <<"EOT";
-DECLARE
-    seq VARCHAR2(128);
-BEGIN
-    SELECT sequence_name INTO seq
-      FROM all_tab_identity_cols
-     WHERE owner = $CURRENT_SCHEMA AND table_name = :t AND column_name = :c;
-    EXECUTE IMMEDIATE 'SELECT "' || REPLACE(seq, '"', '""') || '".CURRVAL FROM dual' INTO :id;
-EXCEPTION
-    WHEN NO_DATA_FOUND THEN :id := NULL;
-    WHEN OTHERS THEN IF SQLCODE = -8002 THEN :id := NULL; ELSE RAISE; END IF;
-END;
-EOT
-
-sub last_insert_id {
+# An insert that does not know its key returns it into an output bind, which last_insert_id() reads. So the key is found
+# whether an identity column, a default, or a BEFORE trigger filled it.
+sub counted_write_sql {
     my $self = shift;
-    my ($dbh, $table, $field) = @_;
-    my $id;
-    my $sth = $dbh->prepare_cached($LAST_ID_SQL);
-    $sth->bind_param(':t', $table);
-    $sth->bind_param(':c', $field);
-    $sth->bind_param_inout(':id', \$id, 40);
-    $sth->execute;
-    return $id;
+    my ($t, $sql, $id_field) = @_;
+    return defined($id_field) ? "$sql RETURNING " . $self->quote_identifier($id_field) . ' INTO ?' : $sql;
 }
+
+sub bind_output {
+    my $self = shift;
+    my ($sth, $n) = @_;
+    $sth->bind_param_inout($n, \$self->{last_id}, 4000);
+    return;
+}
+
+sub last_insert_id { delete $_[0]->{last_id} }
 
 sub read_server_version {
     my $class   = shift;
@@ -338,25 +380,16 @@ sub read_server_version {
 
 =over 4
 
-=item $dialect->text_to_db(@values)
-
-Upgrades each value holding non-ASCII characters in place, so its bytes are
-UTF-8. DBD::Oracle sends a string's internal bytes as they are, which are
-not UTF-8 for a Latin-1 string that was never upgraded.
-
 =item $attrs = $dialect->binary_bind_attrs
 
 Returns C<< {ora_type => ORA_RAW} >>, which DBD::Oracle accepts for a C<BLOB>
 column of any size.
 
+    my $attrs = $oracle->binary_bind_attrs;    # {ora_type => 23}
+
 =back
 
 =cut
-
-sub text_to_db {
-    my $self = shift;
-    return $self->_upgrade_text(@_);
-}
 
 sub binary_bind_attrs {
     require DBD::Oracle;
@@ -371,6 +404,8 @@ sub binary_bind_attrs {
 
 Reads the kind from the C<ORA-> error number, since DBD::Oracle reports the
 SQLSTATE C<S1000> for every error.
+
+    my $kind = $oracle->error_kind(1, 'S1000', 'ORA-00001: unique constraint violated');    # 'unique_violation'
 
 =back
 
@@ -397,8 +432,11 @@ sub native_error_kinds { \%NATIVE_KIND }
 
 =item $affinity = $dialect->affinity($db_type)
 
-Adds Oracle's types to the base list. C<BINARY_FLOAT> and C<BINARY_DOUBLE>
-are C<numeric>, and C<LONG RAW> is C<binary>.
+Adds Oracle's types to the base list. C<BINARY_FLOAT> and C<BINARY_DOUBLE> are
+C<numeric>, and C<LONG RAW> is C<binary>.
+
+    my $numeric = $oracle->affinity('BINARY_DOUBLE');    # 'numeric'
+    my $string  = $oracle->affinity('RAW(16)');          # 'string'
 
 B<NOTES:>
 
@@ -425,7 +463,9 @@ C<RAW> is C<string>. DBD::Oracle reads a C<RAW> value as hexadecimal text, and O
 =item $sql = $dialect->fk_sql($dbh, $temp)
 
 These return the scan queries. They read the C<ALL_*> catalog views for the
-session's current schema. Each croaks if given C<$temp>.
+session's current schema.
+
+    my $rows = $dbh->selectall_arrayref($dialect->pk_sql($dbh));    # [['posts', 'id'], ['users', 'id']]
 
 B<NOTES:>
 
@@ -443,6 +483,10 @@ Global temporary tables, nested tables, and tables in the recycle bin are left o
 
 Unique keys come from enabled C<UNIQUE> constraints and from unique indexes on plain columns.
 
+=item 4.
+
+A foreign key to a table in another schema is left out.
+
 =back
 
 =back
@@ -450,12 +494,10 @@ Unique keys come from enabled C<UNIQUE> constraints and from unique indexes on p
 =cut
 
 sub tables_sql {
-    my $self  = shift;
-    my $owner = $self->_owner(@_);
     return <<"    EOT";
         SELECT t.TABLE_NAME, NULL
           FROM ALL_TABLES t
-         WHERE t.OWNER = $owner
+         WHERE t.OWNER = $CURRENT_SCHEMA
            AND t.TEMPORARY = 'N'
            AND t.NESTED = 'NO'
            AND t.DROPPED = 'NO'
@@ -463,15 +505,13 @@ sub tables_sql {
            AND (t.IOT_TYPE IS NULL OR t.IOT_TYPE = 'IOT')
            AND NOT EXISTS (SELECT 1 FROM ALL_MVIEWS m WHERE m.OWNER = t.OWNER AND m.MVIEW_NAME = t.TABLE_NAME)
      UNION ALL
-        SELECT VIEW_NAME, 'view' FROM ALL_VIEWS WHERE OWNER = $owner
+        SELECT VIEW_NAME, 'view' FROM ALL_VIEWS WHERE OWNER = $CURRENT_SCHEMA
      UNION ALL
-        SELECT MVIEW_NAME, 'materialized' FROM ALL_MVIEWS WHERE OWNER = $owner
+        SELECT MVIEW_NAME, 'materialized' FROM ALL_MVIEWS WHERE OWNER = $CURRENT_SCHEMA
     EOT
 }
 
 sub fields_sql {
-    my $self  = shift;
-    my $owner = $self->_owner(@_);
     return <<"    EOT";
         SELECT TABLE_NAME, COLUMN_NAME,
                CASE
@@ -492,64 +532,52 @@ sub fields_sql {
                                     AND i.GENERATION_TYPE = 'ALWAYS')
                     THEN 1 END
           FROM ALL_TAB_COLS c
-         WHERE OWNER = $owner
+         WHERE OWNER = $CURRENT_SCHEMA
            AND HIDDEN_COLUMN = 'NO'
     EOT
 }
 
 sub pk_sql {
-    my $self  = shift;
-    my $owner = $self->_owner(@_);
     return <<"    EOT";
         SELECT c.TABLE_NAME, cc.COLUMN_NAME
           FROM ALL_CONSTRAINTS c
           JOIN ALL_CONS_COLUMNS cc ON cc.OWNER = c.OWNER AND cc.CONSTRAINT_NAME = c.CONSTRAINT_NAME
-         WHERE c.OWNER = $owner
+         WHERE c.OWNER = $CURRENT_SCHEMA
            AND c.CONSTRAINT_TYPE = 'P'
       ORDER BY c.TABLE_NAME, cc.POSITION
     EOT
 }
 
 sub unique_sql {
-    my $self  = shift;
-    my $owner = $self->_owner(@_);
     return <<"    EOT";
         SELECT c.TABLE_NAME, 'constraint ' || c.CONSTRAINT_NAME, cc.COLUMN_NAME
           FROM ALL_CONSTRAINTS c
           JOIN ALL_CONS_COLUMNS cc ON cc.OWNER = c.OWNER AND cc.CONSTRAINT_NAME = c.CONSTRAINT_NAME
-         WHERE c.OWNER = $owner
+         WHERE c.OWNER = $CURRENT_SCHEMA
            AND c.CONSTRAINT_TYPE = 'U'
            AND c.STATUS = 'ENABLED'
      UNION ALL
         SELECT i.TABLE_NAME, 'index ' || i.INDEX_NAME, ic.COLUMN_NAME
           FROM ALL_INDEXES i
           JOIN ALL_IND_COLUMNS ic ON ic.INDEX_OWNER = i.OWNER AND ic.INDEX_NAME = i.INDEX_NAME
-         WHERE i.TABLE_OWNER = $owner
+         WHERE i.TABLE_OWNER = $CURRENT_SCHEMA
            AND i.UNIQUENESS = 'UNIQUE'
            AND i.INDEX_TYPE = 'NORMAL'
     EOT
 }
 
 sub fk_sql {
-    my $self  = shift;
-    my $owner = $self->_owner(@_);
     return <<"    EOT";
         SELECT c.TABLE_NAME, c.CONSTRAINT_NAME, cc.COLUMN_NAME, r.TABLE_NAME, rc.COLUMN_NAME
           FROM ALL_CONSTRAINTS c
           JOIN ALL_CONS_COLUMNS cc ON cc.OWNER = c.OWNER AND cc.CONSTRAINT_NAME = c.CONSTRAINT_NAME
           JOIN ALL_CONSTRAINTS r   ON r.OWNER = c.R_OWNER AND r.CONSTRAINT_NAME = c.R_CONSTRAINT_NAME
           JOIN ALL_CONS_COLUMNS rc ON rc.OWNER = r.OWNER AND rc.CONSTRAINT_NAME = r.CONSTRAINT_NAME AND rc.POSITION = cc.POSITION
-         WHERE c.OWNER = $owner
+         WHERE c.OWNER = $CURRENT_SCHEMA
+           AND c.R_OWNER = $CURRENT_SCHEMA
            AND c.CONSTRAINT_TYPE = 'R'
       ORDER BY c.TABLE_NAME, c.CONSTRAINT_NAME, cc.POSITION
     EOT
-}
-
-sub _owner {
-    my $self = shift;
-    my ($dbh, $temp) = @_;
-    $self->_no_temp if defined $temp;
-    return $CURRENT_SCHEMA;
 }
 
 =pod
@@ -560,40 +588,49 @@ sub _owner {
 
 Returns C<GENERATED BY DEFAULT AS IDENTITY>.
 
+    my $identity = $oracle->identity_sql('posts', {name => 'id'}, 0);    # 'GENERATED BY DEFAULT AS IDENTITY'
+
 =item $sql = $dialect->generated_sql($expression)
 
 Returns C<GENERATED ALWAYS AS ($expression) VIRTUAL>, since Oracle does not
 store generated columns.
 
+    my $generated = $oracle->generated_sql('"views" * 2');    # 'GENERATED ALWAYS AS ("views" * 2) VIRTUAL'
+
 =item $sql = $dialect->foreign_key_sql(\%fk)
 
-Writes C<ON DELETE CASCADE> or C<ON DELETE SET NULL>. Writes nothing for
-C<restrict> or C<no action>, since Oracle's default refuses the change. That
-holds for C<on_update> too. Croaks for any other action, which Oracle does not
-have.
+Writes C<ON DELETE CASCADE> or C<ON DELETE SET NULL>. For C<restrict> and
+C<no action>, in C<on_delete> or C<on_update>, it writes nothing, because
+Oracle refuses the change by default. Croaks for any other action, which
+Oracle does not have.
+
+    my $sql = $oracle->foreign_key_sql({
+        columns       => ['user_id'],
+        table         => 'users',
+        their_columns => ['id'],
+        on_delete     => 'cascade',
+    });    # 'FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE CASCADE'
 
 =item ($db_type, $check) = $dialect->enum_column($column, $enum, \@values)
 
 Returns C<VARCHAR2(n CHAR)>, sized for the longest value, and a check that
-allows only the values. C<create_enum_sql()> returns nothing, since Oracle
-has no enum types.
+allows only the values. C<create_enum_sql()> returns nothing, since Oracle has
+no enum types.
+
+    my ($db_type, $check) = $oracle->enum_column('mood', 'mood', ['happy', 'sad']);
+    # ('VARCHAR2(5 CHAR)', q{"mood" IN ('happy', 'sad')})
 
 =item $sql = $dialect->setting_sql($name, $value)
 
 Returns C<ALTER SESSION SET $name = $value>.
 
+    my $sql = $oracle->setting_sql(ddl_lock_timeout => 5);    # 'ALTER SESSION SET ddl_lock_timeout = 5'
+
 =item $sql = $dialect->quote_binary($dbh, $bytes)
 
 Returns C<HEXTORAW('...')>.
 
-=item @sql = $dialect->create_table_sql($name, \%spec, temp => 1)
-
-=item $sql = $dialect->create_table_as_sql($name, $select_sql, temp => 1)
-
-=item @sql = $dialect->drop_sql($name, $kind, \%spec, temp => 1)
-
-C<create_table_sql()> croaks when given C<< temp => 1 >>, and the other two
-always croak, since Oracle has no session temporary tables that fit the ORM.
+    my $literal = $oracle->quote_binary($dbh, "\xDE\xAD");    # HEXTORAW('dead')
 
 =back
 
@@ -631,24 +668,9 @@ sub enum_column {
     return ("VARCHAR2($size CHAR)", $self->_enum_check($column, $values));
 }
 
-sub create_table_sql {
-    my $self = shift;
-    my ($name, $spec, %opts) = @_;
-    $self->_no_temp if $opts{temp};
-    return $self->SUPER::create_table_sql(@_);
-}
-
-sub create_table_as_sql { $_[0]->_no_temp }
-sub drop_sql            { $_[0]->_no_temp }
-
-sub _no_temp { croak "Oracle has no session temporary tables or views that QuickORM can use" }
-
 # INTEGER, NUMERIC and their relatives are names for NUMBER, and REAL and DOUBLE PRECISION for FLOAT, which holds decimal
 # digits. An Oracle DATE has a time of day.
 sub db_type_map {
-    my $self    = shift;
-    my $version = $self->server_version // 0;
-
     my %types = (
         number        => {category => 'decimal', affinity => 'numeric', args => [qw/precision scale/], max_size => 38},
         float         => {category => 'float',   affinity => 'numeric', args => ['precision'],         max_size => 126},
@@ -681,16 +703,14 @@ sub db_type_map {
         'interval year to month'         => {category => 'interval', affinity => 'string'},
         'interval day to second'         => {category => 'interval', affinity => 'string'},
 
-        rowid   => {category => 'other', affinity => 'string'},
-        urowid  => {category => 'other', affinity => 'string', args   => ['size'], max_size => 4000},
-        xmltype => {category => 'xml',   affinity => 'string', no_key => 1},
+        boolean => {category => 'boolean', affinity => 'boolean'},
+        bool    => {alias_of => 'boolean'},
+        rowid   => {category => 'other',  affinity => 'string'},
+        urowid  => {category => 'other',  affinity => 'string', args   => ['size'], max_size => 4000},
+        xmltype => {category => 'xml',    affinity => 'string', no_key => 1},
+        json    => {category => 'json',   affinity => 'string', no_key => 1},
+        vector  => {category => 'vector', affinity => 'string', args   => ['size'], max_size => 65_535, no_key => 1},
     );
-    $types{json} = {category => 'json', affinity => 'string', no_key => 1} if $version >= 21_000_000;
-    if ($version >= 23_000_000) {
-        $types{boolean} = {category => 'boolean', affinity => 'boolean'};
-        $types{bool}    = {alias_of => 'boolean'};
-        $types{vector}  = {category => 'vector', affinity => 'string', args => ['size'], max_size => 65_535, no_key => 1};
-    }
 
     my %common = (
         uuid         => 'varchar2(36)',

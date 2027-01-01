@@ -90,7 +90,10 @@ server without that flag.
 
 sub do_for_tcp_dbs(&) {
     my ($code) = @_;
-    return _for_sets($code, 1, grep { $_->{family} =~ m/^(?:PostgreSQL|MariaDB|MySQL)\z/ } db_sets());
+    my @picked = db_sets();
+    my @sets   = grep { $_->{family} =~ m/^(?:PostgreSQL|MariaDB|MySQL)\z/ } @picked;
+    return skip_dbs('None of the database sets is a server') if @picked && !@sets;
+    return _for_sets($code, 1, @sets);
 }
 
 =pod

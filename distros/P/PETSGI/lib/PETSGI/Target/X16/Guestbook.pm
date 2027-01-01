@@ -2,6 +2,7 @@ package PETSGI::Target::X16::Guestbook;
 use strict;
 use warnings;
 use PETSGI::BASIC::Program;
+use PETSGI::App::Guestbook ();
 use PETSGI::Target::X16;
 use PETSGI::Target::X16::Theme ();
 use PETSGI::Target::X16::Form ();
@@ -65,6 +66,7 @@ ENDBASIC
             $put->(19,18,7,2,'          CHRISTMAS POSTCARD          ');
             $put->(22,18,1,0,'FROM: '.$r->{alias});
             $put->(25,18,7,0,'UTC: '.substr($r->{created},0,19));
+            $put->(27,18,7,0,uc(PETSGI::App::Guestbook::origin_label($r))) if exists $r->{platform} || exists $r->{interface};
             $put->(30,18,1,5,sprintf('  %-34s  ',$r->{message1}));
             $put->(32,18,1,5,sprintf('  %-34s  ',$r->{message2}));
             $put->(37,18,7,0,'*  THANK YOU FOR SIGNING OUR BOOK!  *');

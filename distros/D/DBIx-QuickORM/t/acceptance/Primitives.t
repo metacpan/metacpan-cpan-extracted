@@ -5,6 +5,7 @@ use lib 't/lib';
 use DBIx::QuickORM;
 use DBIx::QuickORM::Test qw/do_for_all_dbs on_execute/;
 use DBIx::QuickORM::AggregateRow;
+use DBIx::QuickORM::RowState;
 use DBIx::QuickORM::Source::Query;
 use DBIx::QuickORM::Source::Table;
 use DBIx::QuickORM::Value qw/sql/;
@@ -28,6 +29,8 @@ sub build_schema {
     $dbh->do("CREATE TABLE nopk (msg VARCHAR(20))");
     $dbh->do("CREATE TABLE bin (id INTEGER NOT NULL PRIMARY KEY, data $BLOB{$family})");
     $dbh->do("CREATE TABLE uuids (id CHAR(36) NOT NULL PRIMARY KEY, val VARCHAR(20))");
+    $dbh->do("CREATE TABLE stays (note VARCHAR(20), n INTEGER NOT NULL, u CHAR(36) NOT NULL, PRIMARY KEY (u, n))");
+    $dbh->do("CREATE TABLE links (a INTEGER NOT NULL, b INTEGER NOT NULL, PRIMARY KEY (a, b))");
 }
 
 {
@@ -35,9 +38,10 @@ sub build_schema {
     # Deflation prefixes 'x', so a deflated value never equals the stored one under any collation.
     package My::Test::PrefixText;
     use parent 'DBIx::QuickORM::Type::JSON';
-    sub inflate     { $_[1] }
-    sub deflate     { "x$_[1]" }
-    sub is_inflated { defined $_[1] }
+    sub inflate             { $_[1] }
+    sub deflate             { "x$_[1]" }
+    sub is_inflated         { defined $_[1] }
+    sub canonical_key_value { $_[1] }
 }
 
 {
@@ -72,19 +76,20 @@ do_for_all_dbs {
         is($pair, {a => 1, b => 'x', val => 'v'}, "A compound primary key");
         ok($orm->is_canon(pairs => $pair), "is canon");
 
-        is($orm->insert(nopk => {msg => 'hi'}, read_back => 'off'), {msg => 'hi'}, "A table without a primary key returns the values written under 'off'");
+        is($orm->insert(nopk => {msg => 'hi'},       read_back => 'off'), {msg => 'hi'}, "A table without a primary key returns the values written under 'off'");
+        is($orm->insert(nopk => {msg => sql("'x'")}, read_back => 'off'), {},            "and an empty hashref when every value is sql()");
 
         my $err = dies { $orm->insert(widgets => {name => 'a'}) };
         is($err->kind, 'unique_violation', "Database errors are classified");
 
-        like(dies { $orm->insert(widgets => {nope => 1}) },           qr/^The table 'widgets' has no field 'nope'/,            "An unknown field croaks");
-        like(dies { $orm->insert(widgets => {name => 'z'}, x => 1) }, qr/^Unknown argument\(s\) to insert\(\): x/,             "An unknown argument croaks");
-        like(dies { $orm->insert(widgets => {}) },                    qr/^insert\(\) into 'widgets' needs at least one field/, "No fields croaks");
-        like(dies { my $r = $orm->insert(nopk => {}) },               qr/^insert\(\) into 'nopk' needs at least one field/,    "on every table, in any context");
-        like(dies { $orm->insert(nope => {a => 1}) },                 qr/^The table 'nope' is not in the database map/,        "An unknown table croaks");
+        like(dies { $orm->insert(widgets => {nope => 1}) },           qr/^The table 'widgets' has no field 'nope'/,                                                                "An unknown field croaks");
+        like(dies { $orm->insert(widgets => {name => 'z'}, x => 1) }, qr/^Unknown argument\(s\) to insert\(\): x\. It takes: canonical, data, raw, read_back, row_class, void at/, "An unknown argument croaks");
+        like(dies { $orm->insert(widgets => {}) },                    qr/^insert\(\) into 'widgets' needs at least one field/,                                                     "No fields croaks");
+        like(dies { my $r = $orm->insert(nopk => {}) },               qr/^insert\(\) into 'nopk' needs at least one field/,                                                        "on every table, in any context");
+        like(dies { $orm->insert(nope => {a => 1}) },                 qr/^The table 'nope' is not in the database map/,                                                            "An unknown table croaks");
 
         if (!$ret_ins) {
-            like(dies { my $r = $orm->insert(pairs => {a => 2, val => 'v'}) }, qr/^insert\(\) into 'pairs' can return its row only through RETURNING: the row does not give 'b'/, "A compound key the database cannot return croaks");
+            like(dies { my $r = $orm->insert(pairs => {a => 2, val => 'v'}) }, qr/^insert\(\) into 'pairs' can return its row only through RETURNING: the row has no value for 'b'/, "A compound key the database cannot return croaks");
             is($dbh->selectrow_array('SELECT COUNT(*) FROM pairs WHERE a = 2'), 0, "before anything is sent");
         }
     };
@@ -130,11 +135,11 @@ do_for_all_dbs {
 
         is($orm->update_row('widgets', {id => 99999}, {note => 'x'}, enforce_canon => 0), undef, "No matching row returns undef");
 
-        like(dies { $orm->update_row('widgets', $same, {}) },                  qr/^update_row\(\) needs a hashref of at least one change/,                     "Empty changes croak");
-        like(dies { $orm->update_row('widgets', $same, {x => 1}) },            qr/^The table 'widgets' has no field 'x'/,                                      "Unknown changed fields croak");
-        like(dies { $orm->update_row('widgets', $same, {note => 1}, y => 1) }, qr/^Unknown argument\(s\) to update_row\(\): y/,                                "Unknown arguments croak");
-        like(dies { $orm->update_row('nopk', {msg => 'hi'}, {msg => 1}) },     qr/^The table 'nopk' has no primary key/,                                       "A table without a primary key croaks");
-        like(dies { $orm->update_row('widgets', {name => 'x'}, {note => 1}) }, qr/^The primary key field 'id' of the table 'widgets' is missing or undefined/, "Row data without the primary key croaks");
+        like(dies { $orm->update_row('widgets', $same, {}) },                  qr/^update_row\(\) needs a hashref of at least one change/,                                                                              "Empty changes croak");
+        like(dies { $orm->update_row('widgets', $same, {x => 1}) },            qr/^The table 'widgets' has no field 'x'/,                                                                                               "Unknown changed fields croak");
+        like(dies { $orm->update_row('widgets', $same, {note => 1}, y => 1) }, qr/^Unknown argument\(s\) to update_row\(\): y\. It takes: auto_cas, canonical, cas, data, enforce_canon, raw, read_back, row_class at/, "Unknown arguments croak");
+        like(dies { $orm->update_row('nopk', {msg => 'hi'}, {msg => 1}) },     qr/^The table 'nopk' has no primary key/,                                                                                                "A table without a primary key croaks");
+        like(dies { $orm->update_row('widgets', {name => 'x'}, {note => 1}) }, qr/^The primary key field 'id' of the table 'widgets' is missing or undefined/,                                                          "Row data without the primary key croaks");
     };
 
     subtest cas => sub {
@@ -182,13 +187,14 @@ do_for_all_dbs {
         is(ref($back),                                                                      'HASH', "a bare hashref works, and gives back row data");
         is($dbh->selectrow_array('SELECT note FROM widgets WHERE id = ?', undef, $w->{id}), 'c4',   "with the change made");
 
-        like(dies { $orm->cas_update(widgets => $bare, {note => 1}, cas => []) }, qr/^cas_update\(\) needs a field to compare/,       "An empty cas list croaks");
-        like(dies { $orm->cas_update(widgets => $bare, {note => 1}, data => 1) }, qr/^Unknown argument\(s\) to cas_update\(\): data/, "Unknown options croak");
-        like(dies { $orm->cas_update(widgets => $bare, 'x') },                    qr/^cas_update\(\) needs a hashref of changes/,     "The changes must be a hashref");
-        like(dies { $orm->cas_update(widgets => {id => $w->{id}}, {note => 1}) }, qr/^The 'cas' field 'note' is not in the row data/, "A compared field missing from the row data croaks");
+        like(dies { $orm->cas_update(widgets => $bare, {note => 1}, cas => []) }, qr/^cas_update\(\) needs a field to compare/,                                                                "An empty cas list croaks");
+        like(dies { $orm->cas_update(widgets => $bare, {note => 1}, data => 1) }, qr/^Unknown argument\(s\) to cas_update\(\): data\. It takes: canonical, cas, raw, read_back, row_class at/, "Unknown options croak");
+        like(dies { $orm->cas_update(widgets => $bare, 'x') },                    qr/^cas_update\(\) needs a hashref of at least/,                                                             "The changes must be a hashref");
+        like(dies { $orm->cas_update(widgets => $bare, {}) },                     qr/^cas_update\(\) needs a hashref of at least/,                                                             "that is not empty");
+        like(dies { $orm->cas_update(widgets => {id => $w->{id}}, {note => 1}) }, qr/^The 'cas' field 'note' is not in the row data/,                                                          "A compared field missing from the row data croaks");
 
         my $viv = $orm->vivify(widgets => {name => 'viv', note => 'c4'});
-        like(dies { $orm->cas_update(widgets => $viv, {note => 1}) }, qr/^Cannot cas_update a row that is not in the database/, "Vivified row data croaks, as a row's cas_update does");
+        like(dies { $orm->cas_update(widgets => $viv, {note => 1}) }, qr/^Cannot call cas_update\(\) on a row that is not in the database/, "Vivified row data croaks, as a row's cas_update does");
 
         # The row data is compared as fetched: a type that changes values on deflation must not hide a conflict.
         my $prefixed = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, types => {widgets => {note => '+My::Test::PrefixText'}});
@@ -330,6 +336,42 @@ do_for_all_dbs {
         like(dies { $orm->find(plain => undef) },  qr/missing or undefined/,   "So does an undefined key");
     };
 
+    subtest key_forms => sub {
+        my $uuid = '0d8f5a2e-3c1b-4b7a-9e2f-6a1d4c3b2a10';
+        my $o    = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, types => {stays => {u => 'UUID'}});
+        $o->insert(stays => {u => $uuid, n => $_, note => "n$_"}) for 1, 2;
+
+        my %keys = (
+            plain => [20, [20], {id => 20}, {id => 20, val => 'other'}],
+            stays => [[uc($uuid), 2], {n => 2, u => uc($uuid)}, {n => 2, u => $uuid, note => 'other'}],    # the key is (u, n)
+        );
+        my %row     = (plain => {id => 20, val => 'changed'}, stays => {u => $uuid, n => 2, note => 'n2'});
+        my $queries = 0;
+        my $count   = on_execute { $queries++ };
+        for my $table (sort keys %keys) {
+            for my $i (0 .. $#{$keys{$table}}) {
+                my $key = $keys{$table}->[$i];
+                $o->clear_cache;
+                $queries = 0;
+                my $found = $o->find($table => $key);
+                is([$found, $queries], [$row{$table}, 1], "$table, key form $i: one query reads the row");
+                ref_is($o->find($table => $key), $found, "and then the row cache has it");
+                is($queries, 1, "without another query");
+            }
+        }
+
+        is($o->find(stays => [$uuid, 3]), undef, "A key with no row finds nothing");
+        like(dies { $o->find(stays => [$uuid]) },        qr/^The table 'stays' has 2 primary key field\(s\) \(u, n\), but the arrayref holds 1/, "Too few values croak");
+        like(dies { $o->find(stays => [$uuid, undef]) }, qr/^The primary key field 'n' of the table 'stays' is missing or undefined/,            "An undefined value croaks");
+        like(dies { $o->find(plain => {id => [20]}) },   qr/^The field 'id' of 'plain' has no type to deflate a reference with/,                 "An arrayref in a hashref is a value, not a key");
+
+        my $link = $o->insert(links => {a => 1, b => 2});
+        ref_is($o->find(links => $link), $link, "Row data with only key fields finds itself in the row cache");
+        $dbh->do('DELETE FROM links');
+        is($o->refresh_row(links => $link, cache => 0), undef,     "refresh_row() with it finds nothing when the row is gone");
+        is(DBIx::QuickORM::RowState->state($link),      'deleted', "and marks it deleted");
+    };
+
     subtest select => sub {
         $orm->clear_cache;
         my $plain = DBIx::QuickORM::Source::Table->new(table => 'plain', db_map => $orm->db_map);
@@ -347,8 +389,8 @@ do_for_all_dbs {
         my $rows  = $conn->select($query, $query->query_sql);
         is($rows, [{id => 20}], "A query source's SQL runs as written");
 
-        like(dies { $conn->select(plain                     => 'SELECT 1') }, qr/^select\(\) needs a source/,              "The source must be a source object");
-        like(dies { $conn->select($plain, 'SELECT 1', [], x => 1) },          qr/^Unknown argument\(s\) to select\(\): x/, "Unknown arguments croak");
+        like(dies { $conn->select(plain                     => 'SELECT 1') }, qr/^select\(\) needs a source/,                                   "The source must be a source object");
+        like(dies { $conn->select($plain, 'SELECT 1', [], x => 1) },          qr/^Unknown argument\(s\) to select\(\): x\. It takes: async at/, "Unknown arguments croak");
     };
 
     subtest binary => sub {
@@ -367,6 +409,25 @@ do_for_all_dbs {
         ok($orm->update_row('plain', {id => 40, val => 'box:a,b'}, {val => ['c']}, cas => ['val'], enforce_canon => 0), "Compare-and-swap values and changes are deflated");
         is($dbh->selectrow_array('SELECT val FROM plain WHERE id = 40'), 'c', "and the change is stored");
         like(dies { $orm->insert(plain => {id => 41, val => 'x', nope => 1}) }, qr/has no field 'nope'/, "Fields are checked first");
+    };
+
+    # The type stores 'k' as 'xk'. A key deflated a second time, 'xxk', names no row.
+    subtest row_object_with_a_typed_key => sub {
+        my $orm = DBIx::QuickORM->new(dbh => $dbh, types => {pairs => {b => '+My::Test::PrefixText', val => '+My::Test::PrefixText'}});
+        $orm->insert(pairs => {a => 90, b => 'k', val => 'old'});
+        my $row = sub { $orm->find(pairs => {a => 90, b => 'k'}) };
+        is($row->()->row_data, {a => 90, b => 'xk', val => 'xold'}, "The row data holds the database form");
+
+        ok($orm->refresh_row(pairs => $row->(), cache => 0),                   "refresh_row() finds the row of a row object");
+        ok($orm->find(pairs => $row->(), cache => 0),                          "and so does find()");
+        ok($orm->handle('pairs')->find_many([$row->()], cache => 0)->[0],      "and find_many()");
+        ok($orm->update_row(pairs => $row->(), {val => 'new'}, auto_cas => 1), "update_row() writes it, comparing the old value as stored");
+        is($dbh->selectrow_array('SELECT val FROM pairs WHERE a = 90'), 'xnew', "and stores the change");
+
+        my $held = $row->();
+        $orm->clear_cache(pairs => $held);
+        ok(!$orm->find(pairs => {a => 90, b => 'k'}, db => 0), "clear_cache() forgets it");
+        is($orm->delete_row(pairs => $row->()), 1, "delete_row() deletes it");
     };
 
     subtest row_objects => sub {
@@ -528,10 +589,10 @@ do_for_all_dbs {
         is($plain->{id},                                                 80,  "'by' defaults to the primary key");
         is($orm->find_or_insert(plain => {id => 80, val => 'b'})->{val}, 'a', "and finds by it");
 
-        like(dies { $orm->find_or_insert(widgets => {name => 'x'}) },                         qr/^find_or_insert\(\) finds by \(id\), which the fields do not give/,   "A 'by' field missing from the fields croaks");
-        like(dies { $orm->find_or_insert(widgets => {name => 'x'}, by => 'name') },           qr/^'by' must be a non-empty arrayref of field names/,                   "'by' must be an arrayref");
-        like(dies { $orm->find_or_insert(widgets => {name => 'x'}, by => ['name'], x => 1) }, qr/^Unknown argument\(s\) to find_or_insert\(\): x/,                     "Unknown arguments croak");
-        like(dies { $orm->find_or_insert(nopk => {msg => 'x'}) },                             qr/^find_or_insert\(\) needs 'by': the table 'nopk' has no primary key/, "A table without a primary key needs 'by'");
+        like(dies { $orm->find_or_insert(widgets => {name => 'x'}) },                         qr/looks for the row by its primary key, unless 'by' names other fields, and the given fields have no 'id'/,       "A 'by' field missing from the fields croaks");
+        like(dies { $orm->find_or_insert(widgets => {name => 'x'}, by => 'name') },           qr/^'by' must be a non-empty arrayref of field names/,                                                             "'by' must be an arrayref");
+        like(dies { $orm->find_or_insert(widgets => {name => 'x'}, by => ['name'], x => 1) }, qr/^Unknown argument\(s\) to find_or_insert\(\): x\. It takes: by, canonical, data, raw, read_back, row_class at/, "Unknown arguments croak");
+        like(dies { $orm->find_or_insert(nopk => {msg => 'x'}) },                             qr/^find_or_insert\(\) needs 'by': the table 'nopk' has no primary key/,                                           "A table without a primary key needs 'by'");
         my $line = __LINE__ + 1;
         like(dies { $orm->find_or_insert(nope => {name => 'x'}, by => ['name']) },                   qr/^The table 'nope' is not in the database map at \Q${\__FILE__}\E line $line\./, "An unknown table croaks at the caller's line");
         like(dies { $orm->find_or_insert(undef, {name => 'x'}, by => ['name']) },                    qr/^find_or_insert\(\) needs a table name/,                                        "A table name is required");
@@ -539,8 +600,10 @@ do_for_all_dbs {
         like(dies { $orm->find_or_insert(widgets => {name => 'nope', bogus => 1}, by => ['name']) }, qr/^The table 'widgets' has no field 'bogus'/,                                     "and when it does not");
         is($dbh->selectrow_array("SELECT COUNT(*) FROM widgets WHERE name = 'nope'"), 0, "before anything is inserted");
 
-        like(dies { $orm->find_or_insert(widgets => {name => 'nullnote', note => undef}, by => ['note']) },                 qr/^find_or_insert\(\) cannot find by an undef value: \(note\)/, "An undef 'by' value croaks");
-        like(dies { $orm->handle('widgets')->find_or_insert({name => 'nullnote', note => undef}, by => ['name', 'note']) }, qr/^find_or_insert\(\) cannot find by an undef value: \(note\)/, "and from a handle");
+        my $usable = qr/^find_or_insert\(\) needs a defined value that is not sql\(\) for each 'by' field: \(note\) at \Q${\__FILE__}\E/;
+        like(dies { $orm->find_or_insert(widgets => {name => 'nullnote', note => undef}, by => ['note']) },                 $usable, "An undef 'by' value croaks");
+        like(dies { $orm->handle('widgets')->find_or_insert({name => 'nullnote', note => undef}, by => ['name', 'note']) }, $usable, "and from a handle");
+        like(dies { $orm->find_or_insert(widgets => {name => 'nullnote', note => sql("LOWER('X')")}, by => ['note']) },     $usable, "and so does sql()");
         is($dbh->selectrow_array("SELECT COUNT(*) FROM widgets WHERE name = 'nullnote'"), 0, "and nothing is inserted");
 
         $orm->insert(widgets => {name => "dup$_", note => 'dup'}) for 1, 2;

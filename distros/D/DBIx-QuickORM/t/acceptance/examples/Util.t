@@ -49,6 +49,23 @@ like(dies { My::Things::find_thing('bob') }, qr/^No thing named 'bob' at Things\
     is($err, "No columns at Lib.pm line 40.\n    (from temp_table() at app.pl line 12)\n", "keeps its location and adds the call's");
 }
 
+# user_call
+{
+
+    package DBIx::QuickORM::TestReader;
+    use DBIx::QuickORM::Util qw/rethrow_at user_call/;
+    sub read_rows { die "No rows at Lib.pm line 40.\n" }
+
+    sub all {
+        my $rows = eval { read_rows() };
+        rethrow_at(user_call(), 'all()', $@) unless $rows;    # adds "(from all() at app.pl line 8)"
+        return $rows;
+    }
+
+    package main;
+    like(dies { DBIx::QuickORM::TestReader::all() }, qr/^No rows at Lib\.pm line 40\.\n    \(from all\(\) at \Q${\__FILE__}\E line ${\__LINE__}\)\n\z/, "names the call from outside the ORM");
+}
+
 # is_marker
 {
     use DBIx::QuickORM::Util qw/is_marker is_sql/;

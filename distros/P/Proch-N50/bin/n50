@@ -8,6 +8,7 @@ use Pod::Usage;
 use Term::ANSIColor qw(:constants colorvalid colored);
 use Getopt::Long;
 use File::Basename;
+use File::Spec;
 use FindBin qw($RealBin);
 
 # The following placeholder is to be programmatically replaced with 'use lib "$RealBin/../lib"' if needed
@@ -64,7 +65,6 @@ $opt_sort_by      = 'N50';
 $opt_reverse_sort = undef;
 my %valid_sort_keys = (
     'auN'  => 1,
-    'Ne'   => 1,
     'N90'  => 1,
     'N75'  => 1,
     'N50'  => 1,
@@ -74,7 +74,6 @@ my %valid_sort_keys = (
     'size' => 1,
     'path' => 1,
 );
-$valid_sort_keys{"N$opt_ne"} = 1 if (defined $opt_ne);
 my $tab  = "\t";
 my $new  = "\n";
 my $_opt = GetOptions(
@@ -98,9 +97,13 @@ my $_opt = GetOptions(
     'x|screen'        => \$opt_format_screen,
 );
 
+$valid_sort_keys{"N$opt_ne"} = 1 if (defined $opt_ne);
 $opt_sort_by = 'N50' if ( $opt_sort_by eq 'n50' );
 pod2usage( { -exitval => 0, -verbose => 2 } ) if $opt_help;
-version()                                     if defined $opt_version;
+if (defined $opt_version) {
+    version();
+    exit 0;
+}
 
 our %output_object;
 our %output_print;
@@ -135,7 +138,7 @@ if ( $opt_format eq 'list' ) {
 # No files provided, no version
 unless ( defined $ARGV[0] or $opt_version ) {
     say STDERR "\n Usage: n50 file.fa ... \n Type n50 --help for full manual";
-
+    exit 1;
 }
 
 # Shot output formats
@@ -244,18 +247,9 @@ foreach my $file (@ARGV) {
     } elsif (-d "$file") {
         print STDERR "WARNING: Ignoring directory $file.\n";
         next;
-    } elsif ( $file eq '-' ) {
-
-        # Set file to <STDIN>
-        $file = '-';
-    }
-    else {
-        # Open filehandle with $file
-        open STDIN, '<', "$file"
-          || die " FATAL ERROR:\n Unable to open file for reading ($file).\n";
     }
     my $JSON = 0;
-    $JSON      = 1 if (defined $opt_format and $opt_format =~ /JSON/ );
+    $JSON      = 1 if (defined $opt_format and $opt_format eq 'json');
     my $FileStats = Proch::N50::getStats( $file, $JSON, $opt_ne ) || 0;
 
 
@@ -289,8 +283,11 @@ foreach my $file (@ARGV) {
 
     say STDERR "[$file]\tTotalSize:$slen;N50:$n50;Sequences:$n" if ($opt_debug);
 
-    $file = basename($file)            if ($opt_basename);
-    $file = File::Spec->rel2abs($file) if ($opt_fullpath);
+    if ($opt_fullpath) {
+        $file = File::Spec->rel2abs($file);
+    } elsif ($opt_basename) {
+        $file = basename($file);
+    }
 
     my %metrics = (
         'seqs' => $n,
@@ -355,10 +352,7 @@ if ( not $opt_format or $opt_format eq 'default' ) {
     else {
         # Print table
         foreach my $r ( sort $sort_function keys %output_object ) {
-            say $r, $opt_separator,
-              $opt_thousand_separator
-              ? thousands( $output_print{$r}{'N50'} )
-              : $output_print{$r}{'N50'};
+            say $r, $opt_separator, $output_print{$r}{'N50'};
         }
     }
 }
@@ -383,7 +377,9 @@ elsif ( $opt_format eq 'tsv' or $opt_format eq 'csv' ) {
     push(@fields, "N$opt_ne") if (defined $opt_ne);
     say '#', join( $opt_separator, @fields ) if ( !defined $opt_noheader );
 
-    foreach my $r ( sort $sort_function keys %output_object ) {
+    my @rows = sort $sort_function keys %output_object;
+    for my $row_index ( 0 .. $#rows ) {
+        my $r = $rows[$row_index];
         print $r, $opt_separator;
 
         for ( my $i = 1 ; $i <= $#fields ; $i++ ) {
@@ -397,8 +393,9 @@ elsif ( $opt_format eq 'tsv' or $opt_format eq 'csv' ) {
                 print $output_object{$r}{ $fields[$i] }
                   if ( defined $output_object{$r}{ $fields[$i] } );
             }
-            if ( ( $i == $#fields ) and ( not $opt_nonewline ) ) {
-                print "\n";
+            if ( $i == $#fields ) {
+                print "\n"
+                  unless ($opt_nonewline and $row_index == $#rows);
             }
             else {
                 print $opt_separator;
@@ -520,7 +517,7 @@ n50 - A script to calculate N50 from one or multiple FASTA/FASTQ files.
 
 =head1 VERSION
 
-version 1.7.2
+version 1.7.3
 
 =head1 SYNOPSIS
 

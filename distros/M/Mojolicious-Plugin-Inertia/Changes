@@ -1,5 +1,9 @@
 Revision history for Perl extension Mojolicious-Plugin-Inertia
 
+v0.11.2 2026-12-31T01:21:15Z
+
+    - Build with ExtUtils::MakeMaker instead of Module::Build::Tiny
+
 v0.11.1 2026-12-28T02:35:10Z
 
 v0.11.0 2026-12-25T13:46:21Z

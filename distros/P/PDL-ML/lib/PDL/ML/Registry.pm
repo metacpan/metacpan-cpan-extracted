@@ -12,7 +12,7 @@ use File::Spec ();
 use File::Temp ();
 use JSON::PP ();
 
-our $VERSION = '0.008';
+our $VERSION = '0.009';
 
 my $VALID_ID_RE = qr/\A[A-Za-z0-9._-]+\z/;
 

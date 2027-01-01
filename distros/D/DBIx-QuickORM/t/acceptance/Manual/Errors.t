@@ -34,7 +34,7 @@ do_for_pg {
     ok(!$ok, "the duplicate email fails");
     isa_ok($err, ['DBIx::QuickORM::Exception::DB'], "with a database exception");
 
-    # WHAT AN ERROR CARRIES
+    # THE ERROR OBJECT
     my $kind      = $err->kind;         # 'unique_violation'
     my $state     = $err->state;        # '23505', when the driver reports a SQLSTATE
     my $native    = $err->native;       # the driver's own code

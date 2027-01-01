@@ -108,6 +108,10 @@ subtest fetch => sub {
     is($rows->($conn, "SELECT 1 AS a, 2 AS a"),        [{a => 2}], "With two columns of one name, the last wins");
     is($rows->($conn, "SELECT id FROM files WHERE 0"), [],         "No rows is an empty list");
 
+    my $named = sub { my $sth = $conn->dbh->prepare("SELECT id, note FROM files WHERE id = 2"); $sth->execute; $conn->_fetch_rows({}, $sth, @_)->[0] };
+    is($named->(['b', 'a']),         {b          => 2, a    => 'two'}, "An arrayref gives the key of each column, in order");
+    is($named->({id => 'files.id'}), {'files.id' => 2, note => 'two'}, "A hashref gives the keys of the columns it holds");
+
     is($rows->($seeded->(FetchHashKeyName => 'NAME_lc'), "SELECT id AS Id FROM files WHERE id = 1"), [{Id => 1}], "Keys are the column names as given, whatever the handle's FetchHashKeyName");
 
     my $fetched = 0;
@@ -181,6 +185,20 @@ subtest create_temp_needs_setup => sub {
     ok(!$dbh->selectrow_array(q{SELECT 1 FROM temp.sqlite_master WHERE name = 'scratch'}), "before creating anything");
 };
 
+subtest ended_temps_are_forgotten => sub {
+    my $orm  = DBIx::QuickORM->new(dbh => dbh());
+    my $conn = $orm->connection;
+    my @names;
+    for my $job (1 .. 1_001) {
+        my $temp = $orm->temp_table(\["SELECT ? AS job", $job]);
+        push @names => $temp->name;
+        $temp->drop;
+        is($conn->temp_gone($names[0]), 'dropped', "The first name is known while there are 1,000") if $job == 1_000;
+    }
+    is($conn->temp_gone($names[0]),  undef,     "One more, and the connection forgets the old names");
+    is($conn->temp_gone($names[-1]), 'dropped', "but not the new one");
+};
+
 subtest no_types_without_orm => sub {
     my $dbh = dbh();
     $dbh->do("CREATE TABLE users (id INTEGER PRIMARY KEY, prefs_json TEXT)");
@@ -247,7 +265,7 @@ subtest insert_rows_limit => sub {
     $dbh->do('CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)');
     my $orm = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, dialect => 'ConnT::TwoRowDialect');
     my @inserts;
-    $dbh->{Callbacks} = {prepare => sub { push @inserts => $_[1] if $_[1] =~ m/^INSERT/; return }};
+    $dbh->{Callbacks} = {ChildCallbacks => {execute => sub { push @inserts => 1 if $_[0]->{Statement} =~ m/^INSERT/; return }}};
 
     is($orm->insert_many(t => [map { {id => $_, v => "r$_"} } 1 .. 5], count => 1), 5, "Every row goes in");
     is(scalar(@inserts),                                                            3, "in statements of at most two rows");
@@ -293,7 +311,7 @@ subtest delete_compound_keys => sub {
     is($dbh->selectrow_array('SELECT COUNT(*) FROM pairs'),             601,                  "and the others stay, including (1, 2) beside the deleted (1, 1)");
     is($conn->canon_status(pairs => $held),                             {cause => 'deleted'}, "a held row is marked deleted");
     is(scalar(@deletes),                                                2,                    "in statements of at most 500 keys");
-    like($deletes[0], qr/^DELETE FROM "pairs" WHERE \("a" = \? AND "b" = \?\) OR \("a" = \? AND "b" = \?\)/, "a compound key ORs together groups of ANDs");
+    like($deletes[0], qr/^DELETE FROM `pairs` WHERE \(`a` = \? AND `b` = \?\) OR \(`a` = \? AND `b` = \?\)/, "a compound key ORs together groups of ANDs");
     unlike($_, qr/\)\s*IN\s*\(/, "with no row-value IN") for @deletes;
 
     @deletes = ();
@@ -308,7 +326,7 @@ subtest delete_compound_keys => sub {
         3,
         "a single-field key deletes its rows",
     );
-    is(\@deletes, ['DELETE FROM "singles" WHERE "id" IN (?, ?, ?)'], "with an IN list");
+    is(\@deletes, ['DELETE FROM `singles` WHERE `id` IN (?, ?, ?)'], "with an IN list");
 };
 
 subtest key_read_lock => sub {

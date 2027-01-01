@@ -71,6 +71,8 @@ SKIP: {
 is_deeply([ encode('html', 'a<b & c', '<'), encode('html', "a\x{e9}\x{263A}", '^a') ], [ 'a&lt;b & c', 'a&#xE9;&#x263A;' ], 'html: only the characters named');
 is(decode('html', '&eacute;&hellip;&copy;&apos;&#65;&#x41;&#X41;&#0065;'), "\x{e9}\x{2026}\x{a9}'AAAA", 'html: named, decimal and hexadecimal entities');
 is(decode('html', '&nosuch; &amp;lt; & &;'), '&nosuch; &lt; & &;', '  ...others are left, and nothing is decoded twice');
+is_deeply([ decode('html', 'it&#146;s &#x93;5 &#128;&#X94; &#0150;'), decode('html', join '', map { "&#$_;" } 128 .. 159), decode('html', '&#160;&#127;&#1460;') ],
+          [ "it\x{2019}s \x{201c}5 \x{20ac}\x{201d} \x{2013}", decode('cp1252', join '', map { chr } 128 .. 159), "\x{a0}\x{7f}\x{5b4}" ], '  ...128 to 159 are the Windows-1252 characters');
 
 # names, arguments and context
 is_deeply([ encode('HTTP', 'a b'), encode('Utf-8', "\x{e9}"), decode('BASE16', '41') ], [ 'a%20b', "\xc3\xa9", 'A' ], 'names are in any case');

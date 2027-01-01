@@ -27,6 +27,24 @@ do_for_all_dbs {
         like(dies { $orm->find(active_users => 1) }, qr/The table 'active_users' has no primary key/, "and cannot be found by key");
     };
 
+    subtest computed_text => sub {
+        $dbh->do("CREATE VIEW loud_users AS SELECT id, UPPER(name) AS loud FROM users");
+        my $orm  = DBIx::QuickORM->new(dbh => $dbh, rescan => 1);
+        my $loud = $orm->handle('loud_users');
+        is($loud->where({loud => 'ANN'})->one->field('id'), 2, "A condition on a computed text field of a view finds its row");
+        is($loud->where({loud => ['ANN', 'CY']})->count,    2, "and so does a list of values");
+    };
+
+    subtest computed_uuid => sub {
+        skip_all "only SQLite gives a computed field no type" unless $family eq 'SQLite';
+        my $uuid = '0190a6e8-1d2c-7c3b-9f00-000000000001';
+        $dbh->do("CREATE TABLE devices (uuid BLOB NOT NULL PRIMARY KEY)");
+        $dbh->do("CREATE VIEW last_device AS SELECT MAX(uuid) AS uuid FROM devices");
+        my $orm = DBIx::QuickORM->new(dbh => $dbh, rescan => 1);
+        $orm->insert(devices => {uuid => $uuid});
+        is($orm->handle('last_device')->where({uuid => $uuid})->one->field('uuid'), $uuid, "The UUID type still takes such a field");
+    };
+
     subtest declared_pk => sub {
         my $orm = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, pks => {active_users => ['id']});
         is($orm->db_map->pk('active_users'), ['id'], "pks gives a view its primary key");
@@ -34,9 +52,9 @@ do_for_all_dbs {
         is($row, {id => 3, name => 'cy'}, "find works on it");
         ok($orm->is_canon(active_users => $row), "and its rows are canonical");
 
-        like(dies { DBIx::QuickORM->new(dbh => $dbh, pks => {users        => ['id']}) },   qr/'pks' names the table 'users', which has a primary key \(id\), so 'pk' cannot declare one/, "pks on a table with a primary key croaks");
-        like(dies { DBIx::QuickORM->new(dbh => $dbh, pks => {active_users => ['nope']}) }, qr/'pks' names the field 'nope' of the table 'active_users', which is not in/,                 "and on a field the view lacks");
-        like(dies { DBIx::QuickORM->new(dbh => $dbh, pks => {nope         => ['id']}) },   qr/'pks' names the table 'nope', which is not in the database map/,                            "and on an unknown name");
+        like(dies { DBIx::QuickORM->new(dbh => $dbh, pks => {users        => ['id']}) },   qr/The table 'users' already has a primary key \(id\), so neither 'pks' nor the 'pk' of a table sub/, "pks on a table with a primary key croaks");
+        like(dies { DBIx::QuickORM->new(dbh => $dbh, pks => {active_users => ['nope']}) }, qr/'pks' names the field 'nope' of the table 'active_users', which is not in/,                        "and on a field the view lacks");
+        like(dies { DBIx::QuickORM->new(dbh => $dbh, pks => {nope         => ['id']}) },   qr/'pks' names the table 'nope', which is not in the database map/,                                   "and on an unknown name");
     };
 
     subtest declared_fk => sub {

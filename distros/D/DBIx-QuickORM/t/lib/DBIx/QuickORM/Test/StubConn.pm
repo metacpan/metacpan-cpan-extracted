@@ -53,7 +53,7 @@ sub commit   { $_[0]->{conn}->record('commit()') }
 sub rollback { $_[0]->{conn}->record('rollback()') }
 sub ping     { 1 }
 sub errstr   { 'driver error' }
-sub prepare  { bless {conn => $_[0]->{conn}, sql => $_[1]}, 'DBIx::QuickORM::Test::StubConn::STH' }
+sub prepare  { bless {conn => $_[0]->{conn}, sql => $_[1], attrs => $_[2]}, 'DBIx::QuickORM::Test::StubConn::STH' }
 
 sub func {
     my $self = shift;
@@ -65,6 +65,6 @@ sub func {
 
 package DBIx::QuickORM::Test::StubConn::STH;
 
-sub execute { $_[0]->{conn}->record("execute $_[0]->{sql}") }
+sub execute { $_[0]->{conn}->record_sql("execute $_[0]->{sql}", $_[0]->{attrs}) }
 
 1;

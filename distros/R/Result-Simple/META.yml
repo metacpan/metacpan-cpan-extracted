@@ -5,7 +5,7 @@ author:
 build_requires:
   Test2::V0: '0.000135'
 configure_requires:
-  Module::Build::Tiny: '0.035'
+  ExtUtils::MakeMaker: '6.64'
 dynamic_config: 0
 generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150010'
 license: perl
@@ -26,7 +26,7 @@ no_index:
 provides:
   Result::Simple:
     file: lib/Result/Simple.pm
-    version: v0.71.1
+    version: v0.71.2
 requires:
   Exporter::Tiny: '0'
   Scope::Upper: '0'
@@ -36,7 +36,7 @@ resources:
   bugtracker: https://github.com/kfly8/Result-Simple/issues
   homepage: https://github.com/kfly8/Result-Simple
   repository: https://github.com/kfly8/Result-Simple.git
-version: v0.71.1
+version: v0.71.2
 x_contributors:
   - 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

@@ -22,7 +22,7 @@ use DBIx::QuickORM::SchemaBuilder::View;
 
         # SYNOPSIS
         view example_users => sub {
-            elective;    # no view on SQLite and DuckDB
+            elective;    # no view on the other databases
             schema {
                 view_sql
                     postgresql => q{SELECT id, name FROM users WHERE email ILIKE '%@example.com'},

@@ -186,12 +186,12 @@ subtest two_orms => sub {
 
     like(
         dies { orm(generate_row_classes => 'GenT::E', row_class => 'GenT::Base') },
-        qr/^'generate_row_classes' gives the table 'logs' the row class 'GenT::E::Logs', which an earlier ORM created with the parent 'DBIx::QuickORM::Row' and accessors 0\. This ORM gives the parent 'GenT::Base' and accessors 0/,
+        qr/^'generate_row_classes' gives the table 'logs' the row class 'GenT::E::Logs', which an earlier ORM created with the parent 'DBIx::QuickORM::Row' and accessors 0\. This ORM needs the parent 'GenT::Base' and accessors 0/,
         "Another parent croaks"
     );
     like(
         dies { orm(generate_row_classes => {namespace => 'GenT::E', accessors => 1}) },
-        qr/which an earlier ORM created with the parent 'DBIx::QuickORM::Row' and accessors 0\. This ORM gives the parent 'DBIx::QuickORM::Row' and accessors 1/,
+        qr/which an earlier ORM created with the parent 'DBIx::QuickORM::Row' and accessors 0\. This ORM needs the parent 'DBIx::QuickORM::Row' and accessors 1/,
         "Another accessors setting croaks"
     );
 };

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Command::GenerateSQL;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Getopt::Yath;
 
@@ -61,6 +61,10 @@ C<--table> still writes the settings, extensions, header and footer SQL, and the
 
 The command exits 0 on success, 1 on an error (printed to standard error), and 2 on bad usage.
 
+=item 3.
+
+The command prints the SQL as UTF-8. If your classes hold characters beyond ASCII, save their files as UTF-8 and add C<use utf8>.
+
 =back
 
 For more details see L<DBIx::QuickORM::Manual::SchemaBuilding>.
@@ -73,7 +77,7 @@ option_group {category => 'Options', group => 'generate'} => sub {
     option dialect => (
         type        => 'Scalar',
         short       => 'd',
-        description => "Required. The dialect to write SQL for: a dialect name, such as postgresql or sqlite, or a dialect class. The names are the one-database keys listed under DIALECT KEYS in DBIx::QuickORM::Manual::Dialects.",
+        description => "Required. The database to write SQL for: postgresql, mysql, mariadb, sqlite, duckdb, oracle, sqlserver, firebird, or exasol. If the name contains ::, it is used as the name of a dialect class.",
     );
 
     option version => (
@@ -113,7 +117,7 @@ option_group {category => 'Options', group => 'generate'} => sub {
 
 =item * --dialect NAME, -d NAME
 
-Required. The dialect to write SQL for: a dialect name, such as C<postgresql> or C<sqlite>, or a dialect class. The names are the one-database keys in L<DBIx::QuickORM::Manual::Dialects/DIALECT KEYS>. If the name contains C<::>, it is used as a class name, and the class is loaded if needed.
+Required. The database to write SQL for: C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, C<duckdb>, C<oracle>, C<sqlserver>, C<firebird>, or C<exasol>. If the name contains C<::>, it is used as the name of a dialect class (L<DBIx::QuickORM::Manual::CustomDialect>), and the class is loaded if needed.
 
 =item * --version VERSION, -V VERSION
 
@@ -148,6 +152,7 @@ Print the usage and exit.
 
 Runs the command with the given command-line arguments (options and the ORM
 class). It prints the SQL to standard output and returns the exit status.
+C<run()> does not set the encoding of standard output.
 
 =for highlighter language=perl
 
@@ -169,11 +174,11 @@ sub run {
     return $class->_usage("Give one ORM class, such as My::App") unless @classes == 1;
     return $class->_usage("--dialect is required")               unless defined $settings->dialect;
     my ($orm) = @classes;
-    return $class->_usage("'$orm' is not a package name") unless $orm =~ m/^\w+(?:::\w+)*\z/;
+    return $class->_usage("'$orm' is not a package name. Name the class, such as My::App, not its file") unless $orm =~ m/^\w+(?:::\w+)*\z/;
 
+    (my $file = "$orm.pm") =~ s{::}{/}g;
     my $sql = eval {
         local @INC = (@{$settings->include // []}, @INC);
-        (my $file = "$orm.pm") =~ s{::}{/}g;
         require $file                                  unless $orm->can('build_sql');
         die "$orm is not a DBIx::QuickORM ORM class\n" unless $orm->isa('DBIx::QuickORM::ORM');
         scalar $orm->build_sql(
@@ -184,7 +189,9 @@ sub run {
         );
     };
     unless (defined $sql) {
-        print STDERR $@;
+        my $err = $@;
+        $err .= "Name the directory that holds $file with -I, such as -I lib\n" if $err =~ m/^Can't locate \Q$file\E in/;
+        print STDERR $err;
         return 1;
     }
 
@@ -195,13 +202,13 @@ sub run {
 sub _usage {
     my $class   = shift;
     my ($error) = @_;
-    my $usage   = "Usage: qorm-generate-sql [options] ORM::Class > schema.sql\n\n" . options()->docs('cli');
+    my $usage   = "Usage: qorm-generate-sql --dialect DIALECT [options] ORM::Class > schema.sql\n";
     if (defined $error) {
         chomp $error;
-        print STDERR "$error\n\n$usage";
+        print STDERR "$error\n${usage}Run qorm-generate-sql --help to see the options\n";
         return 2;
     }
-    print $usage;
+    print "$usage\nPrints the SQL that creates the schema of an ORM class. It needs no database.\n", options()->docs('cli');
     return 0;
 }
 

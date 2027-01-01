@@ -89,6 +89,7 @@ t/48rt-115983.t
 t/49-without-sub-util.t
 t/50large-seconds.t
 t/51date-range.t
+t/52overflow.t
 t/zzz-check-breaks.t
 xt/author/clean-namespaces.t
 xt/author/eol.t
@@ -147,6 +148,7 @@ xt/author/pp-48rt-115983.t
 xt/author/pp-49-without-sub-util.t
 xt/author/pp-50large-seconds.t
 xt/author/pp-51date-range.t
+xt/author/pp-52overflow.t
 xt/author/test-version.t
 xt/extra/pp-is-loaded.t
 xt/extra/test-all-my-deps.t

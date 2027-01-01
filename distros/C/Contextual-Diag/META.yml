@@ -5,7 +5,7 @@ author:
 build_requires:
   Test2::V0: '0.000135'
 configure_requires:
-  Module::Build::Tiny: '0.035'
+  ExtUtils::MakeMaker: '6.64'
 dynamic_config: 0
 generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150010'
 license: perl
@@ -26,13 +26,13 @@ no_index:
 provides:
   CDD:
     file: lib/CDD.pm
-    version: v0.41.1
+    version: v0.41.2
   Contextual::Diag:
     file: lib/Contextual/Diag.pm
-    version: v0.41.1
+    version: v0.41.2
   Contextual::Diag::Value:
     file: lib/Contextual/Diag/Value.pm
-    version: v0.41.1
+    version: v0.41.2
 requires:
   Carp: '0'
   Exporter: '0'
@@ -41,7 +41,7 @@ resources:
   bugtracker: https://github.com/kfly8/p5-Contextual-Diag/issues
   homepage: https://github.com/kfly8/p5-Contextual-Diag
   repository: https://github.com/kfly8/p5-Contextual-Diag.git
-version: v0.41.1
+version: v0.41.2
 x_authority: cpan:KFLY
 x_contributors:
   - 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>'

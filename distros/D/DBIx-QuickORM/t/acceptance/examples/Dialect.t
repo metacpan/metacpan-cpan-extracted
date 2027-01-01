@@ -76,31 +76,23 @@ is([My::Dialect->datetime_format], ['DateTime::Format::MySQL', 'DateTime::Format
 
 is([map { My::Dialect::Compact->new->type_info->{common_map}->{$_} } qw/json uuid/], ['json', 'uuid'], "a changed column type, and an inherited one");
 
-# scan_cache_key
+# namespace_sql, scan_key_columns
 {
 
     package My::Dialect;
     use parent 'DBIx::QuickORM::Dialect';
 
-    # Sessions with different search paths see different tables
-    sub scan_cache_key {
-        my $self = shift;
-        my ($dbh, $namespace) = @_;
-        my ($path) = $dbh->selectrow_array('SHOW search_path');
-        return join "\0" => $self->SUPER::scan_cache_key($dbh, $namespace), $path;
-    }
+    sub namespace_sql    { 'current_schema()' }
+    sub scan_key_columns { "current_setting('search_path')" }
 }
 
-# text_from_db, text_to_db
+# text_from_db
 {
     #<<<
     package My::Dialect;
     use parent 'DBIx::QuickORM::Dialect';
 
-    # The driver returns UTF-8 bytes, and sends a string's internal buffer as is
-
     sub text_from_db { shift; utf8::decode($_) for grep { defined } @_; return }
-    sub text_to_db   { shift; utf8::upgrade($_) for grep { defined } @_; return }
 
     package main;
 
@@ -241,20 +233,15 @@ is([map { My::Dialect::Compact->new->type_info->{common_map}->{$_} } qw/json uui
     my ($type, $size) = $dialect->base_type('character varying(255)');       # ('character varying', 255)
 
     is([$type, $size], ['character varying', 255], "base_type");
-
-    my $dbh  = mock {} => (add => [selectall_arrayref => sub { [['users', 'users_email_key', 'email']] }]);
-    my $rows = $dialect->unique_rows($dbh, undef);                                                            # [table, key, field] for each field of a key
-
-    is($rows, [['users', 'users_email_key', 'email']], "unique_rows");
 }
 
 # version_number
 {
     my $mariadb = DBIx::QuickORM::Dialect->for_name('mariadb');
 
-    my $full  = $mariadb->version_number('10.6.2');                                                           # 10006002
-    my $short = $mariadb->version_number('8');                                                                # 8000000
-    my $none  = $mariadb->version_number('beta');                                                             # undef
+    my $full  = $mariadb->version_number('10.6.2');                          # 10006002
+    my $short = $mariadb->version_number('8');                               # 8000000
+    my $none  = $mariadb->version_number('beta');                            # undef
 
     is($full,  10006002, "major, minor, and patch");
     is($short, 8000000,  "missing parts are 0");
@@ -287,12 +274,13 @@ is([map { My::Dialect::Compact->new->type_info->{common_map}->{$_} } qw/json uui
     55P03  lock_timeout
     23505  unique_violation
     23503  foreign_key_violation
+    23001  foreign_key_violation
     23502  not_null_violation
     23514  check_violation
     TABLE
 
     my @lines = grep { m/\S/ } split m/\n/, $table;
-    is(scalar(@lines), 7, "the table has every SQLSTATE");
+    is(scalar(@lines), 8, "the table has every SQLSTATE");
     for my $line (@lines) {
         my ($state, $kind) = $line =~ m/^\s*(\S+)\s+(\S+)\s*$/ or die "bad line '$line'";
         is(DBIx::QuickORM::Dialect->error_kind(undef, $state), $kind, "SQLSTATE $state is $kind");
@@ -363,6 +351,8 @@ subtest postgresql => sub {
 
             my $levels = $dialect->supports_isolation;                                 # 1 on PostgreSQL
 
+            my $always = $dialect->restates_isolation;                                 # 1 on PostgreSQL, whose BEGIN takes the level
+
             my $returning = $dialect->supports_returning_insert;                       # 1 on PostgreSQL
 
             my $alias = $dialect->having_uses_alias;                                   # 0
@@ -375,24 +365,50 @@ subtest postgresql => sub {
 
             my $reruns = $dialect->reruns_failed_statements;                           # 1 on PostgreSQL
 
+            my $keeps = $dialect->keeps_handles;                                       # 1 on PostgreSQL
+
+            my $rereads = $dialect->rereads_types;                                     # 0 on PostgreSQL
+
+            my $at_finish = $dialect->commits_at_finish;                               # 0 on PostgreSQL
+
+            my $why = $dialect->temp_refused;                                          # undef on PostgreSQL
+
             my $views = $dialect->supports_temp_views;                                 # 1
+
+            my $early = $dialect->supports_early_fks;                                  # 0
 
             my $undone = $dialect->temp_ddl_transactional;                             # 1
 
             is($char,      '"',   "quote_char");
             is($nests,     1,     "supports_savepoints");
 
-            my $can = $dialect->supports_limit;    # 1
-            is($can, 1, "supports_limit");
-            is($levels,    1,     "supports_isolation");
-            is($returning, 1,     "supports_returning_insert");
-            is($alias,     0,     "having_uses_alias");
-            is($max,       65535, "bind_limit");
-            is($bytes,     undef, "byte_limit");
-            is($rows,      undef, "insert_rows_limit");
-            is($reruns,    1,     "reruns_failed_statements");
-            is($views,     1,     "supports_temp_views");
-            is($undone,    1,     "temp_ddl_transactional");
+            my $can = $dialect->supports_limit;                                        # 1
+            is($can,       1,                        "supports_limit");
+            is($levels,    1,                        "supports_isolation");
+            is($always,    1,                        "restates_isolation");
+            is($returning, 1,                        "supports_returning_insert");
+            is($alias,     0,                        "having_uses_alias");
+
+            my $count = $dialect->having_number_sql('COUNT(*)');                       # 'COUNT(*)', or 'CAST(COUNT(*) AS NUMERIC)' on SQLite
+            is($count, 'COUNT(*)', "having_number_sql");
+            is(DBIx::QuickORM::Dialect::SQLite->having_number_sql('COUNT(*)'), 'CAST(COUNT(*) AS NUMERIC)', "having_number_sql on SQLite");
+
+            my $bytes_error = do {
+                my $bytes = $dialect->error_is_bytes;    # 0 on PostgreSQL
+                $bytes;
+            };
+            is($bytes_error, 0, "error_is_bytes");
+            is($max,       65535,                    "bind_limit");
+            is($bytes,     undef,                    "byte_limit");
+            is($rows,      undef,                    "insert_rows_limit");
+            is($reruns,    1,                        "reruns_failed_statements");
+            is($keeps,     1,                        "keeps_handles");
+            is($rereads,   0,                        "rereads_types");
+            is($at_finish, 0,                        "commits_at_finish");
+            is($why,       undef,                    "temp_refused");
+            is($views,     1,                        "supports_temp_views");
+            is($early,     0,                        "supports_early_fks");
+            is($undone,    1,                        "temp_ddl_transactional");
         }
 
         # supports_upsert
@@ -401,6 +417,16 @@ subtest postgresql => sub {
             my $native = $dialect->supports_upsert($map->table_ref('users'), $map, [['name', 'excluded."name"']]);    # 1 on PostgreSQL 9.5 and later
 
             is($native, $dbh->{pg_server_version} >= 90500 ? 1 : 0, "ON CONFLICT from 9.5");
+        }
+
+        # upsert_write_sql
+        {
+            my $table = $orm->connection->db_map->table_ref('users');
+            my ($head, $tail) = $dialect->upsert_write_sql($table, ['email', 'name'], ['(?, ?)'], ['email'], []);
+            # 'INSERT INTO "users" ("email", "name")' and ' VALUES (?, ?) ON CONFLICT ("email") DO NOTHING'
+
+            is($head, 'INSERT INTO "users" ("email", "name")',             "the start of the INSERT");
+            is($tail, ' VALUES (?, ?) ON CONFLICT ("email") DO NOTHING', "the rows and the clause");
         }
 
         # upsert_sql
@@ -422,19 +448,21 @@ subtest postgresql => sub {
             is($name, 'excluded."name"', "the proposed value");
         }
 
+        # supports_returning_insert, supports_returning_update
+        {
+            my $returning = $dialect->supports_returning_insert;                                                      # 1 on PostgreSQL
+
+            my $map    = $orm->connection->db_map;
+            my $update = $dialect->supports_returning_update($map->table_ref('users'), $map);                         # 1 on PostgreSQL
+
+            is([$returning, $update], [1, 1], "PostgreSQL returns the rows of both");
+        }
+
         # upsert_any_key
         {
             my $any = $dialect->upsert_any_key;                                                                       # 0
 
             is($any, 0, "the clause fires only on the by key");
-        }
-
-        # update_returning_refused
-        {
-            my $map     = $orm->connection->db_map;
-            my $refused = $dialect->update_returning_refused($map->table_ref('users'), $map);                         # 0
-
-            is($refused, 0, "UPDATE ... RETURNING is allowed");
         }
 
         # datetime_format
@@ -563,6 +591,14 @@ subtest postgresql => sub {
             my $ns = $dialect->namespace($dbh);                              # 'public'
 
             is($ns, 'public', "the namespace");
+            is(My::Dialect->new->namespace($dbh), 'public', "a dialect that gives only namespace_sql()");
+        }
+
+        # namespace_sql
+        {
+            my $sql = $dialect->namespace_sql;                               # 'current_schema()'
+
+            is($sql, 'current_schema()', "the SQL of the namespace");
         }
 
         # release_inherited
@@ -609,6 +645,14 @@ subtest postgresql => sub {
             is($sql, 'DELETE FROM "users" WHERE "id" = ?', "the write as it is");
         }
 
+        # bind_output
+        {
+            my $sth = $dbh->prepare('INSERT INTO users (name) VALUES (?)');
+            $dialect->bind_output($sth, 2);    # does nothing by default
+
+            is([$dialect->bind_output($sth, 2)], [], "nothing is bound");
+        }
+
         # supports_async, async_prepare_attrs, async_ready, async_result, cancel_async
         {
             my $async = $dialect->supports_async;    # 1 on PostgreSQL
@@ -637,7 +681,7 @@ subtest postgresql => sub {
             ok(defined($key), "a key for a session without temporary tables");
 
             my $mine = My::Dialect->new->scan_cache_key($dbh, 'public');
-            like($mine, qr/\0public\0.*\$user/, "the override adds the search path to the base key");
+            like($mine, qr/\0public\0.*\$user/, "scan_key_columns() adds the search path to the base key");
         }
 
         # binary_bind_attrs

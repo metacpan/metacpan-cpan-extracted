@@ -47,7 +47,30 @@ use DBIx::QuickORM::Test::SQLite;
     is([$limit, @{$types}{qw/json decimal/}], [100, 'text', 'text'], "The dialect's limit and column type apply");
 }
 
-# A DIALECT FOR ANOTHER DATABASE
+# STARTING FROM THE GENERIC DIALECT
+{
+
+    package My::Dialect::DB2;
+    use parent 'DBIx::QuickORM::Dialect::Generic';
+
+    sub savepoint_sql { "SAVEPOINT $_[1] ON ROLLBACK RETAIN CURSORS" }
+
+    1;
+
+    package main;
+
+    my $db2 = My::Dialect::DB2->new(
+        schema     => 'APP',
+        limit      => 'fetch',
+        savepoints => 1,
+    );
+
+    my $savepoint = $db2->savepoint_sql('one');    # 'SAVEPOINT one ON ROLLBACK RETAIN CURSORS'
+
+    is($savepoint, 'SAVEPOINT one ON ROLLBACK RETAIN CURSORS', "The subclass writes its own savepoint");
+}
+
+# STARTING FROM THE BASE CLASS
 {
 
     package My::Dialect::Tiny;
@@ -181,29 +204,6 @@ use DBIx::QuickORM::Test::SQLite;
     is($mapper->orm_type_for(total => $mapper->dialect->field_facts('currency')), 'My::Type::Amount',           "Amount takes a currency field");
     is($mapper->orm_type_for(total => $mapper->dialect->field_facts('dec(9,2)')), undef,                        "but not a decimal");
     is($mapper->orm_type_for(id    => $mapper->dialect->field_facts('uuid')),     'DBIx::QuickORM::Type::UUID', "and UUID takes a uuid");
-}
-
-# STARTING FROM THE GENERIC DIALECT
-{
-
-    package My::Dialect::DB2;
-    use parent 'DBIx::QuickORM::Dialect::Generic';
-
-    sub savepoint_sql { "SAVEPOINT $_[1] ON ROLLBACK RETAIN CURSORS" }
-
-    1;
-
-    package main;
-
-    my $db2 = My::Dialect::DB2->new(
-        schema     => 'APP',
-        limit      => 'fetch',
-        savepoints => 1,
-    );
-
-    my $savepoint = $db2->savepoint_sql('one');    # 'SAVEPOINT one ON ROLLBACK RETAIN CURSORS'
-
-    is($savepoint, 'SAVEPOINT one ON ROLLBACK RETAIN CURSORS', "The subclass writes its own savepoint");
 }
 
 done_testing;

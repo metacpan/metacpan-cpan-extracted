@@ -173,6 +173,8 @@ t/acceptance/Map.t
 t/acceptance/MySQLJSONText.t
 t/acceptance/MySQLWrites.t
 t/acceptance/Numbers.t
+t/acceptance/PreparedReads.t
+t/acceptance/PreparedWrites.t
 t/acceptance/Primitives.t
 t/acceptance/QueryDeflation.t
 t/acceptance/QueryValues.t
@@ -265,6 +267,7 @@ t/lib/DBIx/QuickORM/Test/Dialect/Acme.pm
 t/lib/DBIx/QuickORM/Test/Docker.pm
 t/lib/DBIx/QuickORM/Test/Examples.pm
 t/lib/DBIx/QuickORM/Test/FindMany.pm
+t/lib/DBIx/QuickORM/Test/Fork.pm
 t/lib/DBIx/QuickORM/Test/ListORM.pm
 t/lib/DBIx/QuickORM/Test/LookupConformance.pm
 t/lib/DBIx/QuickORM/Test/Numbers.pm
@@ -313,6 +316,7 @@ t/unit/Dialect_temp.t
 t/unit/Exception/DB.t
 t/unit/Handle.t
 t/unit/Handle_find_many.t
+t/unit/Handle_kept_sql.t
 t/unit/Iterator.t
 t/unit/JoinRow.t
 t/unit/LookupTable.t

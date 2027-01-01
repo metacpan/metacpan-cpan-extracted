@@ -12,7 +12,7 @@ use PDL::ML::Engine::LibTorch::Tensor ();
 use PDL::ML::Engine::LibTorch::AdamW ();
 use PDL::ML::Train qw(train_loop);
 
-our $VERSION = '0.018';
+our $VERSION = '0.019';
 
 sub CLONE_SKIP { return 1; }
 
@@ -40,21 +40,26 @@ sub new {
     my $loss = $opts{loss} // 'mse';
     croak "Unsupported loss '$loss' (only 'mse' is supported)"
         unless $loss eq 'mse';
+    croak 'lora_rank is not yet implemented in PDL::ML::Engine::LibTorch::Trainer'
+        if defined $opts{lora_rank};
+    my $batch_size = $opts{batch_size} // 32;
+    croak 'batch_size must be a positive integer'
+        unless $batch_size =~ /\A[1-9]\d*\z/x;
 
     return bless {
-        in_features  => $opts{in_features},
-        out_features => $opts{out_features},
-        lr           => ($opts{lr}         // 1e-2),
-        epochs       => ($opts{epochs}     // 20),
-        batch_size   => ($opts{batch_size} // 32),
-        loss         => $loss,
-        device       => ($opts{device}     // 'cpu'),
-        lora_rank    => $opts{lora_rank},
-        seed         => $opts{seed},
-        _fitted      => 0,
-        _W           => undef,
-        _b           => undef,
-        _opt         => undef,
+        in_features      => $opts{in_features},
+        out_features     => $opts{out_features},
+        lr               => ($opts{lr}     // 1e-2),
+        epochs           => ($opts{epochs} // 20),
+        batch_size       => int($batch_size),
+        loss             => $loss,
+        device           => ($opts{device} // 'cpu'),
+        _explicit_device => (defined $opts{device} ? 1 : 0),
+        seed             => $opts{seed},
+        _fitted          => 0,
+        _W               => undef,
+        _b               => undef,
+        _opt             => undef,
     }, $class;
 }
 
@@ -94,8 +99,11 @@ sub _as_2d_row_major {
 
 sub _check_no_bad {
     my ($pdl, $name) = @_;
-    croak "$name contains BAD values"
-        if blessed($pdl) && $pdl->isa('PDL') && $pdl->badflag && $pdl->isbad->any;
+    if (blessed($pdl) && $pdl->isa('PDL') && $pdl->badflag) {
+        $pdl->check_badflag;
+        croak "$name contains BAD values (clean with setbadtonan/setbadtoval before training)"
+            if $pdl->badflag;
+    }
     return;
 }
 
@@ -167,9 +175,25 @@ sub fit {
     $self->{_opt}    = undef;
     $self->{_fitted} = 0;
 
+    my $n_samples = $X->ndims >= 2 ? $X->dim(-1) : $X->nelem;
+    my $bs = $self->{batch_size};
+    my @batches;
+    if ($bs >= $n_samples) {
+        @batches = ( [ $X, $y ] );
+    }
+    else {
+        for (my $start = 0; $start < $n_samples; $start += $bs) {
+            my $end = $start + $bs - 1;
+            $end = $n_samples - 1 if $end >= $n_samples;
+            my $Xb = $X->ndims >= 2 ? $X->slice(':', "$start:$end")->sever : $X->slice("$start:$end")->sever;
+            my $yb = $y->ndims >= 2 ? $y->slice(':', "$start:$end")->sever : $y->slice("$start:$end")->sever;
+            push @batches, [ $Xb, $yb ];
+        }
+    }
+
     train_loop(
         trainer    => $self,
-        train_data => [ [ $X, $y ] ],
+        train_data => \@batches,
         epochs     => $self->{epochs},
     );
     return $self;
@@ -200,7 +224,7 @@ sub save_checkpoint {
 }
 
 sub load_checkpoint {
-    my ($self, $path) = @_;
+    my ($self, $path, %opts) = @_;
     open my $fh, '<', $path or croak "Cannot open $path for reading: $!";
     local $/;
     my $raw = <$fh>;
@@ -208,10 +232,16 @@ sub load_checkpoint {
     my $d = eval { decode_json($raw) };
     croak "Invalid checkpoint JSON in $path: $@" if $@ || ref($d) ne 'HASH';
 
-    for my $k (qw(in_features out_features lr epochs batch_size loss device lora_rank seed)) {
+    for my $k (qw(in_features out_features lr epochs batch_size loss seed)) {
         $self->{$k} = $d->{$k} if exists $d->{$k};
     }
-    $self->{device} //= 'cpu';
+    if (defined $opts{device}) {
+        $self->{device} = $opts{device};
+        $self->{_explicit_device} = 1;
+    }
+    elsif (!$self->{_explicit_device}) {
+        $self->{device} = $d->{device} // 'cpu';
+    }
     my $w_pdl = float($d->{W})->reshape($self->{out_features}, $self->{in_features})->sever;
     my $b_pdl = float($d->{b})->reshape($self->{out_features})->sever;
 
@@ -231,9 +261,9 @@ sub save {
 }
 
 sub load {
-    my ($class, $path) = @_;
-    my $self = $class->new;
-    return $self->load_checkpoint($path);
+    my ($class, $path, %opts) = @_;
+    my $self = $class->new(%opts);
+    return $self->load_checkpoint($path, %opts);
 }
 
 1;

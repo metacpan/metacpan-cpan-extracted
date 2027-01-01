@@ -2,7 +2,7 @@ package Test2::Harness::UI::Controller::Resources;
 use strict;
 use warnings;
 
-our $VERSION = '0.001002';
+our $VERSION = '0.001003';
 
 use Test2::Harness::Util qw/looks_like_uuid/;
 use Test2::Harness::UI::Response qw/resp error/;

@@ -1,14 +1,14 @@
 /*
- * @(#)$Id: esqltest.ec,v 2015.1 2014/07/28 07:16:36 jleffler Exp $
+ * vim: set ts=4 sw=4 et:
  *
- * Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
+ * File:        esqltest.ec
+ * Description: DBD::Informix - Test Informix-ESQL/C environment for usability
  *
- * Test Informix-ESQL/C environment
- *
- * Copyright 1997-99 Jonathan Leffler
- * Copyright 2000    Informix Software Inc
- * Copyright 2002    IBM
- * Copyright 2004-07 Jonathan Leffler
+ * Copyright 1997-1999 Jonathan Leffler
+ * Copyright 2000      Informix Software Inc
+ * Copyright 2002      IBM
+ * Copyright 2004-2007 Jonathan Leffler
+ * Copyright 2026      HCL Technologies Ltd.  All rights reserved.
  *
  * You may distribute under the terms of either the GNU General Public
  * License or the Artistic License, as specified in the Perl README file.
@@ -21,8 +21,6 @@
 ** ESQL/C 9.53.  (Assume 2.90 - 3.99 are capable of using CONNECT;
 ** sometime, this will break, again!)
 */
-
-/*TABSTOP=4*/
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -41,17 +39,7 @@
 #define EXIT_SUCCESS 0
 #endif
 
-#if ESQLC_EFFVERSION >= 600
-#define USE_CONNECT 1
-#else
-#define USE_CONNECT 0
-#endif /* ESQLC_EFFVERSION */
-
 static int estat = EXIT_SUCCESS;
-
-#ifndef lint
-static const char rcs[] = "@(#)$Id: esqltest.ec,v 2015.1 2014/07/28 07:16:36 jleffler Exp $";
-#endif
 
 /*
 ** Various people ran into problems testing DBD::Informix because the
@@ -87,7 +75,7 @@ void            ix_printerr(FILE *fp, long rc)
             if (rgetmsg(sqlca.sqlerrd[1], errbuf, (int)sizeof(errbuf)) != 0)
                 strcpy(errbuf, "<<Failed to locate ISAM error message>>");
             sprintf(fmtbuf, errbuf, sqlca.sqlerrm);
-            sprintf(isambuf, "ISAM: %" PRId_ixInt4 ": %s", sqlca.sqlerrd[1], fmtbuf);
+            sprintf(isambuf, "ISAM: %" PRId_sqlerrd ": %s", sqlca.sqlerrd[1], fmtbuf);
         }
         else
             isambuf[0] = '\0';
@@ -164,7 +152,7 @@ int main(void)
     static char  conn1[20] = "connection_1";
     static char  conn2[20] = "connection_2";
 
-    printf("ESQLTEST Program Running:\n%s\n", rcs);
+    puts("DBD::Informix ESQLTEST Program Running:");
 
     /* Check whether the default connection variable is set */
     if (dbidsn != 0 && *dbidsn != '\0')
@@ -271,7 +259,6 @@ int main(void)
         printf("\t$DBD_INFORMIX_PASSWORD2 is set.\n");
 
     printf("Testing connection to %s\n", dbase1);
-#if USE_CONNECT == 1
     /* Test whether $INFORMIXSERVER is set. */
     srvr1 = getenv("INFORMIXSERVER");
     if (srvr1 == 0 || *srvr1 == '\0')
@@ -285,12 +272,6 @@ int main(void)
         printf("\t\tunless both variables are set.\n");
     }
     conn_ok = dbd_ix_connect(conn1, dbase1, user1, pass1);
-#else
-    /* Pre-6.00 versions of Informix-ESQL/C do not support CONNECT */
-    /* Use DATABASE statement */
-    printf("\tDBD_INFORMIX_USERNAME & DBD_INFORMIX_PASSWORD are ignored.\n");
-    conn_ok = dbd_ix_opendatabase(dbase1);
-#endif  /* USE_CONNECT == 1 */
 
     if (!conn_ok || sqlca.sqlcode != 0)
     {
@@ -304,7 +285,6 @@ int main(void)
             printf("Not testing resource privileges because DBD_INFORMIX_NO_RESOURCE=%s\n", nores);
     }
 
-#if USE_CONNECT == 1
     if ((user2 == 0 && pass2 != 0) || (user2 != 0 && pass2 == 0))
     {
         printf("!!!\tDBD_INFORMIX_USERNAME2 & DBD_INFORMIX_PASSWORD2 are ignored\n");
@@ -313,12 +293,6 @@ int main(void)
     printf("Testing concurrent connection to %s\n", dbase2);
     /* 6.00 and later versions of Informix-ESQL/C support CONNECT */
     conn_ok = dbd_ix_connect(conn2, dbase2, user2, pass2);
-#else
-    /* Pre-6.00 versions of Informix-ESQL/C do not support CONNECT */
-    /* Use DATABASE statement */
-    printf("Testing connection to %s\n", dbase2);
-    conn_ok = dbd_ix_opendatabase(dbase2);
-#endif  /* USE_CONNECT == 1 */
 
     if (!conn_ok || sqlca.sqlcode != 0)
     {

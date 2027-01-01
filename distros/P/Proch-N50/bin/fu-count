@@ -8,9 +8,11 @@ use Term::ANSIColor;
 use Getopt::Long;
 use FindBin qw($RealBin);
 use File::Basename;
+use File::Spec;
 use FASTX::Reader;
 use Data::Dumper;
 use JSON::PP;
+use version ();
 # The following placeholder is to be programmatically replaced with 'use lib "$RealBin/../lib"' if needed
 #~loclib~
 if ( -e "$RealBin/../lib/Proch/N50.pm" and -e "$RealBin/../Changes" ) {
@@ -21,7 +23,7 @@ my $BASENAME = basename($0);
 my $VERSION = $Proch::Seqfu::VERSION // "<Dev>";
 
 die "ERROR: FASTX::Reader required version is >= 0.6 [$FASTX::Reader::VERSION found]\n"
- if ($FASTX::Reader::VERSION !~/^[1-9]\./ and $FASTX::Reader::VERSION < 0.6);
+ if version->parse($FASTX::Reader::VERSION // 0) < version->parse('0.6');
 
 my %output;
 my $sort_function;
@@ -31,8 +33,7 @@ my $opt_invalid = 'n/a';
 my $opt_separator ="\t";
 my $opt_sortby = 'order';
 my ($opt_abs, $opt_version, $opt_basename, $opt_thousand, $opt_fastx, $opt_csv, $opt_json, $opt_rev, $opt_screen, $opt_tsv, $opt_help, $opt_pretty_json, $opt_verbose);
-my $sort_direction = 'desc';
-my $_opt = GetOptions(
+if (!GetOptions(
   'a|abspath'    => \$opt_abs,
   'b|basename'   => \$opt_basename,
   'c|csv'        => \$opt_csv,
@@ -47,10 +48,12 @@ my $_opt = GetOptions(
   'v|verbose'    => \$opt_verbose,
   'x|screen'     => \$opt_screen,
   'version'      => \$opt_version,
+)) {
+  print STDERR "ERROR: Invalid command line options. Use --help for usage.\n";
+  exit 1;
+}
 
-);
-
-
+version() if $opt_version;
 init();
 
 foreach my $input_file (@ARGV) {
@@ -109,14 +112,15 @@ print STDERR "\n" if ($opt_verbose);
 
 # PRINT OUTPUT
 
-if ($opt_json) {
-  print STDERR "Printing output in JSON format:\n" if ($opt_verbose);
-  print encode_json(\%output);
-} elsif ($opt_pretty_json) {
-  print STDERR "Printing output in JSON (PRETTY_PRINT) format:\n" if ($opt_verbose);
-  my $json = JSON::PP->new->ascii->pretty->allow_nonref;
-  print $json->encode( \%output );
-
+if ($opt_json or $opt_pretty_json) {
+  if ($opt_pretty_json) {
+    print STDERR "Printing output in JSON (PRETTY_PRINT) format:\n" if ($opt_verbose);
+    my $json = JSON::PP->new->ascii->pretty->allow_nonref;
+    print $json->encode( \%output );
+  } else {
+    print STDERR "Printing output in JSON format:\n" if ($opt_verbose);
+    print encode_json(\%output);
+  }
 } elsif ($opt_csv or $opt_tsv) {
   foreach my $r (sort $sort_function  keys %output  ) {
     print join("$opt_separator",
@@ -165,13 +169,13 @@ sub init {
     fu-count --help for full manual
 
 END
+    exit 1;
   }
   my $count_options = 0;
   $count_options++ if (defined $opt_screen);
-  $count_options++ if (defined $opt_json);
+  $count_options++ if (defined $opt_json or defined $opt_pretty_json);
   $count_options++ if (defined $opt_tsv);
   $count_options++ if (defined $opt_csv);
-  $count_options++ if (defined $opt_pretty_json);
 
   die "FATAL ERROR:\n",
   "Just select one (or none) output format: either --csv, --tsv, --screen  or --json (none for default).\n" if ($count_options>1);
@@ -189,28 +193,38 @@ END
   $opt_separator = "," if ($opt_csv);
 
   # SORT BY
-
-  our %sorters = (
-     num_asc         => sub { $output{$b}{$opt_sortby} <=> $output{$a}{$opt_sortby} },
-     num_desc        => sub { $output{$a}{$opt_sortby} <=> $output{$b}{$opt_sortby} },
-     string_desc     => sub { $a cmp $b },
-     string_asc      => sub { $b cmp $a },
-  );
-
   my %valid_sort = (
-    'name'  => 'string_',
-    'order' => 'num_',
-    'count' => 'num_',
+    'name'  => 1,
+    'order' => 1,
+    'count' => 1,
   );
-
-
-  $sort_direction = 'asc' if ($opt_rev);
 
   if (not defined $valid_sort{$opt_sortby}) {
     die " Fatal error: Sort by '$opt_sortby' not supported. Valid options are: ", join(', ', keys %valid_sort), "\n";
+  }
+
+  # Default order: count descending; order and name ascending.
+  # --reverse flips the direction for all fields.
+  my $descending = ($opt_sortby eq 'count')
+      ? !$opt_rev
+      : ($opt_rev ? 1 : 0);
+
+  my $by_order = sub { $output{$a}{order} <=> $output{$b}{order} };
+  my $numeric_value = sub {
+    my ($key) = @_;
+    my $value = $output{$key}{$opt_sortby};
+    return -1 if $opt_sortby eq 'count' and (not defined $value or $value !~ /^\d+$/);
+    return $value // 0;
+  };
+
+  if ($opt_sortby eq 'name') {
+    $sort_function = $descending
+        ? sub { $output{$b}{name} cmp $output{$a}{name} || $by_order->() }
+        : sub { $output{$a}{name} cmp $output{$b}{name} || $by_order->() };
   } else {
-    my $sort_function_name = $valid_sort{$opt_sortby} . $sort_direction;
-    $sort_function = $sorters{$sort_function_name};
+    $sort_function = $descending
+        ? sub { $numeric_value->($b) <=> $numeric_value->($a) || $by_order->() }
+        : sub { $numeric_value->($a) <=> $numeric_value->($b) || $by_order->() };
   }
 }
 
@@ -232,7 +246,7 @@ fu-count - A FASTA/FASTQ sequence counter
 
 =head1 VERSION
 
-version 1.7.2
+version 1.7.3
 
 =head1 SYNOPSIS
 
@@ -283,9 +297,9 @@ Print a tabular output either tab separated (with C<-t>) or comma separated (wit
 
 Print full output in JSON format.
 
-=item I<-p,  --pretty>
+=item I<-p, --pretty>
 
-Same as JSON but in "pretty" format.
+Print JSON in "pretty" format. Can be used alone or combined with C<-j/--json>.
 
 =item I<-x, --screen>
 
@@ -309,9 +323,9 @@ Print an ASCII-art table like:
 
 =item I<-s, --sortby>
 
-Sort by field: 'order' (default, that is the order of the input files as supplied by the user),
-'count' (number of sequences), 'name' (filename).
-By default will be descending for numeric fields, ascending for 'path'.
+Sort by field: C<order> (default, the order of input files as supplied by
+the user), C<count> (number of sequences), or C<name> (filename).
+By default C<count> is descending, while C<order> and C<name> are ascending.
 See C<-r, --reverse>.
 
 =item I<-r, --reverse>
@@ -334,7 +348,11 @@ Increase verbosity
 
 =item I<-h, --help>
 
-Display this help page
+Display this help page and exit.
+
+=item I<--version>
+
+Print version information and exit.
 
 =back
 

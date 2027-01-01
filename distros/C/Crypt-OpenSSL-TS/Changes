@@ -8,3 +8,18 @@ Revision history for Perl extension Crypt::OpenSSL::TS
 	- added OpenSSL version checking (must be >= 3.0)
 	- added testing prerequisites in Makefile.PL
 	- some minor fixes & improvements in TS.xs
+0.03  Wed Dec 30 22:40:10 2026
+	- fixed a bug in serial number generation, now starting from 1
+	- improved serial number concurrent generation (serial file locking)
+	- fixed some missing typecasts for better compiler compatibility
+	- improved Testing.pm testing module
+	- improved README.TSA file, for better OpenSSL compatibility
+	- some minor fixes
+0.04  Thu Dec 31 18:10:36 2026
+	- some fixes to README.TSA file
+	- some improvements to Testing.pm testing module
+0.05  Thu Dec 31 23:53:18 2026
+	- fixed parms order in query method (was different from man/pod)
+	- fixed query method testing (see above)
+	- fixed server.pl example
+	- some minor fixes and typos

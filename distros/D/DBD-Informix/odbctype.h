@@ -1,21 +1,19 @@
 /*
-@(#)Purpose:         Surrogate ODBC header for DBD::Informix
-@(#)Author:          J Leffler
-@(#)Copyright:       1997 Jonathan Leffler (JLSS)
-@(#)Copyright:       2002 IBM
-@(#)Product:         Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
-*/
-
-/*TABSTOP=4*/
+ * vim: set ts=4 sw=4 et:
+ *
+ * File:        odbctype.h
+ * Description: Surrogate ODBC header for DBD::Informix
+ *
+ * Copyright 1997 Jonathan Leffler (JLSS)
+ * Copyright 2002 IBM
+ * Copyright 2026 HCL Technologies Ltd.  All rights reserved.
+ *
+ * You may distribute under the terms of either the GNU General Public
+ * License or the Artistic License, as specified in the Perl README file.
+ */
 
 #ifndef ODBCTYPE_H
 #define ODBCTYPE_H
-
-#ifdef MAIN_PROGRAM
-#ifndef lint
-static const char odbctype_h[] = "@(#)$Id: odbctype.h,v 100.1 2002/02/08 22:49:36 jleffler Exp $";
-#endif	/* lint */
-#endif	/* MAIN_PROGRAM */
 
 /* Extracts from sql.h and sqlext.h at ODBC Version 2.10 */
 
@@ -69,6 +67,6 @@ static const char odbctype_h[] = "@(#)$Id: odbctype.h,v 100.1 2002/02/08 22:49:3
 #define SQL_UNICODE                     (-95)
 
 /* Special return values for SQLGetData */
-#define SQL_NO_TOTAL		(-4)
+#define SQL_NO_TOTAL        (-4)
 
 #endif  /* ODBCTYPE_H */

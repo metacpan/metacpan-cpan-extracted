@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::SchemaBuilding;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 =pod
 
@@ -26,6 +26,77 @@ documentation uses. That page defines the schema in the form shown below.
 =for highlighter language=perl
 
     package My::Blog;
+    use DBIx::QuickORM::DSL ':orm';
+
+    orm {
+        table users => schema {
+            column id    => sub { db_type 'integer';      primary_key; identity };
+            column email => sub { db_type 'varchar(200)'; not_null;    unique };
+        };
+
+        table posts => schema {
+            column id      => sub { db_type 'integer';          primary_key; identity };
+            column user_id => sub { db_type 'integer';          not_null;    references 'users', 'id'; indexed };
+            column title   => sub { db_type 'varchar(200)';     not_null };
+            column status  => sub { enum [qw/draft published/]; not_null;    default 'draft' };
+        };
+    };
+
+    1;
+
+These definitions work on PostgreSQL 10 and later, MySQL, MariaDB, SQLite, and
+DuckDB. Create the tables in an empty database:
+
+    my $blog = My::Blog->new(
+        credentials => {
+            dsn  => $dsn,
+            user => $user,
+            pass => $pass,
+        },
+        build_schema => 1,
+    );
+    $blog->insert(users => {email => 'ann@example.com'});
+
+Or print the SQL that creates them:
+
+=for highlighter language=shell
+
+    qorm-generate-sql -I lib --pretty --dialect postgresql My::Blog > schema.sql
+
+=for highlighter language=perl
+
+Once the tables exist, leave out C<build_schema>, because creating them again
+croaks. The ORM then reads the tables, fields, and keys from the database. From
+the C<schema> blocks it uses only the C<type> of each column.
+
+Schema building never changes a table that exists. If you add a column to a
+definition later, add it to the table yourself with C<ALTER TABLE>. Until you
+do, the ORM does not know the field, and an insert that names it croaks.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<new()> croaks if a table in the definitions is not in the database, unless the table is C<elective>.
+
+=item 2.
+
+An offline ORM has no database to read, so it uses everything in the definitions (L</OFFLINE ORMS>).
+
+=item 3.
+
+The C<schema> blocks of tables and views run once, the first time the ORM class needs them, such as in C<new()> or C<build_sql()>. The C<schema> block of the C<orm> block runs only for schema building.
+
+=back
+
+=head1 MORE THAN TABLES
+
+This ORM class also has a named enum, an extension, a check, a view, and SQL
+that runs after the tables. It works only on PostgreSQL:
+
+    package My::Forum;
     use DBIx::QuickORM::DSL ':orm';
 
     orm {
@@ -67,22 +138,11 @@ documentation uses. That page defines the schema in the form shown below.
 
 Create the schema and use it:
 
-    my $blog = My::Blog->new(
-        credentials => {
-            dsn  => $dsn,
-            user => $user,
-            pass => $pass,
-        },
-        build_schema => 1,
-    );
-    $blog->insert(users => {email => 'Boss@Example.com', role => 'admin'});
-    my @admins = $blog->handle('admins')->all;
+    my $forum = My::Forum->new(credentials => \%credentials, build_schema => 1);
+    $forum->insert(users => {email => 'Boss@Example.com', role => 'admin'});
+    my @admins = $forum->handle('admins')->all;
 
-Or print its SQL:
-
-=for highlighter language=shell
-
-    qorm-generate-sql -I lib --pretty --dialect postgresql My::Blog > schema.sql
+This is its SQL, as C<qorm-generate-sql --pretty> prints it:
 
 =for highlighter language=sql
 
@@ -123,19 +183,11 @@ B<NOTES:>
 
 =item 1.
 
-The definitions only produce SQL. Once the tables exist, the ORM learns them by its usual scan.
+Only PostgreSQL has C<citext>, both the extension and the column type. To use these definitions on other databases too, replace C<extension 'citext'> with C<< schema_header postgresql => 'CREATE EXTENSION IF NOT EXISTS citext' >>. Then give the column a type for each database: C<< db_type => {postgresql => 'citext', any_mysql => 'varchar(200)', any => 'text'} >>. MySQL refuses a unique key on a C<text> column.
 
 =item 2.
 
-Over a database that already exists, the ORM ignores the definitions. An offline ORM is the exception (see L</OFFLINE ORMS>).
-
-=item 3.
-
-A C<schema> block runs only when schema building needs it, once, so it does not slow startup.
-
-=item 4.
-
-Only PostgreSQL has C<citext>, both the extension and the column type. To keep an ORM portable, set both per database. Use C<schema_header postgresql =E<gt> ...> for the extension. Use C<< db_type => {postgresql => 'citext', any => 'text'} >> for the column.
+DuckDB has no foreign key actions, so the build croaks there unless you also remove C<on_delete> (L</Columns>).
 
 =back
 
@@ -197,7 +249,13 @@ Schema building calls them columns, and the ORM calls them fields. A column defi
 
 =item * C<not_null>, C<primary_key>, C<identity>, C<unique>, C<indexed> - Flags. C<identity> and C<indexed> also take a value per database (L</Per-database values>, L</Indexes>).
 
-=item * C<default $value>, C<check \$sql>, C<generated \$sql>, C<collate $name>
+=item * C<default $value> or C<default \$sql> - The column's default, as a value or as SQL.
+
+=item * C<check \$sql> - A condition that every row must meet, such as C<< check \'views >= 0' >>.
+
+=item * C<generated \$sql> - The SQL that computes the column's value from the row's other columns.
+
+=item * C<collate $name> - The column's collation (L</Per-database values>).
 
 =item * C<references $table, $column, {on_delete =E<gt> ..., on_update =E<gt> ...}> - A foreign key.
 
@@ -231,7 +289,7 @@ C<on_delete> and C<on_update> take C<cascade>, C<set null>, C<set default>, C<re
 
 =item 4.
 
-DuckDB has no foreign key actions, so the build croaks there if you give one.
+Some databases lack some of these actions, and the build croaks for an action that the database lacks. MySQL and MariaDB have no C<set default>. Oracle and Exasol have only some of the actions, and DuckDB has none (L<DBIx::QuickORM::Manual::Dialects/SCHEMA BUILDING>).
 
 =back
 
@@ -248,22 +306,22 @@ the table comes with a helper table and a trigger:
 
 =for highlighter language=sql
 
-    CREATE TABLE "runs_ord_seq_34b4440c" ("n" integer PRIMARY KEY AUTOINCREMENT);
+    CREATE TABLE `runs_ord_seq_34b4440c` (`n` integer PRIMARY KEY AUTOINCREMENT);
 
-    CREATE TABLE "runs" (
-        "id"     uuid,
+    CREATE TABLE `runs` (
+        `id`     uuid,
 
-        "ord"    integer    UNIQUE,
+        `ord`    integer    UNIQUE,
 
-        PRIMARY KEY ("id")
+        PRIMARY KEY (`id`)
     );
 
-    CREATE TRIGGER "runs_ord_identity_34b4440c" AFTER INSERT ON "runs"
-    FOR EACH ROW WHEN NEW."ord" IS NULL
+    CREATE TRIGGER `runs_ord_identity_34b4440c` AFTER INSERT ON `runs`
+    FOR EACH ROW WHEN NEW.`ord` IS NULL
     BEGIN
-        INSERT INTO "runs_ord_seq_34b4440c" ("n") VALUES (NULL);
-        UPDATE "runs" SET "ord" = last_insert_rowid() WHERE rowid = NEW.rowid;
-        DELETE FROM "runs_ord_seq_34b4440c";
+        INSERT INTO `runs_ord_seq_34b4440c` (`n`) VALUES (NULL);
+        UPDATE `runs` SET `ord` = last_insert_rowid() WHERE rowid = NEW.rowid;
+        DELETE FROM `runs_ord_seq_34b4440c`;
     END;
 
 =for highlighter language=perl
@@ -278,13 +336,17 @@ The trigger never reuses a number, even after the newest row is deleted. If you 
 
 =item 2.
 
-On SQLite, a row returned by C<insert()> or C<insert_many()> does not hold the number yet. The ORM fetches it with one extra query the first time you read the column, even if you gave the value yourself. Each such column costs its own query. With C<< data => 1 >> or C<data_only()> the column is left out of the returned hash. If the table has no primary key, the number cannot be fetched through the row.
+On SQLite, a row returned by C<insert()> or C<insert_many()> does not hold the number yet. The ORM fetches it with a query of its own the first time you read the column, even if you gave the value yourself. If the table has no primary key, the row cannot fetch the number.
 
 =item 3.
 
-On SQLite the column cannot be C<NOT NULL>, and an identity column in the primary key must be the only key column, declared C<integer>.
+On SQLite, the hash that an insert returns under C<< data => 1 >> or C<data_only()> does not have the column.
 
 =item 4.
+
+On SQLite the column cannot be C<NOT NULL>, and an identity column in the primary key must be the only key column, declared C<integer>.
+
+=item 5.
 
 On MySQL and MariaDB the column must be a key, such as a unique key.
 
@@ -445,6 +507,10 @@ Collation names per database:
 
 =item * DuckDB - C<nocase>, C<noaccent>, C<nfc>, and the ICU locales of its C<icu> extension.
 
+=item * Oracle, SQL Server, and Firebird - The database's own names, written as you give them.
+
+=item * Exasol - None. The build croaks for a column with C<collate>, unless the entry for Exasol is undef (C<< exasol => undef >>).
+
 =back
 
 B<NOTES:>
@@ -516,7 +582,7 @@ argument:
 
 C<enum_sql()> returns only the statements for the named enums:
 
-    my $sql = My::Blog->enum_sql(dialect => 'postgresql');
+    my $sql = My::Forum->enum_sql(dialect => 'postgresql');
 
 B<NOTES:>
 
@@ -532,7 +598,7 @@ A column's own enum is a type named for its table (C<moods_enum_1>), created jus
 
 =item 3.
 
-MySQL and MariaDB write C<ENUM('happy', 'sad')>. SQLite writes C<text> with a C<CHECK>.
+On MySQL and MariaDB the column's type is C<ENUM('happy', 'sad')>. On SQLite, Oracle, SQL Server, and Firebird it is a text type with a C<CHECK>. Exasol has neither, so the build croaks there.
 
 =item 4.
 
@@ -594,7 +660,7 @@ If a view column comes from a table's field, it keeps the type and other details
 
 =item 3.
 
-Views come after every table, each after the views it reads.
+The build creates the views after all the tables. A view that you list in C<depends> is created before the view that reads it.
 
 =item 4.
 
@@ -610,7 +676,7 @@ Put key and other scan overrides in the C<view> sub, so they apply over an exist
 
     orm {
         schema {
-            setting search_path => 'public';
+            setting client_min_messages => 'warning';
             extension 'pgcrypto';
             schema_header postgresql => 'CREATE FUNCTION add_one(integer) RETURNS integer AS $$ SELECT $1 + 1 $$ LANGUAGE SQL';
             schema_footer any => 'CREATE INDEX users_name ON users (name)';
@@ -624,7 +690,7 @@ Put key and other scan overrides in the C<view> sub, so they apply over an exist
 
 =over 4
 
-=item * C<setting> - Runs the database's form of C<SET> (L<DBIx::QuickORM::Manual::Dialects/Settings and extensions>) on the connection that builds the schema. With C<< build_schema => 1 >> that is the ORM's connection, so the setting stays in effect.
+=item * C<setting> - Runs the database's form of C<SET> on the connection that builds the schema (L<DBIx::QuickORM::Manual::Dialects/Settings and extensions>). Use it only for the build. A new connection does not get the setting, and neither does the next run of your program. If your queries need a setting, such as C<search_path>, send it in your C<connect> sub.
 
 =item * C<extension> - Runs C<CREATE EXTENSION IF NOT EXISTS> on PostgreSQL, or C<INSTALL> and C<LOAD> on DuckDB. The build croaks on other databases.
 
@@ -676,11 +742,15 @@ B<NOTES:>
 
 =item 1.
 
-Both assume none of the schema exists.
+The C<build_schema> option and the C<build_schema()> method work only if none of the tables, views, and enum types exist yet.
 
 =item 2.
 
-They run no transaction. If a statement fails, the build croaks and leaves what was created before it.
+The build runs in no transaction. If a statement fails, the build croaks, and everything that it created before that stays.
+
+=item 3.
+
+To test a program, pass the DSN C<dbi:SQLite:dbname=:memory:>. Each C<new()> then builds the tables in a new, empty database. SQL that you write yourself must run on SQLite.
 
 =back
 
@@ -729,6 +799,10 @@ Tables and views given as SQL, and table classes without a C<schema>, are not in
 
 For a column given as SQL, the field gets the type the SQL starts with, and nothing else is known about it.
 
+=item 5.
+
+An index made with C<< unique => 1 >> is a unique key in the map, as it is after a scan. A unique index given as SQL is not.
+
 =back
 
 =head1 CREATION ORDER
@@ -746,7 +820,7 @@ Tables that reference each other are created first, and then their keys are adde
 
 =item 2.
 
-SQLite and DuckDB cannot add keys to a table, so the build croaks for such tables.
+SQLite creates such tables with their keys, because it accepts a key to a table that does not exist yet. DuckDB cannot build them, so the build croaks.
 
 =back
 

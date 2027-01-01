@@ -115,6 +115,7 @@ t/module_maker/tiny/run_tests.t
 t/module_maker/tiny/unsupported.t
 t/module_maker/unsupported.t
 t/module_maker/xsutil.t
+t/new/builder_prereqs.t
 t/new/dist-name.t
 t/profile-xs.t
 t/profile/module-build.t

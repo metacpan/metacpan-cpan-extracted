@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::DocSchema::Extended;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 1;
 
@@ -18,11 +18,26 @@ DBIx::QuickORM::Manual::DocSchema::Extended - The larger schema used by some doc
 
 =head1 DESCRIPTION
 
-This page extends the simple schema with the tables and columns that some
-examples need: a self-referencing key, a foreign key that is not declared in
-the database (C<comments.user_id>), a composite primary key, a binary column,
-a UUID primary key, a table with no primary key given as SQL, and a view. The
-simple schema is in L<DBIx::QuickORM::Manual::DocSchema>.
+This page adds to the simple schema (L<DBIx::QuickORM::Manual::DocSchema>),
+for the examples that need more:
+
+=over 4
+
+=item * C<users.referred_by> - A foreign key from a table to itself.
+
+=item * C<comments> - A table whose C<user_id> has no foreign key in the database.
+
+=item * C<post_tags> - A primary key of two fields.
+
+=item * C<files> - A binary column.
+
+=item * C<sessions> - A UUID primary key.
+
+=item * C<audit_log> - A table without a primary key, defined with SQL.
+
+=item * C<popular_posts> - A view.
+
+=back
 
 =head1 DIALECT AGNOSTIC SCHEMA
 
@@ -191,9 +206,9 @@ simple schema is in L<DBIx::QuickORM::Manual::DocSchema>.
 
     1;
 
-This code writes the SQL to create the tables and the view. Once they exist,
-the ORM builds itself by scanning the database, and adds what the code
-declares that a scan does not find, such as the view's C<pk>.
+This code creates the tables and the view. Once they exist, the ORM reads them
+from the database. From the code it adds what a scan does not find, such as the
+C<pk> of the view and the C<type> of each column.
 
 =head1 GENERATED RESULT: SQLite
 
@@ -205,67 +220,67 @@ declares that a scan does not find, such as the view's C<pk>.
         action       text         NOT NULL
     );
 
-    CREATE TABLE "files" (
-        "id"      integer    PRIMARY KEY,
+    CREATE TABLE `files` (
+        `id`      integer    PRIMARY KEY,
 
-        "name"    text       NOT NULL,
-        "data"    blob
+        `name`    text       NOT NULL,
+        `data`    blob
     );
 
-    CREATE TABLE "users" (
-        "id"             integer         PRIMARY KEY,
+    CREATE TABLE `users` (
+        `id`             integer         PRIMARY KEY,
 
-        "uuid"           uuid                                                     UNIQUE,
-        "name"           text                                         NOT NULL,
-        "email"          varchar(255)                                             UNIQUE,
-        "prefs"          json,
-        "created"        datetime        DEFAULT CURRENT_TIMESTAMP    NOT NULL,
-        "referred_by"    integer,
+        `uuid`           uuid                                                     UNIQUE,
+        `name`           text                                         NOT NULL,
+        `email`          varchar(255)                                             UNIQUE,
+        `prefs`          json,
+        `created`        datetime        DEFAULT CURRENT_TIMESTAMP    NOT NULL,
+        `referred_by`    integer,
 
-        FOREIGN KEY ("referred_by") REFERENCES "users" ("id")
+        FOREIGN KEY (`referred_by`) REFERENCES `users` (`id`)
     );
 
-    CREATE TABLE "posts" (
-        "id"         integer    PRIMARY KEY,
+    CREATE TABLE `posts` (
+        `id`         integer    PRIMARY KEY,
 
-        "user_id"    integer                       NOT NULL,
-        "title"      text                          NOT NULL,
-        "status"     text       DEFAULT 'draft'    NOT NULL,
-        "views"      integer    DEFAULT '0'        NOT NULL,
+        `user_id`    integer                       NOT NULL,
+        `title`      text                          NOT NULL,
+        `status`     text       DEFAULT 'draft'    NOT NULL,
+        `views`      integer    DEFAULT '0'        NOT NULL,
 
-        CHECK ("status" IN ('draft', 'published')),
-        FOREIGN KEY ("user_id") REFERENCES "users" ("id")
+        CHECK (`status` IN ('draft', 'published')),
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
     );
-    CREATE INDEX "posts_user_id_idx" ON "posts" ("user_id");
+    CREATE INDEX `posts_user_id_idx` ON `posts` (`user_id`);
 
-    CREATE TABLE "sessions" (
-        "id"         uuid,
+    CREATE TABLE `sessions` (
+        `id`         uuid,
 
-        "user_id"    integer    NOT NULL,
+        `user_id`    integer    NOT NULL,
 
-        PRIMARY KEY ("id"),
-        FOREIGN KEY ("user_id") REFERENCES "users" ("id")
-    );
-
-    CREATE TABLE "comments" (
-        "id"         integer    PRIMARY KEY,
-
-        "post_id"    integer    NOT NULL,
-        "user_id"    integer    NOT NULL,
-        "body"       text       NOT NULL,
-
-        FOREIGN KEY ("post_id") REFERENCES "posts" ("id")
+        PRIMARY KEY (`id`),
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
     );
 
-    CREATE TABLE "post_tags" (
-        "post_id"    integer,
-        "tag"        varchar(50),
+    CREATE TABLE `comments` (
+        `id`         integer    PRIMARY KEY,
 
-        PRIMARY KEY ("post_id", "tag"),
-        FOREIGN KEY ("post_id") REFERENCES "posts" ("id")
+        `post_id`    integer    NOT NULL,
+        `user_id`    integer    NOT NULL,
+        `body`       text       NOT NULL,
+
+        FOREIGN KEY (`post_id`) REFERENCES `posts` (`id`)
     );
 
-    CREATE VIEW "popular_posts" AS SELECT id, title, views FROM posts WHERE views >= 100;
+    CREATE TABLE `post_tags` (
+        `post_id`    integer,
+        `tag`        varchar(50),
+
+        PRIMARY KEY (`post_id`, `tag`),
+        FOREIGN KEY (`post_id`) REFERENCES `posts` (`id`)
+    );
+
+    CREATE VIEW `popular_posts` AS SELECT id, title, views FROM posts WHERE views >= 100;
 
 =head1 GENERATED RESULT: PostgreSQL
 

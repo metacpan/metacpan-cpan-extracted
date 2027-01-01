@@ -21,11 +21,13 @@ no_index:
   directory:
     - t
     - inc
+recommends:
+  PDL::CCS: v1.24.1
 requires:
   PDL: '2.097'
 resources:
   IRC: irc://irc.perl.org/#pdl
   bugtracker: https://github.com/PDLPorters/PDL-IO-Matlab/issues
   repository: git://github.com/PDLPorters/PDL-IO-Matlab.git
-version: '0.009'
+version: '0.011'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

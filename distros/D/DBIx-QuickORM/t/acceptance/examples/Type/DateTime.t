@@ -122,6 +122,33 @@ do_for_pg {
 
         is([$yes, $no], [1, 0], "validate_raw");
     }
+
+    # TIME ZONES
+    {
+        my $connect = sub { $db->connect };
+        my $id      = $orm->insert(users => {name => 'Zoe', created => '2024-02-03 04:05:06Z'})->field('id');
+
+        my $orm = DBIx::QuickORM->new(
+            connect   => $connect,
+            time_zone => 'America/New_York',
+        );
+
+        my $created = $orm->find(users => $id)->field('created');
+        my $utc     = $created->datetime->set_time_zone('UTC');     # the same instant, in UTC
+
+        is("$created",                '2024-02-02T23:05:06-05:00', "PostgreSQL returns the value in the ORM's time_zone");
+        is($utc->strftime('%F %T%z'), '2024-02-03 04:05:06+0000',  "the same instant in UTC");
+    }
+
+    # WRITING VALUES
+    {
+        my $ann = $orm->insert(users => {name => 'Ann'});
+
+        $ann->update({created => DateTime->now});                   # written in the format of the database
+        $ann->update({created => '2024-02-03 04:05:06'});           # sent as given
+
+        is($ann->field('created')->string, '2024-02-03T04:05:06+00:00', "a string is sent as given");
+    }
 };
 
 # is_inflated

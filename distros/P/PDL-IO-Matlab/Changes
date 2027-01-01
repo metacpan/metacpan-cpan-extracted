@@ -1,3 +1,11 @@
+0.011 2027-01-01
+- sparse arrays can now be read as PDL::CCS::Nd (#10) - thanks @goosh-gh
+
+0.010 2026-12-31
+- Read and write complex arrays (#9) - thanks @goosh-gh
+- Fix writing slices and 0-dim ndarrays (#8) - thanks @goosh-gh
+- Read structs, cell arrays and strings (#7) - thanks @goosh-gh
+
 0.009 2026-12-27
 - Enable MAT73 writing again, fix integer types (#5) - thanks @goosh-gh
 - fix linking with bundled matio (#6) - thanks @goosh-gh

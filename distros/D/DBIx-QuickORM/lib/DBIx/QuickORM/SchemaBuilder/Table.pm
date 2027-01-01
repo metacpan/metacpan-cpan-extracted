@@ -2,7 +2,7 @@ package DBIx::QuickORM::SchemaBuilder::Table;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak/;
 use Scalar::Util qw/blessed/;
@@ -204,11 +204,11 @@ sub add_column {
         push @{$self->{+COLUMNS}} => {name => $name, sql => $how};
         return $self;
     }
-    croak "add_column('$name') takes a hashref of options, \\\$sql, or an sql() marker" if defined($how) && ref($how) ne 'HASH';
+    croak "add_column('$name') takes a hashref of options, \\\$sql, or an sql() marker" . (ref($how) ? '' : ". Write the type as {db_type => '$how'}") if defined($how) && ref($how) ne 'HASH';
 
     my %opts = %{$how // {}};
     my @bad  = sort grep { !$COLUMN_OPTS{$_} } keys %opts;
-    croak "column '$name' got unknown option(s): " . join(', ' => @bad) if @bad;
+    croak "column '$name' got unknown option(s): " . join(', ' => @bad) . ". It takes: " . join(', ' => sort keys %COLUMN_OPTS) if @bad;
 
     for my $opt (qw/db_type collate identity/) {
         my $value = $opts{$opt};
@@ -217,11 +217,11 @@ sub add_column {
         croak "column '$name': '$opt' must be $plain, or a hashref of database => value" unless ref($value) eq 'HASH';
         if (my $why = DBIx::QuickORM::Registry::Dialect->_unknown_key("column '$name': '$opt'", keys %$value)) { croak $why }
     }
-    $opts{enum} = $self->_check_enum($name, $opts{enum})                                       if exists $opts{enum};
-    croak "column '$name': 'enum' gives the column's type, so it takes no 'db_type' or 'type'" if exists($opts{enum}) && (exists($opts{db_type}) || exists($opts{type}));
+    $opts{enum} = $self->_check_enum($name, $opts{enum})                                      if exists $opts{enum};
+    croak "column '$name': 'enum' sets the column's type, so it takes no 'db_type' or 'type'" if exists($opts{enum}) && (exists($opts{db_type}) || exists($opts{type}));
     if (my $index = $opts{indexed}) {
-        croak "column '$name': 'unique' already gives the column an index, so it takes no 'indexed'" if $opts{unique};
-        $self->_check_index_dialects("column '$name': 'indexed'", $index)                            if ref $index;
+        croak "column '$name': a 'unique' column already has an index, so it takes no 'indexed'" if $opts{unique};
+        $self->_check_index_dialects("column '$name': 'indexed'", $index)                        if ref $index;
     }
     for my $opt (qw/check generated/) {
         croak "column '$name': '$opt' must be \\\$sql or an sql() marker" if exists($opts{$opt}) && !(ref($opts{$opt}) eq 'SCALAR' || is_sql($opts{$opt}));
@@ -273,7 +273,7 @@ B<NOTES:>
 
 =item 1.
 
-SQLite and DuckDB have no index types. If C<using> is set for one of them, building the table croaks.
+C<using> currently works on PostgreSQL, MySQL, and MariaDB. If it is set for any other database, building the table croaks. Other dialects may add support later.
 
 =item 2.
 
@@ -332,8 +332,9 @@ sub primary_key {
 
 =item $t->row_class(undef)
 
-Sets the temporary table's row class. With undef, rows come back as
-hashrefs.
+Sets the temporary table's row class. Pass undef to get rows as hashrefs. If the
+table has a primary key, they are the row cache's own hashrefs, so never change
+them.
 
     my $temp = $orm->temp_table(sub {
         my $t = shift;
@@ -488,7 +489,7 @@ B<NOTES:>
 
 =item 1.
 
-Croaks on DuckDB if given C<on_delete> or C<on_update>, since DuckDB has no foreign key actions.
+DuckDB has no foreign key actions. MySQL, MariaDB, Oracle, and Exasol have only some. Building the table croaks for an action that the database does not have (L<DBIx::QuickORM::Manual::Dialects/SCHEMA BUILDING>).
 
 =back
 
@@ -532,7 +533,7 @@ B<Arguments:>
     $t->table_options(
         any_mysql  => 'ROW_FORMAT=COMPRESSED',
         postgresql => 'WITH (fillfactor = 70)',
-    );    # nothing on SQLite and DuckDB
+    );    # nothing on the other databases
 
 B<NOTES:>
 
@@ -559,7 +560,6 @@ The SQL is not checked. The database reports any mistake in it.
 sub table_options {
     my $self = shift;
     $self->_check_open('table_options');
-    require DBIx::QuickORM::Registry::Dialect;
     my ($sql) = DBIx::QuickORM::Registry::Dialect->dialect_pairs('table_options()', [@_]);
     push @{$self->{+TABLE_OPTIONS} //= []} => $sql;
     return $self;
@@ -658,11 +658,11 @@ sub spec {
     my $self    = shift;
     my @columns = @{$self->{+COLUMNS}};
     my @marked  = map { $_->{name} } grep { $_->{primary_key} } @columns;
-    croak "The primary key is given both by primary_key() and by 'primary_key' on columns" if @marked && $self->{+PK};
+    croak "The table '$self->{+NAME}' has its primary key both in primary_key() and in the 'primary_key' of a column. Use only one of them" if @marked && $self->{+PK};
     my $pk    = $self->{+PK} // (@marked ? \@marked : undef);
     my %named = map { ($_->{name} => 1) } @columns;
     for my $c (@{$pk // []}, map { @{$_->{columns}} } @{$self->{+INDEXES}}, @{$self->{+UNIQUES}}, @{$self->{+FOREIGN_KEYS}}) {
-        croak "The table names the column '$c', which was not added" unless $named{$c};
+        croak "The table '$self->{+NAME}' uses the column '$c' in a key or an index, but has no column of that name" unless $named{$c};
     }
     return {
         columns      => [map { +{%$_, (ref($_->{references}) ? (references => {%{$_->{references}}}) : ())} } @columns],
@@ -758,7 +758,7 @@ sub _finish {
     my $self = shift;
     my ($create) = @_;
     croak "This table builder was built already" if $self->{+BUILT};
-    croak "A table needs at least one column" unless @{$self->{+COLUMNS}};
+    croak "The table '$self->{+NAME}' needs at least one column" unless @{$self->{+COLUMNS}};
     my $out = $create->();
     $self->{+BUILT} = 1;
     return $out;

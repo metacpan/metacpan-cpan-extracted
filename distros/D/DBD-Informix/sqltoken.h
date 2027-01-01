@@ -1,34 +1,29 @@
 /*
-@(#)File:           $RCSfile: sqltoken.h,v $
-@(#)Version:        $Revision: 2004.3 $
-@(#)Last changed:   $Date: 2004/12/21 00:29:14 $
-@(#)Purpose:        SQL Tokenizer for Informix
-@(#)Author:         J Leffler
-@(#)Copyright:      (C) JLSS 2004
-@(#)Product:        Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
-*/
-
-/*TABSTOP=4*/
+ * vim: set ts=4 sw=4 et:
+ *
+ * File:        sqltoken.h
+ * Description: SQL Tokenizer for Informix
+ *
+ * Copyright 2004 Jonathan Leffler
+ * Copyright 2026 HCL Technologies Ltd.  All rights reserved.
+ *
+ * You may distribute under the terms of either the GNU General Public
+ * License or the Artistic License, as specified in the Perl README file.
+ */
 
 #ifndef SQLTOKEN_H
 #define SQLTOKEN_H
 
-#ifdef  __cplusplus
+#ifdef __cplusplus
 extern "C" {
 #endif
 
-#ifdef MAIN_PROGRAM
-#ifndef lint
-static const char sqltoken_h[] = "@(#)$Id: sqltoken.h,v 2004.3 2004/12/21 00:29:14 jleffler Exp $";
-#endif	/* lint */
-#endif	/* MAIN_PROGRAM */
-
 enum
 {
-	JLSS_CSTYLE_COMMENT = 0x01,
-	JLSS_ISOSQL_COMMENT = 0x02,
-	JLSS_INFORMIX_COMMENT = 0x04,
-	JLSS_ALLSQL_COMMENTS = (JLSS_CSTYLE_COMMENT|JLSS_ISOSQL_COMMENT|JLSS_INFORMIX_COMMENT)
+    JLSS_CSTYLE_COMMENT = 0x01,
+    JLSS_ISOSQL_COMMENT = 0x02,
+    JLSS_INFORMIX_COMMENT = 0x04,
+    JLSS_ALLSQL_COMMENTS = (JLSS_CSTYLE_COMMENT|JLSS_ISOSQL_COMMENT|JLSS_INFORMIX_COMMENT)
 };
 
 typedef enum { SQL_NOCOMMENT, SQL_OPTIMIZERHINT, SQL_COMMENT, SQL_INCOMPLETE } SQLComment;
@@ -52,17 +47,20 @@ typedef enum { SQL_NOCOMMENT, SQL_OPTIMIZERHINT, SQL_COMMENT, SQL_INCOMPLETE } S
 **
 ** Neither iustoken() nor sqltoken() modifies the string.
 **
-** Usage pattern:
-**     char *str;
-**     char *src;
-**     char *end;
-** 	   ...initialize str...
+** Usage pattern assuming that you can use POSIX strndup()
+** https://pubs.opengroup.org/onlinepubs/9699919799/functions/strndup.html:
+**
+** For the sample code, iustoken() and sqltoken() are interchangeable.
+**
+**     const char *src;
+**     const char *end;
+**     char *str = // ...initialize str...;
 **     while (*(src = iustoken(str, &end)) != '\0' && src != end)
 **     {
-**         -- str..src-1 contains white space or comments
-**         strncpy(buffer, src, end - src);
-**         buffer[end - src] = '\0';
-**         ...use buffer...
+**         // str..src-1 contains white space or comments
+**         char *buffer = strndup(src, end - src);
+**         // ...use buffer...
+**         free(buffer);
 **         str = end;
 **     }
 */
@@ -107,8 +105,8 @@ extern char *iustoken(const char *string, const char **end);
 */
 extern SQLComment sqlcomment(const char *string, int style, const char **begin, const char **end);
 
-#ifdef  __cplusplus
+#ifdef __cplusplus
 }
 #endif
 
-#endif	/* SQLTOKEN_H */
+#endif /* SQLTOKEN_H */

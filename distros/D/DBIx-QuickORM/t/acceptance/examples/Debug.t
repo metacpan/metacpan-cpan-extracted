@@ -15,46 +15,58 @@ do_for_pg {
     $db->connect->do($SCHEMA);
     my %credentials = (dsn => $db->connect_string, user => $db->username, pass => $db->password);
 
-    # The caller slot
-    my $orm = DBIx::QuickORM->new(credentials => \%credentials, debug => 1);
-    my $seen;
-    my $save = sub {
-        my $debug = $orm->debug;
-        local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
-        $seen = $debug->caller;
-    };
-    $save->();
-    is($seen->[0],          'main', "the slot holds the caller's frame");
-    is($orm->debug->caller, undef,  "and clears on return");
-
-    # with_caller
-    {
-        my $debug = $orm->debug;
-        $debug->with_caller([(caller(0))[0 .. 3]], sub { $orm->clear_cache('users') });
-        my $who = $debug->last_clear('users');    # names this frame
-
-        ok($who, "the clear is noted with the frame given");
-        is($debug->caller, undef, "and the slot clears on return");
-    }
-
     # SYNOPSIS
     {
         my $orm   = DBIx::QuickORM->new(credentials => \%credentials, debug => 1);
         my $debug = $orm->debug;
-        my $frame = $debug->caller;                                                  # [$package, $file, $line, $method] or undef
+
+        $orm->clear_cache('users');
+        my $frame = $debug->last_clear('users');    # [$package, $file, $line, 'DBIx::QuickORM::clear_cache']
 
         isa_ok($debug, ['DBIx::QuickORM::Debug'], "debug => 1 builds one");
-        is($frame, undef, "no call in progress");
+        is($frame, ['main', __FILE__, __LINE__ - 4, 'DBIx::QuickORM::clear_cache'], "and it names the call");
+    }
+
+    # caller
+    {
+        {
+
+            package My::RowCache;
+            use parent 'DBIx::QuickORM::LookupTable::Identity';
+
+            # Also says which call cleared the cache.
+            sub forget {
+                my $self = shift;
+                if (my $debug = $self->debug) {
+                    my ($package, $file, $line, $method) = @{$debug->caller};
+                    warn "$method cleared the row cache at $file line $line\n";
+                }
+                return $self->SUPER::forget(@_);
+            }
+        }
+
+        local $INC{'My/RowCache.pm'} = __FILE__;
+        my $orm     = DBIx::QuickORM->new(credentials => \%credentials, debug => 1, lookup => '+My::RowCache');
+        my $cleared = warning { $orm->clear_cache('users') };
+        is($cleared, "DBIx::QuickORM::clear_cache cleared the row cache at ${\__FILE__} line ${\(__LINE__ - 1)}\n", "a row cache of your own can name the call");
+    }
+
+    # with_caller
+    {
+        my $orm   = DBIx::QuickORM->new(credentials => \%credentials, debug => 1);
+        my $debug = $orm->debug;
+        $debug->with_caller([(caller(0))[0 .. 3]], sub { $orm->clear_cache('users') });
+        my $who = $debug->last_clear('users');    # names this frame
+
+        is($who->[0], 'DBIx::QuickORM::Test::Examples', "the clear is recorded with the frame given");
     }
 
     # decanon
     {
         my $debug = DBIx::QuickORM::Debug->new;
         my $data  = {id => 1, name => 'Ann'};
-        {
-            local $debug->{caller} = ['My::App', 'lib/My/App.pm', 12, 'DBIx::QuickORM::find'];
-            $debug->note_decanon(replaced => $data);
-        }
+        my $frame = ['My::App', 'lib/My/App.pm', 12, 'DBIx::QuickORM::find'];
+        $debug->with_caller($frame, sub { $debug->note_decanon(replaced => $data) });
 
         my $note = $debug->decanon($data);
         # ['replaced', ['My::App', 'lib/My/App.pm', 12, 'DBIx::QuickORM::find']]
@@ -66,10 +78,8 @@ do_for_pg {
     {
         my $debug = DBIx::QuickORM::Debug->new;
         my $data  = {id => 1, name => 'Ann'};
-        {
-            local $debug->{caller} = ['main', 'app.pl', 7, 'DBIx::QuickORM::Row::delete'];
-            $debug->note_deleted($data);
-        }
+        my $frame = ['main', 'app.pl', 7, 'DBIx::QuickORM::Row::delete'];
+        $debug->with_caller($frame, sub { $debug->note_deleted($data) });
         my $by = $debug->deleted_by($data);    # ['main', 'app.pl', 7, 'DBIx::QuickORM::Row::delete']
 
         is($by, ['main', 'app.pl', 7, 'DBIx::QuickORM::Row::delete'], "the frame");
@@ -77,18 +87,16 @@ do_for_pg {
 
     # last_clear
     {
-        my $debug = DBIx::QuickORM::Debug->new;
-        {
-            local $debug->{caller} = ['main', 'app.pl', 3, 'DBIx::QuickORM::clear_cache'];
-            $debug->note_clear;    # everything
-        }
-        $debug->note_clear('posts');    # one table, with no call in progress
+        my $debug  = DBIx::QuickORM::Debug->new;
+        my @frames = map { ['main', 'app.pl', $_, 'DBIx::QuickORM::clear_cache'] } 3, 9;
+        $debug->with_caller($frames[0], sub { $debug->note_clear });             # everything
+        $debug->with_caller($frames[1], sub { $debug->note_clear('posts') });    # one table
 
-        my $users = $debug->last_clear('users');    # ['main', 'app.pl', 3, 'DBIx::QuickORM::clear_cache']
-        my $posts = $debug->last_clear('posts');    # undef, because the table's own record is newer
+        my $users = $debug->last_clear('users');                                 # ['main', 'app.pl', 3, 'DBIx::QuickORM::clear_cache']
+        my $posts = $debug->last_clear('posts');                                 # ['main', 'app.pl', 9, 'DBIx::QuickORM::clear_cache']
 
         is($users, ['main', 'app.pl', 3, 'DBIx::QuickORM::clear_cache'], "the clear of everything");
-        is($posts, undef,                                                "the newer table record wins");
+        is($posts, ['main', 'app.pl', 9, 'DBIx::QuickORM::clear_cache'], "the newer table record wins");
     }
 };
 

@@ -2,7 +2,7 @@ package DBIx::QuickORM::LookupTable;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak/;
 use Scalar::Util qw/weaken/;
@@ -61,7 +61,7 @@ L<DBIx::QuickORM::LookupTable::Scoped> caches nothing and checks only transactio
 
 =item 3.
 
-L<DBIx::QuickORM::LookupTable::Unchecked> caches nothing and checks nothing.
+L<DBIx::QuickORM::LookupTable::Unchecked> caches nothing and does not check whether row data is current.
 
 =item 4.
 
@@ -107,57 +107,17 @@ The lookup table cannot be used once its connection is freed.
 
 Returns the L<DBIx::QuickORM::Map> the lookup table reads primary keys from.
 
-B<NOTES:>
-
-=over 4
-
-=item 1.
-
-The default is the connection's L<DBIx::QuickORM::Map>.
-
-=back
-
 =item $bool = $lookup->retain
 
-Returns true if the lookup table keeps cached rows alive after the program drops them, instead of holding them weakly.
-
-B<NOTES:>
-
-=over 4
-
-=item 1.
-
-The default is the connection's C<retain_cache> setting.
-
-=back
+Returns true if the lookup table keeps cached rows alive after the program drops them, instead of holding them weakly. The default is C<retain_cache()> on the connection.
 
 =item $debug = $lookup->debug
 
-Returns the L<DBIx::QuickORM::Debug> object the lookup table records into, or undef if no debug object is set.
-
-B<NOTES:>
-
-=over 4
-
-=item 1.
-
-The default is the connection's L<DBIx::QuickORM::Debug> object, or undef when the connection has no debug object.
-
-=back
+Returns the L<DBIx::QuickORM::Debug> object the lookup table records into, or undef when the connection has no debug object.
 
 =item $rs = $lookup->row_states
 
-Returns the L<DBIx::QuickORM::RowState> object that marks rows as deleted or not yet inserted.
-
-B<NOTES:>
-
-=over 4
-
-=item 1.
-
-The default is the connection's L<DBIx::QuickORM::RowState>. An implementation uses this object to mark its row hashes.
-
-=back
+Returns the L<DBIx::QuickORM::RowState> object that marks rows as deleted or not yet inserted. An implementation uses this object to mark its row hashes.
 
 =back
 

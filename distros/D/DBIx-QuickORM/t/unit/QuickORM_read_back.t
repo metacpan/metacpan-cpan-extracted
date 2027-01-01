@@ -48,9 +48,9 @@ subtest errors => sub {
         my ($value) = @_;
         return dies { my $row = $orm->insert(posts => {name => 'x'}, read_back => $value) };
     };
-    like($got->('load'),   qr/It got 'load' at /,                       "An error names the value");
-    like($got->(1),        qr/It got '1', and it is not a boolean at /, "says that a number is not a boolean");
-    like($got->(['full']), qr/It got a reference at /,                  "and names no reference");
+    like($got->('load'),   qr/It got 'load' at /,                               "An error names the value");
+    like($got->(1),        qr/It got '1', and the option is not a boolean at /, "says that a number is not a boolean");
+    like($got->(['full']), qr/It got a reference at /,                          "and names no reference");
 };
 
 subtest private_param => sub {
@@ -58,7 +58,7 @@ subtest private_param => sub {
     my $row = $orm->insert(posts => {name => 'a'});
 
     # The Connection takes _read_back_how from the ORM, but the ORM's own callers cannot pass it.
-    my $unknown = sub { qr/^\QUnknown argument(s) to $_[0](): _read_back_how\E at \Q${\__FILE__}\E line $_[1]\.$/ };
+    my $unknown = sub { qr/^\QUnknown argument(s) to $_[0](): _read_back_how\E\. It takes: [\w, ]+ at \Q${\__FILE__}\E line $_[1]\.$/ };
     like(dies { my $x = $orm->insert(posts => {name => 'b'}, _read_back_how => 'load_txn') },           $unknown->(insert     => __LINE__), "insert() refuses it at the caller");
     like(dies { my $x = $orm->update_row(posts => $row, {name => 'c'}, _read_back_how => 'load_txn') }, $unknown->(update_row => __LINE__), "and so does update_row()");
     like(dies { $row->update({name => 'd'}, _read_back_how => 'load_txn') }, $unknown->(update => __LINE__), "and a row's update()");

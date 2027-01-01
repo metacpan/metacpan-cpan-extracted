@@ -2,7 +2,7 @@ package Test2::Harness::UI::Config;
 use strict;
 use warnings;
 
-our $VERSION = '0.001002';
+our $VERSION = '0.001003';
 
 use Carp qw/croak/;
 
@@ -56,12 +56,10 @@ sub orm {
     require Test2::Harness::UI::ORM;
 
     my ($dsn, $user, $pass) = @{$self}{+DBI_DSN, +DBI_USER, +DBI_PASS};
-    # QuickORM 0.000039 can still batch, and later versions croak when this is turned on, so always turn it off.
-    my @multi = (multi_statements => 0);
     warn "The 'multi_statements' setting no longer does anything, remove it or set it to 0\n" if $self->{+MULTI_STATEMENTS};
 
     # Every time is stored in UTC. PostgreSQL fills in its defaults in the session zone.
-    return $self->{+_ORM} = Test2::Harness::UI::ORM->new(credentials => {dsn => $dsn, user => $user, pass => $pass}, time_zone => 'UTC', ping_after => PING_AFTER, @multi)
+    return $self->{+_ORM} = Test2::Harness::UI::ORM->new(credentials => {dsn => $dsn, user => $user, pass => $pass}, time_zone => 'UTC', ping_after => PING_AFTER)
         unless $dsn =~ m/^dbi:SQLite:/i;
 
     # Several processes write to one SQLite file: the web server, importers, and yath itself.
@@ -74,7 +72,6 @@ sub orm {
             return $dbh;
         },
         ping_after => PING_AFTER,
-        @multi,
     );
 }
 

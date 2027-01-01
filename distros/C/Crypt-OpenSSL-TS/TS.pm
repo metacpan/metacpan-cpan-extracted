@@ -60,7 +60,7 @@ our @CONSTANTS = qw(
 	TS_STATUS_REVOCATION_NOTIFICATION
 );
 
-@EXPORT_OK = ( qw(
+@EXPORT_OK = ( qw{
 	&query
 	&reply
 	&verify
@@ -70,13 +70,13 @@ our @CONSTANTS = qw(
 	&config_reset
 	&config_get
 	&config_set
-), @CONSTANTS );
+}, @CONSTANTS );
 
 our %EXPORT_TAGS = (
 	const => \@CONSTANTS,
 );
 
-our $VERSION = '0.02';
+our $VERSION = '0.05';
 our $openssl_config;
 
 sub config_reset {
@@ -218,11 +218,14 @@ the reply status info from the value returned by this method.
 The B<$query> parm is the binary query from TSA client (DER-encoded ASN.1).
 This parameter is mandatory.
 
-The B<$serial> parm contains the pathname of local file containing the
-serial; this file must be already present (won't be created if missing) and
-has to persist between module usages. It's scope is to store the last
-serial number used to build replies. Before first use it may be left empty.
-This parameter is mandatory.
+The B<$serial> parameter contains the path to a local file where the serial
+number is stored; this file is used to keep track of the last serial number
+employed to generate responses. The module implements a locking mechanism to
+prevent concurrent calls to this method from conflicting when attempting to
+modify the file simultaneously, making the function safe for multi-process
+applications. The file must already exist (it will not be created if it is
+missing); it may be empty initially and must persist across multiple uses of
+the module. This parameter is mandatory.
 
 The B<$pass> parm is a string containing the password needed to access the
 private key used for TSA signing. This parameter is mandatory, 'undef' is
@@ -396,7 +399,7 @@ Here are the CONF settings supported by this module:
  signer_digest          "sha256"
  default_policy         "1.2.3.4.1"
  other_policies         "1.2.3.4.5.6, 1.2.3.4.5.7"
- digests                "sha1, sha256, sha384,sha512"
+ digests                "sha1, sha256, sha384, sha512"
  accuracy               "secs:1, millisecs:500, microsecs:100"
  clock_precision_digits "0"
  ordering               "yes"

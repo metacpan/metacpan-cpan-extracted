@@ -1,3 +1,62 @@
+Revision history for WWW-MailboxOrg
+
+0.101     2026-12-31 14:41:16Z
+
+  - Chore: Requires JSON::MaybeXS 1.004000
+  - Security: no HTTP redirect is followed, also by a handed in user agent; a
+    3xx answer is an error naming the status and the origin of the target. In
+    0.100 environment settings could make a redirect take the session header
+    and the login with the password to the target
+  - Chore: the cpanfile names URI
+  - Fix: the mborg CLI logs in before every command that talks to the API
+    and ends the session when the command is done; before, each command
+    went out without a session and the API refused it; the session ends
+    also when the command fails, and the exit status stays the command's
+  - Fix: the client no longer tries to end its session during global
+    destruction, where the HTTP backend is already gone and the attempt
+    only printed a warning
+  - Chore: the cpanfile no longer requires MooX::Singleton, which no module
+    loads
+  - Docs: the login POD no longer claims the client logs in by itself, and
+    the SEE ALSO entry links to the mborg manual
+  - Fix: the cpanfile declares perl 5.012 as the minimum version, which
+    Getopt::Long::Descriptive needs for the mborg CLI; an older perl now
+    stops at the version check instead of failing during installation
+  - Fix: the test suite requires Test::More 0.96, whose subtests need no
+    plan; with an older Test::More every subtest failed
+  - Fix: the cpanfile declares namespace::clean, which the client loads; a
+    fresh install no longer dies with "Can't locate namespace/clean.pm in
+    @INC"
+  - Chore: the cpanfile lists its prerequisites alphabetically and without
+    the empty version pins; the real minimum versions stay pinned
+  - Tests: the cpanfile is read by the test suite, so a lost prerequisite or
+    an empty version pin fails the suite
+  - Fix: a call without a client croaks with "No client set" in
+    WWW::MailboxOrg::Role::RPC
+  - Fix: a JSON-RPC notification goes out without an id member, so the server
+    reads it as a notification and answers nothing
+  - Fix: has_id on a JSON-RPC request or response now asks whether the id
+    carries a value; a notification without an id and a response with a null
+    id are no longer reported as having one
+  - Fix: the mborg CLI prints the result of every command as pretty-printed
+    JSON; the Data::Printer constructor it called does not exist, so each
+    command died right after its API call
+  - Tests: the mborg CLI is compiled and run against a stub client, so a
+    broken result output fails the suite
+  - Fix: a JSON-RPC call whose last parameter value is 1 is no longer sent as
+    a notification; the notification flag travels out of band now, and a flat
+    argument list is sent as a named-parameter object, as the POD shows
+  - Fix: the default LWPIO backend now uses LWP::UserAgent (matching its name)
+    instead of Mojo::UserAgent, and cpanfile declares the HTTP prereqs
+    (LWP::UserAgent, LWP::Protocol::https, HTTP::Request); a fresh install no
+    longer dies with "Can't locate Mojo/UserAgent.pm in @INC"
+  - Docs: fix the README SEE ALSO GitHub source URL (p5-www-mailboxorg,
+    was p5-www-mailbox)
+  - Docs: correct the README credential env-var names to the
+    WWW_MAILBOXORG_ namespace (the module and the mborg CLI already use
+    WWW_MAILBOXORG_USER / WWW_MAILBOXORG_PASSWORD; the README still showed
+    the pre-0.100 MAILBOX_USER / MAILBOX_PASSWORD)
+
 0.100     2026-05-25 21:05:48Z
 
   - Refactor: extract shared _rpc method into WWW::MailboxOrg::Role::API

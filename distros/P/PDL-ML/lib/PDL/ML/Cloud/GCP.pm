@@ -9,7 +9,7 @@ use HTTP::Tiny ();
 use JSON::PP ();
 use Scalar::Util qw(looks_like_number);
 
-our $VERSION = '0.008';
+our $VERSION = '0.009';
 
 my $GCP_PROJ_RE = qr/\A[a-z0-9-]+\z/;
 my $GCP_LOC_RE  = qr/\A[a-z0-9-]+\z/;

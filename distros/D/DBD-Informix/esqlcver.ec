@@ -1,14 +1,15 @@
 /*
-@(#)File:           $RCSfile: esqlcver.ec,v $
-@(#)Version:        $Revision: 2003.1 $
-@(#)Last changed:   $Date: 2003/04/22 18:02:48 $
-@(#)Purpose:        Verify that library is built with correct version of ESQL/C
-@(#)Author:         J Leffler
-@(#)Copyright:      (C) JLSS 1998,2003
-@(#)Product:        Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
-*/
-
-/*TABSTOP=4*/
+ * vim: set ts=4 sw=4 et:
+ *
+ * File:        esqlcver.ec
+ * Description: Verify that library is built with correct version of ESQL/C
+ *
+ * Copyright 1998-2003 Jonathan Leffler
+ * Copyright 2026      HCL Technologies Ltd.  All rights reserved.
+ *
+ * You may distribute under the terms of either the GNU General Public
+ * License or the Artistic License, as specified in the Perl README file.
+ */
 
 #ifdef HAVE_CONFIG_H
 #include "config.h"
@@ -16,11 +17,7 @@
 
 #include "esqlutil.h"
 
-#ifndef lint
-static const char rcs[] = "@(#)$Id: esqlcver.ec,v 2003.1 2003/04/22 18:02:48 jleffler Exp $";
-#endif
-
 int ESQLC_VERSION_CHECKER(void)
 {
-	return(ESQLC_VERSION);
+    return(ESQLC_VERSION);
 }

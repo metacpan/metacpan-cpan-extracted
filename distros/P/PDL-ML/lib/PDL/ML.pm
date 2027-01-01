@@ -5,7 +5,7 @@ use strict;
 use warnings;
 use Carp qw(croak);
 
-our $VERSION = '0.008';
+our $VERSION = '0.009';
 
 my %BACKENDS = (
     onnx     => { class => 'PDL::ML::Engine::ONNX',     exts => [qw(.onnx)] },
@@ -165,19 +165,21 @@ PDL::ML - Unified machine learning inference interface for PDL
 
 The C<PDL::ML> ecosystem is organised into five layers:
 
-                  +-----------------------------------+
-                  |     PDL::ML  (Thin Interface)     |
-                  |  load($path_or_uri | \@uris)      |
-                  |  + Engine::Trivial + Test::PDL::ML|
-                  +---+------+------------+-------+---+
-                      |      |            |       |
-      +---------------+      |            |       +---------------+
-      v (optional)           v (optional) v (direct dispatch)     v (optional)
+                      +-----------------------------------+
+                      |     PDL::ML  (Thin Interface)     |
+                      |  load($path_or_uri | \@uris)      |
+                      |  + Engine::Trivial + Test::PDL::ML|
+                      +-------+-------+---+-------+-------+
+                              |       |   |       |
+          +-------------------+       |   +-------+---+
+          |                           |               |   +-----------+
+          | (optional)                | (optional)    |   | (optional)|
+          v                           v               v               v
 +-------------------+  +-------------+  +-------------------+  +-------------+
 | Layer 5: Hub,     |  | Layer 4:    |  | Layer 3: Runners  |  | Layer 2:    |
 | Gateway, Serve,   |  | Token::*,   |  | ONNX, LiteRT,     |  | PDL::IO::*  |
 | RAG, Vector::FAISS|  | Preprocess, |  | TensorRT, LibTorch|  | Arrow, GGUF,|
-|                   |  | Metrics,    |  |                   |  | ONNX, Proto,|
+|                   |  | Metrics,    |  | (direct dispatch) |  | ONNX, Proto,|
 |                   |  | Quantize    |  |                   |  | Safetensors,|
 |                   |  |             |  |                   |  | DuckDB      |
 +-------------------+  +-------------+  +---------+---------+  +-------------+

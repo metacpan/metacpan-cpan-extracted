@@ -1,3 +1,102 @@
+Thu Dec 31 10:08:38 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[2.6.8-6]:
+	* buildspec.yml: +build-requires
+	* .includes/builder.mk: rm builder before updating
+	* release-notes/release-notes-2.6.8.md: new
+	* release-notes.md: updated
+
+	[2.6.8-5]:
+	* cpan-maker-bootstrapper.yml
+	- no default for --syntax
+
+	[code]:
+	* lib/CPAN/Maker/Bootstrapper.pm.in: document --syntax
+	* lib/CPAN/Maker/Bootstrapper/ConfigReader.pm.in
+	(new_empty): new
+	* lib/CPAN/Maker/Bootstrapper/Role/Init.pm.in
+	(_init_config): do not die without a configuration file
+	* lib/CPAN/Maker/Bootstrapper/Role/Installer.pm.in
+	(_import_project): no syntax checking for imports, show how to set
+	the author
+
+	[tests]:
+	* t/config.t: new
+	* t/install-safety.t: syntax checking, author
+
+	[2.6.8-4]:
+	* .includes/perl.mk
+	(%.pm): read-only
+	(check-sources): new
+	* Makefile
+	(clean): keep .pm files that we did not create
+	* cmb_md5sums.txt: generated
+
+	[code]:
+	* lib/CPAN/Maker/Bootstrapper.pm.in: pod
+
+	[tests]:
+	* t/module-sources.t: new
+
+	[2.6.8-3]:
+
+	[code]:
+	* lib/CPAN/Maker/Bootstrapper.pm.in
+	- document how to convert a directory
+	* lib/CPAN/Maker/Bootstrapper/Role/Installer.pm.in
+	(_relative_path, _remove_converted_files): new
+	(_import_project): remove files that have been converted
+	(_validate_import_destination): allow the import directory
+	(_import_file_listing): leave data and shell scripts where they are
+	(_exclude_import_dir): +local, blib
+	(_classify_test_file): +sh, dat
+	(_report_existing_files): suggest --import
+
+	[tests]:
+	* t/install-safety.t: convert a directory
+
+	[2.6.8-2]:
+
+	[code]:
+	* lib/CPAN/Maker/Bootstrapper.pm.in: document README.md.in
+	* lib/CPAN/Maker/Bootstrapper/Role/Installer.pm.in
+	(_readme_source, _keep_readme): new
+	(_import_project): keep README.md
+	(_import_file_listing): import README.md as README.md.in
+	(_find_replaced_files): skip a file that is now the source
+	(_prepare_install_dir): replace read-only files
+
+	[tests]:
+	* t/install-safety.t: README.md
+
+	[2.6.8-1]:
+
+	[code]:
+	* lib/CPAN/Maker/Bootstrapper.pm.in: document --force
+	* lib/CPAN/Maker/Bootstrapper/Role/Installer.pm.in
+	(_import_project): do not replace files without --force
+	(_create_install_dir): do not check for a Makefile or remove files
+	(_remove_existing_files): removed
+	(_list_files, _existing_source, _find_replaced_files): new
+	(_report_existing_files, _prepare_install_dir): likewise
+	(_merge_gitignore): likewise
+
+	[tests]:
+	* t/install-safety.t: new
+
+	[2.6.8]:
+	* VERSION: bump
+	* .includes/builder.mk
+	(workflow)
+	- $(NO_ECHO)
+	- fix builder creation step
+	* .includes/perl.mk
+	- chmod a-w
+	* .includes/update.mk
+	(post-update): likewise
+	* README.md: generated
+	* cmb_md5sums.txt: generated
+
 Tue Dec 22 07:59:27 2026  Rob Lauer  <rclauer@gmail.com>
 
 	[2.6.6-7]:

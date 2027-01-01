@@ -8,6 +8,15 @@ use DBIx::QuickORM::Test;
 my $FIXED = '00000000-0000-4000-8000-000000000001';
 my $V7    = qr/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/;
 
+# Counts the keys that it generates.
+{
+
+    package My::Test::CountKey;
+    use parent 'DBIx::QuickORM::Type::UUID';
+    our $made = 0;
+    sub generate_key_value { my $class = shift; $made++; $class->SUPER::generate_key_value(@_) }
+}
+
 my %BINARY = (PostgreSQL => 'BYTEA', MySQL => 'BINARY(16)', MariaDB => 'BINARY(16)', SQLite => 'BLOB', DuckDB => 'BLOB');
 
 sub build_schema {
@@ -18,7 +27,9 @@ sub build_schema {
         "CREATE TABLE text_keys (key_uuid VARCHAR(36) NOT NULL PRIMARY KEY, name VARCHAR(20))",
         "CREATE TABLE bin_keys (key_uuid $bin NOT NULL PRIMARY KEY, name VARCHAR(20))",
         "CREATE TABLE def_keys (key_uuid VARCHAR(36) NOT NULL PRIMARY KEY DEFAULT '$FIXED', name VARCHAR(20))",
+        "CREATE TABLE named_keys (key_uuid VARCHAR(36) NOT NULL PRIMARY KEY, name VARCHAR(20) NOT NULL UNIQUE)",
         "CREATE TABLE pair_keys (key_uuid VARCHAR(36) NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (key_uuid, n))",
+        "CREATE TABLE two_names (key_uuid VARCHAR(36) NOT NULL PRIMARY KEY, name VARCHAR(20) NOT NULL UNIQUE, nick VARCHAR(20) NOT NULL UNIQUE)",
         );
 }
 
@@ -48,6 +59,21 @@ do_for_all_dbs {
 
         $orm->insert(text_keys => {key_uuid => $FIXED, name => 'e'});
         is($keys->('text_keys')->[4], $FIXED, "A given value wins");
+    };
+
+    subtest upsert => sub {
+        my $rows = $orm->upsert_many(named_keys => [{name => 'a'}, {name => 'b'}], by => ['name'], data => 1);
+        like($_->{key_uuid}, $V7, "upsert_many() generates one per row") for @$rows;
+        is($keys->('named_keys'), [map { $_->{key_uuid} } @$rows], "and each row is stored with its own");
+    };
+
+    # With a second unique key, MySQL and MariaDB get one statement for each row.
+    subtest upsert_row_by_row => sub {
+        my $counting = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, types => {two_names => {key_uuid => '+My::Test::CountKey'}});
+        $My::Test::CountKey::made = 0;
+        my $rows = $counting->upsert_many(two_names => [{name => 'a', nick => 'x'}, {name => 'b', nick => 'y'}], by => ['name'], data => 1);
+        is($My::Test::CountKey::made, 2,                               "upsert_many() generates one key for each row, also when it writes the rows one by one");
+        is($keys->('two_names'),      [map { $_->{key_uuid} } @$rows], "and stores that key");
     };
 
     subtest binary => sub {

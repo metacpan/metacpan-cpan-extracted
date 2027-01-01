@@ -5,6 +5,83 @@
 
 REVISION HISTORY - Set::Object
 
+=head1 2.0, 2026-12-31
+
+=over
+
+=item *
+
+Thread support: sets are cloned for each new thread, which crashed
+before (RT #22760). Sets shared with L<threads::shared> die with an
+error instead of corrupting memory.
+
+=item *
+
+Add C<key_by> and C<key_function> to compare reference members by a
+key function instead of their address (RT #69288).
+
+=item *
+
+Add the C<each> iterator, like L<Set::Scalar>.
+
+=item *
+
+Keep the UTF-8 flag of string members on older perls.
+
+=item *
+
+Fix overloading of object members on perl 5.8, broken in 1.44.
+
+=item *
+
+CI: test perl 5.44, lock the actions with C<gh actions-lock>.
+
+=back
+
+=head1 1.44, 2026-12-31
+
+=over
+
+=item *
+
+Fix segfault with C<-E<gt>new> called on a set instance, e.g. via
+C<$set-E<gt>intersection("string")> (RT #141460).
+C<intersection> no longer stops at a false argument.
+
+=item *
+
+The exported C<set> function no longer drops a leading set argument:
+C<set(set(), "foo")> has two members (RT #93516).
+
+=item *
+
+C<@$set> sorts the members once until the set changes, not for every
+element access (RT #90070). Fix the C<@{}> overload initializer
+(RT #144734). Fix C<splice @$set> inserting its offset and length.
+
+=item *
+
+Fix use-after-free in weak sets holding references to non-reference
+scalars, and in C<weaken> when the set held the only reference of a
+member. Fix weak set back-reference leaks, and a wrong refcount when a
+weak set is destroyed before its members.
+
+=item *
+
+Strings are compared by their characters, not their internal encoding,
+and wide character members are returned intact.
+
+=item *
+
+Fix C<ish_int> on negative fractions and large doubles, and minor leaks
+in C<ish_int> and C<get_magic>.
+
+=item *
+
+Fix typos, by Peter Pentchev (RT #123608).
+
+=back
+
 =head1 1.43, 2025-09-08
 
 =over
@@ -319,7 +396,7 @@ explicit in the F<Makefile.PL>
 
 =item *
 
-Remove threads test which had inadvertantly slipped into the MANIFEST
+Remove threads test which had inadvertently slipped into the MANIFEST
 from source control, and add comprehensive documentation on the state
 of thread support in this module.
 

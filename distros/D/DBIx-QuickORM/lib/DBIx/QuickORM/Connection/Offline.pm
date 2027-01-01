@@ -2,7 +2,7 @@ package DBIx::QuickORM::Connection::Offline;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak/;
 
@@ -55,8 +55,8 @@ sub init {
     $self->{+DB_MAP}     = $self->{+DB_MAP}->shallow_copy;
     $self->{+UUID_UPPER} = $self->{+DIALECT}->uuid_case eq 'upper' ? 1 : 0;
     $self->{+DBH}        = bless({}, 'DBIx::QuickORM::Connection::Offline::DBH');
-    delete $self->{rescan};
-    $self->{+PID} = $$;
+    $self->{+TXNS}       = [];
+    $self->{+PID}        = $$;
 }
 
 sub _gone_note {
@@ -72,7 +72,6 @@ package DBIx::QuickORM::Connection::Offline::DBH;
 
 use Carp qw/confess/;
 
-sub can     { undef }
 sub DESTROY { }
 
 our $AUTOLOAD;
@@ -80,7 +79,7 @@ our $AUTOLOAD;
 sub AUTOLOAD {
     my ($method) = $AUTOLOAD =~ m/([^:]+)\z/;
     # A full trace: the query starts in the caller's code, many frames up.
-    confess "An offline ORM has no database, so it cannot $method (it builds SQL, but sends none)";
+    confess "An offline ORM has no database. It builds SQL, but it cannot send any ($method() was called on its handle)";
 }
 
 1;

@@ -25,11 +25,11 @@ do_for_pg {
 
         my $ann   = $conn->insert(users => {name => 'Ann'});
         my $new   = $conn->update_row(users => $ann, {email => 'ann@example.com'});
-        my $found = $conn->refresh_row(users => $new->{id});                          # returns $new, the canon entry
+        my $found = $conn->refresh_row(users => $new->{id});                          # returns $new, the canonical copy
         my $count = $conn->delete_row(users => $found);                               # 1
 
         isa_ok($conn, ['DBIx::QuickORM::Connection'], "the ORM's connection");
-        ref_is($found, $new, "refresh_row returns the canon hashref");
+        ref_is($found, $new, "refresh_row returns the canonical copy");
         is($count, 1, "delete_row returns the count");
     }
 
@@ -58,11 +58,11 @@ do_for_pg {
         my $ann  = $conn->insert(users => {name => 'Ann'});
         my $copy = {%$ann};
 
-        $conn->is_canon(users => $ann);     # 1: the lookup table's entry
+        $conn->is_canon(users => $ann);     # 1: the canonical copy
         $conn->is_canon(users => $copy);    # 0: the same row, but another hash
 
-        is($conn->is_canon(users => $ann),  1, "the entry is canon");
-        is($conn->is_canon(users => $copy), 0, "a copy is not");
+        is($conn->is_canon(users => $ann),  1, "the hash returned by the insert is canonical");
+        is($conn->is_canon(users => $copy), 0, "a copy of it is not");
     }
 
     # canon_status
@@ -102,14 +102,16 @@ do_for_pg {
 
     # insert_many
     {
-        my $rows  = $conn->insert_many(users => [{name => 'Ed'}, {name => 'Flo'}]);
-        my $count = $conn->insert_many(
-            users => [{name => 'Gus'}, {name => 'Hal'}],
-            count => 1,
-        );    # 2
+        # these two work on every database
+        $conn->insert_many(users => [{name => 'Ed'}, {name => 'Flo'}], void => 1);
+        my $count = $conn->insert_many(users => [{name => 'Gus'}, {name => 'Hal'}], count => 1);    # 2
 
-        is([map { $_->{name} } @$rows], ['Ed', 'Flo'], "the rows' row data");
-        is($count,                      2,             "count");
+        # getting rows back without giving their keys needs a database with RETURNING
+        my $rows = $conn->insert_many(users => [{name => 'Ira'}, {name => 'Jay'}], read_back => 'full');
+
+        is($named->($_),                1,              "void inserts $_") for qw/Ed Flo/;
+        is($count,                      2,              "count");
+        is([map { $_->{name} } @$rows], ['Ira', 'Jay'], "the rows' row data");
     }
 
     # upsert
@@ -164,7 +166,7 @@ do_for_pg {
         my $ann   = $conn->insert(users => {name => 'Ann'});
         my $count = $conn->delete_row(users => $ann);          # 1
 
-        # delete by the key alone, which is not the canon row data, so turn the check off
+        # delete by the key alone, which is not the canonical copy, so turn the check off
         my $gone = $conn->delete_row(users => {id => $id}, enforce_canon => 0);
 
         is($count, 1, "deleted");
@@ -176,7 +178,7 @@ do_for_pg {
         my $ann = $conn->insert(users => {name => 'Ann'});
         my $id  = $ann->{id};
 
-        my $found = $conn->refresh_row(users => $id);                # the canon hashref
+        my $found = $conn->refresh_row(users => $id);                # the canonical copy
         my $fresh = $conn->refresh_row(users => $id, cache => 0);    # read from the database
 
         my $named = $conn->refresh_row(
@@ -188,7 +190,7 @@ do_for_pg {
         ref_is($found, $ann, "the cached entry");
         is($fresh->{name},                   'Ann',                      "cache => 0");
         is($named,                           {id => $id, name => 'Ann'}, "the field asked for and the key");
-        is($conn->is_canon(users => $named), 1,                          "now the canon entry");
+        is($conn->is_canon(users => $named), 1,                          "now the canonical copy");
     }
 
     # select

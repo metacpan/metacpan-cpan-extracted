@@ -1,3 +1,36 @@
+0.039     2026-12-31 22:37:47-08:00 America/Los_Angeles
+
+    - Use Atomic::Pipe::XS on Windows too. It needs version 0.006 or newer there.
+    - On Windows, new() and pair() make a pipe that holds 64 KB, as on Linux. It held 512 bytes, so the reader and the writer often had to wait for each other. With pure Perl, messages of 10,000 bytes are about 6 times as fast.
+    - On Windows, programs that you start no longer inherit the handles of such a pipe. Before, one of them could keep the pipe open.
+
+0.038     2026-12-31 17:14:23-08:00 America/Los_Angeles
+
+    - Keep the messages in the buffer intact when a signal handler dies during a read. Before, many could be lost or damaged, and in pure Perl the pipe could become unusable.
+    - If a signal handler forks during a write, the child no longer sends the message of its parent again, and it can send messages of its own.
+    - If a signal handler writes a message just as another write ends, the message is now sent at once. It stayed in the queue until the next write or close().
+    - A read on a handle that is already closed now always dies. A blocking read could wait forever, and a non-blocking read saw an empty pipe.
+    - Without Atomic::Pipe::XS, a SIGPIPE handler that dies no longer leaves the message queued. The writer sent it again when it was closed or destroyed, and that second SIGPIPE could end the program.
+    - After a write died because the pipe is in an invalid state, later writes die with the same error. Before, they went on, and pure Perl also sent the message that had failed.
+    - write_fifo() goes on waiting for a reader after a signal handler ran. If the FIFO is removed just before it is opened, write_fifo() dies and no longer creates a regular file.
+    - close() no longer clears $@.
+    - Loading the module no longer calls the __DIE__ hook of the program when Atomic::Pipe::XS is not installed.
+    - More errors name the line of the program and not a line of the module, such as those for reading from a writer or cloning the wrong end.
+    - Writing after close() dies with a text that says that the pipe is closed, and the errors about mixed data mode name the method to use instead.
+    - Any version of List::Util works now. Version 1.44 was required without need, so perl 5.14 to 5.24 needed a C compiler to install the module.
+    - New: close(discard => 1) drops queued output instead of waiting until the reader makes room for it.
+    - close() no longer dies with an internal perl error if a signal handler closes the pipe while close() is sending queued output.
+    - If from_fd('<&=', $fd) or from_fd('>&=', $fd) dies because $fd is not a pipe, $fd now stays open.
+    - A long line that arrives in many pieces, or that holds many \x0E bytes, is read faster. Before, the reader searched the whole line for a line end again each time.
+    - Without Atomic::Pipe::XS, reading lines and bursts takes about 20% less CPU time, and reading short messages about 15%.
+    - New: get_line_burst_or_data(no_read => 1) and eof(no_read => 1) only look at what is buffered, for event loops that call fill_buffer() themselves.
+    - Atomic::Pipe::XS 0.004 is no longer used. Install a newer Atomic::Pipe::XS to keep the XS speed.
+    - The option and method partial_timeout are gone, and constructors reject the option. A message that its writer never finished is still reported when that writer sends another message or the pipe closes.
+    - The option and method use_io_select and HAVE_IO_SELECT are gone, and constructors reject the option. The module no longer loads IO::Select, so programs that use it must load it.
+    - Without Atomic::Pipe::XS, a read that brings only one line, or finds the pipe empty, takes about 25% less CPU time.
+    - Fix the documented loop for lost messages. On any other error, such as a closed handle, the loop never ended, so update code that you copied from it.
+    - Document that you must call flush(blocking => 1) before you write with a clone in the same thread. A plain flush() can leave parts queued, and that message is lost.
+
 0.037     2026-12-27 17:31:54-08:00 America/Los_Angeles
 
     - Fix t/max_read.t hanging on Windows (#5).

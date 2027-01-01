@@ -31,8 +31,9 @@ subtest claims => sub {
     is(column_for($T, $dialect{$_}), 'tinyint(1)', "$_ declares tinyint(1)") for qw/MySQL MariaDB/;
     is(column_for($T, $dialect{$_}), 'boolean',    "$_ declares boolean")    for qw/PostgreSQL SQLite DuckDB/;
 
-    is($T->deflate_in_queries,              1, "Query values are deflated");
-    is($T->inflated_is_immutable_for_cache, 1, "Inflated values are shared");
+    is($T->deflate_in_queries,   1, "Query values are deflated");
+    is($T->inflate_on_each_read, 1, "Rows convert the value on each read, which is cheaper than caching it");
+    ok(!$T->inflated_is_immutable_for_cache, "which works only if this is false");
 };
 
 subtest inflate => sub {

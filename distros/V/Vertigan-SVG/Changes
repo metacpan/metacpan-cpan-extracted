@@ -1,0 +1,14 @@
+Revision history for Vertigan-SVG
+
+0.0.7  2026-12-31
+    - First CPAN release.
+    - An object form: new, with the methods qr and counter
+    - For code that used Vertigan::SVG before this release:
+      - counter_svg reports a bad number and returns undef, where it croaked;
+        :fatal covers it
+      - a number of more than 20 digits is refused, and so are a margin above
+        100 modules and a module above 512 pixels
+      - qr_svg croaks on a plain reference
+      - the QR image has role="img" and aria-label="QR code"
+    - Images are no longer broken after setlocale where the decimal separator is
+      a comma

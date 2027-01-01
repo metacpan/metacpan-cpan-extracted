@@ -13,7 +13,7 @@ use DBD::ClickHouse::HTTP ();
 use DBD::ClickHouse::Parser ();
 use DBD::ClickHouse::Types ();
 
-our $VERSION = '0.14';
+our $VERSION = '0.15';
 
 my $drh;
 my %PASSWORD;
@@ -481,6 +481,18 @@ sub _validate_settings {
     return $settings;
 }
 
+sub _compression_codec {
+    my ($cfg) = @_;
+    my $c = $cfg ? $cfg->{compression} : 0;
+    if (!$c) {
+        return '';
+    }
+    if ($c eq 'zstd') {
+        return 'zstd';
+    }
+    return 'gzip';
+}
+
 sub _request_params {
     my ($dbh, $sth, $opt) = @_;
     my $cfg = $dbh->{ch};
@@ -492,11 +504,19 @@ sub _request_params {
     my $raw = $opt->{raw} ? 1 : 0;
     push @base, ['wait_end_of_query', 1] unless $streaming;
 
-    my $gzip = $cfg->{compression} ? 1 : 0;
+    my $enc = _compression_codec($cfg);
     if (exists $user_settings->{enable_http_compression}) {
-        $gzip = DBD::ClickHouse::Parser::parse_bool($user_settings->{enable_http_compression}, 'enable_http_compression');
+        my $on = DBD::ClickHouse::Parser::parse_bool($user_settings->{enable_http_compression}, 'enable_http_compression');
+        if (!$on) {
+            $enc = '';
+        }
+        elsif (!$enc) {
+            $enc = 'gzip';
+        }
     }
-    push @base, ['enable_http_compression', 1] if $gzip;
+    if ($enc) {
+        push @base, ['enable_http_compression', 1];
+    }
 
     unless ($raw) {
         push @base, ['default_format', $FORMAT_NAME{ $opt->{format} || 'json' } || $RESULT_FORMAT];
@@ -528,7 +548,7 @@ sub _request_params {
     if ($opt->{query_in_url}) {
         push @params, ['query', $opt->{sql}];
     }
-    return ($qid, $gzip, \@params);
+    return ($qid, $enc, \@params);
 }
 
 sub _apply_response_meta {
@@ -578,7 +598,7 @@ sub _request {
     my $dbh = $opt{dbh} || _dbh_of($h);
     return _fail($h, -1, 'DBD::ClickHouse: connection is closed', '08003')
         unless $dbh && $dbh->{ch_http};
-    my ($qid, $gzip, $params) = eval { _request_params($dbh, $h, \%opt) };
+    my ($qid, $enc, $params) = eval { _request_params($dbh, $h, \%opt) };
     return _fail($h, -3, "DBD::ClickHouse: $@", 'HY000') if $@;
 
     my $sql = $opt{sql} // '';
@@ -593,8 +613,8 @@ sub _request {
         body        => $body,
         params      => $params,
         headers     => $headers,
-        accept_gzip => $gzip ? 1 : 0,
-        gzip_body   => $opt{gzip_body} ? 1 : 0,
+        accept_encoding => $enc,
+        body_encoding   => ($opt{body_encoding} || ($opt{gzip_body} ? 'gzip' : '')),
         ($opt{body_cb} ? (body_cb => $opt{body_cb}) : ()),
     );
 
@@ -829,7 +849,7 @@ sub _stream_exception {
 
 package DBD::ClickHouse::dr;
 
-our $VERSION = '0.14';
+our $VERSION = '0.15';
 our $imp_data_size = 0;
 
 use strict;
@@ -864,6 +884,24 @@ sub connect {
         for my $k (keys %$attr) {
             next unless $k =~ /\Aclickhouse_/;
             $dbh->STORE($k, $attr->{$k});
+            if ($dbh->err) {
+                my $code  = $dbh->err;
+                my $str   = $dbh->errstr;
+                my $state = $dbh->state || 'HY000';
+                eval { $dbh->{ch_http}->close_socket if $dbh->{ch_http}; };
+                DBD::ClickHouse::_forget_password($dbh);
+                return $drh->set_err($code, $str, $state);
+            }
+        }
+    }
+    if ($cfg->{compression} && $cfg->{compression} eq 'zstd') {
+        my $ok = eval { DBD::ClickHouse::HTTP::require_zstd(); 1 };
+        if (!$ok) {
+            my $err = $@;
+            (my $m = ref $err ? $err->message : "$err") =~ s/\s+\z//;
+            eval { $dbh->{ch_http}->close_socket if $dbh->{ch_http}; };
+            DBD::ClickHouse::_forget_password($dbh);
+            return $drh->set_err(-1, "DBD::ClickHouse: $m", '08001');
         }
     }
     if (defined $user && $user ne '') {
@@ -952,7 +990,7 @@ sub disconnect_all {
 
 package DBD::ClickHouse::db;
 
-our $VERSION = '0.14';
+our $VERSION = '0.15';
 our $imp_data_size = 0;
 
 use strict;
@@ -964,7 +1002,7 @@ my %RW = (
     clickhouse_host               => ['host', 'str', 1],
     clickhouse_port               => ['port', 'port', 1],
     clickhouse_user               => ['user', 'str'],
-    clickhouse_compression        => ['compression', 'bool'],
+    clickhouse_compression        => ['compression', 'compression'],
     clickhouse_connect_timeout    => ['connect_timeout', 'uint'],
     clickhouse_read_timeout       => ['read_timeout', 'uint'],
     clickhouse_write_timeout      => ['write_timeout', 'uint'],
@@ -1010,6 +1048,21 @@ sub _store_cfg {
     if ($kind eq 'bool') {
         $value = eval { DBD::ClickHouse::Parser::parse_bool($value, $key) };
         return DBD::ClickHouse::_fail($dbh, -1, "DBD::ClickHouse: $@", 'HY000') if $@;
+    }
+    elsif ($kind eq 'compression') {
+        $value = eval { DBD::ClickHouse::Parser::parse_compression($value, $key) };
+        if ($@) {
+            (my $m = $@) =~ s/\s+\z//;
+            return DBD::ClickHouse::_fail($dbh, -1, "DBD::ClickHouse: $m", 'HY000');
+        }
+        if ($value eq 'zstd') {
+            my $ok = eval { DBD::ClickHouse::HTTP::require_zstd(); 1 };
+            if (!$ok) {
+                my $err = $@;
+                (my $m = ref $err ? $err->message : "$err") =~ s/\s+\z//;
+                return DBD::ClickHouse::_fail($dbh, -1, "DBD::ClickHouse: $m", 'HY000');
+            }
+        }
     }
     elsif ($kind eq 'uint' || $kind eq 'port') {
         return DBD::ClickHouse::_fail($dbh, -1, "DBD::ClickHouse: $key must be a non-negative integer", 'HY000')
@@ -1108,7 +1161,12 @@ sub FETCH {
     return $dbh->{ch}{port} if $key eq 'clickhouse_port';
     return $dbh->{ch}{user} if $key eq 'clickhouse_user';
     return undef if $key eq 'clickhouse_password';
-    return $dbh->{ch}{compression} ? 1 : 0 if $key eq 'clickhouse_compression';
+    if ($key eq 'clickhouse_compression') {
+        if ($dbh->{ch}{compression} && $dbh->{ch}{compression} eq 'zstd') {
+            return 'zstd';
+        }
+        return $dbh->{ch}{compression} ? 1 : 0;
+    }
     return $dbh->{ch}{connect_timeout} if $key eq 'clickhouse_connect_timeout';
     return $dbh->{ch}{read_timeout} if $key eq 'clickhouse_read_timeout';
     return $dbh->{ch}{write_timeout} if $key eq 'clickhouse_write_timeout';
@@ -1644,7 +1702,7 @@ sub _insert_tsv {
             sql => $sql,
             body_cb => $body_cb,
             query_in_url => 1,
-            gzip_body => $dbh->{ch}{compression} ? 1 : 0,
+            body_encoding => DBD::ClickHouse::_compression_codec($dbh->{ch}),
             settings => $settings,
             query_id => $attr->{clickhouse_query_id},
             expect_result => 0,
@@ -1728,13 +1786,13 @@ sub _insert_chunk {
         return DBD::ClickHouse::_fail($dbh, -3, "DBD::ClickHouse: $@", 'HY000') if $@;
         $settings->{$_} = $extra->{$_} for keys %$extra;
     }
-    my $gzip = $dbh->{ch}{compression} && length($body) > 1024;
+    my $enc = length($body) > 1024 ? DBD::ClickHouse::_compression_codec($dbh->{ch}) : '';
     my $res = DBD::ClickHouse::_request($dbh,
         dbh => $dbh,
         sql => $sql,
         body => $body,
         query_in_url => 1,
-        gzip_body => $gzip ? 1 : 0,
+        body_encoding => $enc,
         settings => $settings,
         query_id => $attr->{clickhouse_query_id},
         expect_result => 0,
@@ -1851,7 +1909,7 @@ sub _unquote_ident {
 
 package DBD::ClickHouse::st;
 
-our $VERSION = '0.14';
+our $VERSION = '0.15';
 our $imp_data_size = 0;
 
 use strict;
@@ -2983,7 +3041,7 @@ sub _run_stream_tsv {
         sql => $sql,
         body_cb => $body_cb,
         query_in_url => 1,
-        gzip_body => $dbh->{ch}{compression} ? 1 : 0,
+        body_encoding => DBD::ClickHouse::_compression_codec($dbh->{ch}),
         streaming => 0,
         raw => 1,
         settings => DBD::ClickHouse::_merged_settings($dbh, $sth),
@@ -3028,7 +3086,7 @@ sub _run_chunk_tsv {
         sql => $sql,
         body_cb => sub { return undef if $sent++; return $body },
         query_in_url => 1,
-        gzip_body => $dbh->{ch}{compression} ? 1 : 0,
+        body_encoding => DBD::ClickHouse::_compression_codec($dbh->{ch}),
         streaming => 0,
         raw => 1,
         settings => DBD::ClickHouse::_merged_settings($dbh, $sth),
@@ -3182,6 +3240,8 @@ substitution. C<prepare> does not contact the server.
 
 =item * L<IO::Socket::SSL> 2.0 or newer when the DSN sets C<ssl=1>
 
+=item * L<IO::Compress::Zstd> 2.0 or newer (optional, suggested) when C<compression=zstd> or C<< clickhouse_compression =E<gt> 'zstd' >> is requested
+
 =item * A ClickHouse HTTP endpoint
 
 =back
@@ -3227,11 +3287,23 @@ C<ssl_verify=0>. Client certificates are optional.
 
 =item compression
 
-Default on for remote hosts and off for loopback hosts (C<localhost>,
-C<127.0.0.0/8>, C<::1>), where gzip costs more CPU than it saves (0.02 had it
-on everywhere). When on, the driver sends C<Accept-Encoding: gzip> and gzips
-L</clickhouse_insert> bodies (streamed inserts use a level-1 deflate
-stream).
+Boolean or codec name: C<0>, C<1>, C<gzip>, or C<zstd> (case-insensitive).
+Defaults to C<0> (off) for loopback hosts (C<localhost>, C<127.0.0.0/8>,
+C<::1>), where compression costs more CPU than it saves, and C<1> (gzip)
+for remote hosts. When gzip is active, the driver sends
+C<Accept-Encoding: gzip> and gzips insert bodies. When C<zstd> is requested
+(including explicitly on loopback), the driver loads the optional
+L<IO::Compress::Zstd> and L<IO::Uncompress::UnZstd> modules at runtime,
+sends C<Accept-Encoding: zstd, gzip> (so servers that only support gzip can
+still compress responses), and compresses insert bodies with zstd (level 3).
+Over LAN or WAN links, zstd is typically much faster than gzip at a similar
+or better ratio for large bulk inserts and wide selects; loopback transfers
+remain uncompressed by default. If C<zstd> is requested when
+L<IO::Compress::Zstd> is not installed, C<connect> or the attribute store
+fails with a clear error suggesting C<compression=gzip> or C<compression=0>,
+and a failed runtime attribute change keeps the previous setting.
+C<< $dbh-E<gt>{clickhouse_compression} >> returns C<'zstd'> when zstd is
+active, and C<1> or C<0> otherwise.
 
 =item format
 
@@ -3517,8 +3589,9 @@ C<[err, errstr, state]>.
 L</clickhouse_insert> (0.10) writes C<TabSeparated> as one chunked HTTP
 request per call: rows are pulled from the array or coderef and written
 C<clickhouse_insert_chunk> rows (default 100000) per HTTP chunk, so memory
-stays flat however many rows the coderef yields. The body is gzipped
-(deflate level 1) when compression is on. C<clickhouse_insert_rows_per_request>
+stays flat however many rows the coderef yields. The body is compressed
+(gzip deflate level 1, or zstd level 3 when C<compression=zstd>) when
+compression is on. C<clickhouse_insert_rows_per_request>
 splits a call into several requests. Array, hash and boolean values are
 written as ClickHouse literals; C<undef> is C<NULL>. A C<die> inside the
 coderef aborts the request, and ClickHouse discards an incomplete body.
@@ -3670,7 +3743,8 @@ The differences that matter:
 
 =item * A streaming statement holds the connection.
 
-=item * RowBinary decoding of 64-bit integers (Int64, UInt64, DateTime64, Decimal64) needs a perl with 64-bit integers, and RowBinary decoding of C<DateTime>/C<DateTime64> in a non-UTC zone needs a host that can really convert to that zone: C<POSIX::tzset> (not available on Windows) and a C library that applies the zone. The driver checks this by converting a known winter and a known summer instant; a zone is used only if the clock moves. Named zones such as C<America/Chicago> need the system zoneinfo database, and POSIX TZ rule strings (for example C<CST6CDT,M3.2.0,M11.1.0>) are accepted as zone names but are ignored by some C libraries (Windows, Haiku). When any of these is missing, the statement is re-run as C<tsv> (or C<json>), where the server formats the values, so results stay correct at the cost of one extra round trip.
+=item * RowBinary decoding of 64-bit integers (Int64, UInt64, DateTime64, Decimal64) needs a perl with 64-bit integers, and RowBinary decoding of C<DateTime>/C<DateTime64> in a non-UTC zone needs a host that can really convert to that zone: C<POSIX::tzset> (not available on Windows) and a C library that applies the zone. The driver checks this by converting a known winter and a known summer instant and comparing the result against both UTC C<(0, 0)> and the host's fallback offsets for an unrecognized zone (probed once via C<No/Such_Zone>). Named zones such as C<America/Chicago> need the system zoneinfo database, and POSIX TZ rule strings (for example C<CST6CDT,M3.2.0,M11.1.0>) are ignored by some C libraries (Windows, Haiku, and Android Bionic, where unrecognized zones fall back to the device's non-UTC local timezone rather than UTC). When a zone cannot be distinguished from UTC or the host fallback pair, RowBinary declines and the statement is re-run as C<tsv> (or C<json>), where the server formats the values, so results stay correct at the cost of one extra round trip.
+
 
 =item * C<execute_array> chunks are durable as soon as each request succeeds.
 

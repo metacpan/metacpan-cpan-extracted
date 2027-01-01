@@ -45,6 +45,26 @@ do_for_pg {
         is($everyone[-1]->row('posts'),                                                          undef,                                                     "with no post row");
     }
 
+    # USERS WITH THEIR POSTS
+    {
+        my (@users, %posts_of);
+        for my $pair ($orm->handle('users')->left_join('posts')->order_by(['users.id', 'posts.id'])->all) {
+            my $user = $pair->row('users');
+            my $post = $pair->row('posts');    # undef for a user without posts
+            my $id   = $user->field('id');
+
+            push @users => $user unless $posts_of{$id};
+            $posts_of{$id} //= [];
+            push @{$posts_of{$id}} => $post if $post;
+        }
+
+        my $count = @{$posts_of{$users[0]->field('id')}};    # the number of posts of the first user
+
+        is([map { $_->field('name') } @users], ['Ann', 'Bob', 'Cy'], "each user once");
+        is($count,                             2,                    "with the posts of the first user");
+        is($posts_of{$id{Cy}},                 [],                   "and no posts for a user without any");
+    }
+
     # FILTERING, ORDERING, AND FIELDS
     {
         my @popular = $orm->handle('posts')->join('users')->where({
@@ -130,6 +150,20 @@ do_for_pg {
 
         is($referrer,                                 undef, "Ann was not referred");
         is($chain[1]->row('referrer')->field('name'), 'Ann', "Bob's referrer");
+    }
+
+    # JOINING THROUGH A THIRD TABLE
+    {
+        my ($post_id, $other_id) = map { $_->field('id') } $orm->handle('posts')->order_by('id')->all;
+        $orm->insert(comments => {post_id => $_->[0], user_id => $_->[1], body => 'Hi'}) for [$post_id, $bob], [$post_id, $ann], [$post_id, $bob], [$other_id, $ann];
+
+        my @commenters = map { $_->row('users') } $orm->handle('comments')
+            ->join('users', via => {user_id => 'id'})
+            ->where({'comments.post_id' => $post_id})
+            ->order_by('users.name')
+            ->all;    # one user for each comment on the post
+
+        is([map { $_->field('name') } @commenters], ['Ann', 'Bob', 'Bob'], "the users of the post's comments, one for each comment");
     }
 };
 

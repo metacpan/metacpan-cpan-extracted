@@ -67,7 +67,7 @@ diag( "failed: $@" ) unless($ok);
 
 # check query: policy parm
 $ok = eval {
-	(my $query = query($digest, '1.2.3.4.5')) || die 'error: ' . get_error . "\n";
+	(my $query = query($digest, undef, undef, '1.2.3.4.5')) || die 'error: ' . get_error . "\n";
 	my $dump = check_ts_query_info($query);
 	(scalar %{$dump} > 0) || die "dump failed\n";
 	(($dump->{version} == 1) && ($dump->{algo} eq 'sha256') && ($dump->{policy} eq '1.2.3.4.5') && ($dump->{nonce} ne 'unspecified') && ($dump->{cert} eq 'yes')) || 
@@ -80,15 +80,15 @@ diag( "failed: $@" ) unless($ok);
 
 # check query: nonce parm 
 $ok = eval {
-	(my $query = query($digest, undef, TS_NONONCE)) || die 'error: ' . get_error . "\n";
+	(my $query = query($digest, TS_NONCE)) || die 'error: ' . get_error . "\n";
 	my $dump = check_ts_query_info($query);
 	(scalar %{$dump} > 0) || die "dump failed\n";
-	(($dump->{version} == 1) && ($dump->{algo} eq 'sha256') && ($dump->{policy} eq 'unspecified') && ($dump->{nonce} eq 'unspecified') && ($dump->{cert} eq 'yes')) || 
+	(($dump->{version} == 1) && ($dump->{algo} eq 'sha256') && ($dump->{policy} eq 'unspecified') && ($dump->{nonce} ne 'unspecified') && ($dump->{cert} eq 'yes')) || 
    		die "on: wrong query content\n";
-	($query = query($digest, undef, TS_NONCE)) || die "on, result\n";
+	($query = query($digest, TS_NONONCE)) || die "on, result\n";
 	$dump = check_ts_query_info($query);
 	(scalar %{$dump} > 0) || die "dump failed\n";
-	(($dump->{version} == 1) && ($dump->{algo} eq 'sha256') && ($dump->{policy} eq 'unspecified') && ($dump->{nonce} ne 'unspecified') && ($dump->{cert} eq 'yes')) || 
+	(($dump->{version} == 1) && ($dump->{algo} eq 'sha256') && ($dump->{policy} eq 'unspecified') && ($dump->{nonce} eq 'unspecified') && ($dump->{cert} eq 'yes')) || 
    		die "off: wrong query content\n";
 	1;
 };
@@ -98,15 +98,15 @@ diag( "failed: $@" ) unless($ok);
 
 # check query: cert parm
 $ok = eval {
-	(my $query = query($digest, undef, undef, 0)) || die 'error: ' . get_error . "\n";
-	my $dump = check_ts_query_info($query);
-	(scalar %{$dump} > 0) || die "dump failed\n";
-	(($dump->{version} == 1) && ($dump->{algo} eq 'sha256') && ($dump->{policy} eq 'unspecified') && ($dump->{nonce} ne 'unspecified') && ($dump->{cert} eq 'no')) || 
-   		die "on: wrong query content\n";
-	($query = query($digest, undef, undef, 1)) || die "on, result\n";
+	(my $query = query($digest, undef, TS_CERTS)) || die 'error: ' . get_error . "\n";
 	my $dump = check_ts_query_info($query);
 	(scalar %{$dump} > 0) || die "dump failed\n";
 	(($dump->{version} == 1) && ($dump->{algo} eq 'sha256') && ($dump->{policy} eq 'unspecified') && ($dump->{nonce} ne 'unspecified') && ($dump->{cert} eq 'yes')) || 
+   		die "on: wrong query content\n";
+	($query = query($digest, undef, TS_NOCERTS)) || die "on, result\n";
+	my $dump = check_ts_query_info($query);
+	(scalar %{$dump} > 0) || die "dump failed\n";
+	(($dump->{version} == 1) && ($dump->{algo} eq 'sha256') && ($dump->{policy} eq 'unspecified') && ($dump->{nonce} ne 'unspecified') && ($dump->{cert} eq 'no')) || 
    		die "off: wrong query content\n";
 	1;
 };

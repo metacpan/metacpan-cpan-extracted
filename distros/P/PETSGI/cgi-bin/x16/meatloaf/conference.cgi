@@ -47,5 +47,6 @@ PETSGI->run(
         target => PETSGI::Target::X16->new,
         root => $ENV{PETSGI_ROOT} || "$base/conference/x16",
         template => "$base/server/conference/about.txt",
+        ($ENV{PETSGI_IEC_CACHE} ? (cache=>$ENV{PETSGI_IEC_CACHE},cache_max_entries=>1024):()),
     ),
 );

@@ -1,3 +1,23 @@
+0.006     2026-12-31 22:39:13-08:00 America/Los_Angeles
+
+    - Support Windows, with Atomic::Pipe 0.039 or newer.
+
+0.005     2026-12-31 17:15:12-08:00 America/Los_Angeles
+
+    - Messages are no longer lost or damaged when a signal handler reads through the same object that the main program is reading from.
+    - A read or write no longer crashes or loses the message when a signal handler drops the last reference to the pipe object.
+    - If a signal handler closes the pipe during a write, the write now dies. The rest of the message could go into the next file that the program opened.
+    - If a signal handler forks during a write, the child no longer sends the message of its parent again, and it can send messages of its own.
+    - If a SIGPIPE handler dies because the reader is gone, an eval around the write now catches the error. Before, the handler only ran after that eval.
+    - After a write died because the pipe is in an invalid state, later writes die with the same error. Before, they went on.
+    - write_message() and write_burst() ignore extra arguments, and write_burst() without data dies with its own error text. Both died with a "Usage:" line.
+    - Writing after close() dies with a text that says that the pipe is closed, and the errors about mixed data mode name the method to use instead.
+    - A long line that arrives in many pieces, or that holds many \x0E bytes, is read much faster. Before, the reader searched the whole line for a line end again each time.
+    - Reading bursts and short messages in mixed data mode takes about 25% less CPU time, and reading lines about 10%.
+    - Support the no_read option of get_line_burst_or_data().
+    - Writing short messages and bursts takes 5% to 10% less CPU time. Output that a non-blocking writer queues while the pipe is full takes more.
+    - fill_buffer() is now in C. A read that brings only one line, or finds the pipe empty, takes about 60% less CPU time.
+
 0.004     2026-12-27 10:53:30-08:00 America/Los_Angeles
 
     - Require Atomic::Pipe 0.036.

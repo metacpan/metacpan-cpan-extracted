@@ -105,6 +105,44 @@ do_for_all_dbs {
             is($name_of->($id), 'fixed', "and the write is there");
         };
 
+        # Row data that is not canonical keeps its values when a missing field is read, and the new value joins them. The
+        # row cache may hold the same hash in an older level.
+        subtest "$lookup: a missing field read in a transaction that rolls back" => sub {
+            my %write = (
+                'the ORM' => sub { $orm->handle('people')->where({id => $id})->update({note => 'during'}) },
+                'own SQL' => sub { $dbh->do("UPDATE people SET note = 'during' WHERE id = $id") },
+            );
+            for my $case (map { my $how = $_; map { [$how, $_] } $savepoints ? (0, 1) : 0 } sort keys %write) {
+                my ($how, $nested) = @$case;
+                $orm->insert(people => {id => ++$id, name => 'part', note => 'before'});
+                my $where = ($nested ? 'in a savepoint' : 'in a transaction') . " that $how wrote in";
+                my $outer = $nested ? $orm->txn : undef;
+                my $row   = $orm->handle('people')->fields([qw/id name/])->where({id => $id})->one;
+                $orm->txn(sub {
+                    $write{$how}->();
+                    is($row->field('note'), 'during', "A missing field read $where has the value that was written there");
+                    $_[0]->rollback;
+                });
+                is($orm->find(people => $id)->field('note'), 'before', "After the rollback find() gives the stored value");
+                ok($orm->find(people => $id)->is_canon, "in a canonical row");
+                ok(!$row->is_canon,                     "The row that read the field is not canonical");
+                like(dies { $row->update({name => 'x'}) }, $blocked, "and cannot write");
+                is($row->refresh->field('note'), 'before', "until refresh(), which reads the value from before");
+                ok(lives { $row->update({name => 'fixed'}) }, "after which the row writes");
+                $outer->commit if $outer;
+                is($name_of->($id), 'fixed', "and the write is there");
+            }
+        };
+
+        subtest "$lookup: a missing field read in a transaction that commits" => sub {
+            $orm->insert(people => {id => ++$id, name => 'part', note => 'before'});
+            my $row = $orm->handle('people')->fields([qw/id name/])->where({id => $id})->one;
+            $orm->txn(sub { is($row->field('note'), 'before', "A row from before the transaction reads a missing field in it") });
+            ok($row->is_canon,                              "and is canonical after the commit");
+            ok(lives { $row->update({name => 'written'}) }, "so it can write");
+            is($name_of->($id), 'written', "and the write is there");
+        };
+
         # A level that stored a hash and then dropped it still makes it rolled_back. cas_update() passes
         # enforce_canon => 0, so only the rolled-back refusal stops it.
         subtest "$lookup: hashes a level dropped" => sub {

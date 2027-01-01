@@ -62,7 +62,7 @@ do_for_all_dbs {
                 ok((!grep { !$_->field('id') } @many), "$t: each with its generated key");
             }
             else {
-                like(dies { my $rows = $orm->insert_many($t => [{name => 'b'}]) }, qr/can return its rows only through RETURNING: a row does not give the primary key field 'id'/, "$t: insert_many cannot return generated keys without RETURNING");
+                like(dies { my $rows = $orm->insert_many($t => [{name => 'b'}]) }, qr/can return its rows only through RETURNING: a row has no value for the primary key field 'id'/, "$t: insert_many cannot return generated keys without RETURNING");
             }
 
             $orm->clear_cache;

@@ -41,18 +41,18 @@ WriteMakefile(
             },
         },
         provides       => {
-            q{DBD::ClickHouse}         => { file => q{lib/DBD/ClickHouse.pm},         version => q{0.14} },
-            q{DBD::ClickHouse::dr}     => { file => q{lib/DBD/ClickHouse.pm},         version => q{0.14} },
-            q{DBD::ClickHouse::db}     => { file => q{lib/DBD/ClickHouse.pm},         version => q{0.14} },
-            q{DBD::ClickHouse::st}     => { file => q{lib/DBD/ClickHouse.pm},         version => q{0.14} },
-            q{DBD::ClickHouse::Format} => { file => q{lib/DBD/ClickHouse/Format.pm},  version => q{0.14} },
-            q{DBD::ClickHouse::HTTP}   => { file => q{lib/DBD/ClickHouse/HTTP.pm},    version => q{0.14} },
-            q{DBD::ClickHouse::Parser} => { file => q{lib/DBD/ClickHouse/Parser.pm},  version => q{0.14} },
-            q{DBD::ClickHouse::Types}  => { file => q{lib/DBD/ClickHouse/Types.pm},   version => q{0.14} },
+            q{DBD::ClickHouse}         => { file => q{lib/DBD/ClickHouse.pm},         version => q{0.15} },
+            q{DBD::ClickHouse::dr}     => { file => q{lib/DBD/ClickHouse.pm},         version => q{0.15} },
+            q{DBD::ClickHouse::db}     => { file => q{lib/DBD/ClickHouse.pm},         version => q{0.15} },
+            q{DBD::ClickHouse::st}     => { file => q{lib/DBD/ClickHouse.pm},         version => q{0.15} },
+            q{DBD::ClickHouse::Format} => { file => q{lib/DBD/ClickHouse/Format.pm},  version => q{0.15} },
+            q{DBD::ClickHouse::HTTP}   => { file => q{lib/DBD/ClickHouse/HTTP.pm},    version => q{0.15} },
+            q{DBD::ClickHouse::Parser} => { file => q{lib/DBD/ClickHouse/Parser.pm},  version => q{0.15} },
+            q{DBD::ClickHouse::Types}  => { file => q{lib/DBD/ClickHouse/Types.pm},   version => q{0.15} },
         },
         # Internal helper classes inside HTTP.pm (no $VERSION of their own).
         no_index       => {
-            package => [qw(DBD::ClickHouse::HTTP::Error DBD::ClickHouse::HTTP::Stream)],
+            package => [qw(DBD::ClickHouse::HTTP::Error DBD::ClickHouse::HTTP::Stream DBD::ClickHouse::HTTP::PullFH)],
         },
         prereqs        => {
             runtime => {
@@ -60,6 +60,9 @@ WriteMakefile(
                     'Cpanel::JSON::XS' => '4.0',
                     'JSON::XS'         => '4.0',
                     'IO::Socket::SSL'  => '2.0',
+                },
+                suggests => {
+                    'IO::Compress::Zstd' => '2.0',
                 },
             },
         },

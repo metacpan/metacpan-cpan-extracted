@@ -1,13 +1,15 @@
-# $Id: Summary.pm,v 2018.1 2018/05/11 18:33:03 jleffler Exp $
+#!/usr/bin/env perl
 #
-# Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
+# vim: set ts=4 sw=4 et:
 #
-# This driver summary is for DBD::Informix
+# File:        Summary.pm
+# Description: Driver summary for DBD::Informix
 #
 # Copyright 1999-2000 Tim Bunce and Jonathan Leffler.
 # Copyright 2000      Informix Software Inc.
 # Copyright 2002      IBM
 # Copyright 2014-2018 Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 #
 # You may distribute under the terms of either the GNU General Public
 # License or the Artistic License, as specified in the Perl README file.
@@ -18,8 +20,9 @@
     use warnings;
     use vars qw( $VERSION );
 
-    $VERSION = "2018.1031";
-    $VERSION = "0.97002" if ($VERSION =~ m%[:]VERSION[:]%);
+
+    our $VERSION = '2026.1231';
+    $VERSION = '2020.0101' if ($VERSION =~ m%[:]VERSION[:]%);
 
     1;
 }
@@ -42,14 +45,14 @@ This file is an updated version of the information about DBD::Informix in the DB
 
 =head2 Driver Version
 
-DBD::Informix (Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31))
+DBD::Informix version 2026.1231
 
 =head2 Feature Summary
 
   Transactions                           Yes, if enabled when database was created
   Locking                                Yes, implicit and explicit
   Table joins                            Yes, inner and outer
-  LONG/LOB data types                    Yes, upto 2GB
+  LONG/LOB data types                    Yes, up to 2GiB
   Statement handle attributes available  After prepare()
   Placeholders                           Yes, "?" (native)
   Stored procedures                      Yes
@@ -66,7 +69,6 @@ DBD::Informix (Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-
 
 The driver author is Jonathan Leffler.  He can be contacted via the
 I<dbi-users> mailing list.
-
 
 =head2 Supported Database Versions and Options
 

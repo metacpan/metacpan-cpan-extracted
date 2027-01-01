@@ -6,7 +6,7 @@ use warnings;
 use Carp qw(croak);
 use Exporter 'import';
 
-our $VERSION = '0.008';
+our $VERSION = '0.009';
 
 our @EXPORT_OK = qw(
     profile_linear

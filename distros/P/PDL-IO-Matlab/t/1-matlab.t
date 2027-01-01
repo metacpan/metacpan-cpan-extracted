@@ -64,6 +64,20 @@ END { unlink 'tst.mat' }
 is_pdl $x,zeroes(10), 'matlab_read matlab_write 1';
 is_pdl $y,ones(5), 'matlab_read matlab_write 2';
 
+for my $format ('MAT5', PDL::IO::Matlab::_have_hdf5() ? 'MAT73' : ()) {
+  my $x = sequence(3,4);
+  for (['slice', sub { $x->slice('1:2,-1:0:-2') }], ['transpose', sub { $x->transpose }],
+      ['index', sub { $x->flat->index(indx(7,2)) }]) {
+    my ($label, $sub) = @$_;
+    matlab_write('tst.mat', $format, $sub->());
+    is_pdl scalar(matlab_read('tst.mat')), $sub->()->copy, "$format write $label";
+  }
+  for my $onedw (0..2) {
+    matlab_write('tst.mat', $format, pdl(5), {onedw=>$onedw});
+    is_pdl scalar(matlab_read('tst.mat', {onedr=>0})), pdl([[5]]), "$format write 0-dim, onedw=>$onedw";
+  }
+}
+
 my @type_values = (
   [sbyte, -128, 127], [byte, 1, 200], [short, -32768, 32767], [ushort, 1, 65535],
   [long, -2147483648, 2147483647], [ulong, 1, 4294967295],
@@ -77,25 +91,23 @@ for my $format ('MAT5', PDL::IO::Matlab::_have_hdf5() ? 'MAT73' : ()) {
     matlab_write('tst.mat', $format, $in);
     is_pdl scalar(matlab_read('tst.mat')), $in, "$format $type round trip";
   }
+  for my $type (cfloat, cdouble) {
+    my $in = (sequence(2,3,4) - 0.5 + i() * (sequence(2,3,4) * 0.25 - 100))->convert($type);
+    for my $compress (0,1) {
+      matlab_write('tst.mat', $format, $in, {compress=>$compress});
+      is_pdl scalar(matlab_read('tst.mat')), $in, "$format $type round trip, compress=>$compress";
+    }
+    matlab_write('tst.mat', $format, ones($type, 2));
+    is_pdl scalar(matlab_read('tst.mat')), ones($type, 2), "$format $type imaginary part 0 is still complex";
+    next if $format eq 'MAT73'; # libmatio does not store that an empty array is complex
+    matlab_write('tst.mat', $format, zeroes($type, 0,3));
+    is_pdl scalar(matlab_read('tst.mat')), zeroes($type, 0,3), "$format $type empty";
+  }
 }
-eval { matlab_write('tst.mat', cdouble(1,2)) };
+eval { matlab_write('tst.mat', cldouble(1,2)) };
 like $@, qr/No matlab class/, 'unsupported type throws';
 eval { matlab_write('tst.mat', indx(1,2)) };
 like $@, qr/indx.*convert/, 'indx throws';
-
-{ # a file with all sorts of variables
-  my $mat = PDL::IO::Matlab->new('matio-1.5.30/test/datasets/matio_test_cases_compressed_le.mat', '<');
-  my %errors;
-  while (1) {
-    my ($err) = eval { $mat->read_next };
-    if ($@) { $errors{$1}++ if $@ =~ /matvar_to_pdl: (.*?)\.? at /; next }
-    last if $err;
-  }
-  $mat->close;
-  ok $errors{'Complex matlab variables not supported'}, 'reading complex throws';
-  ok $errors{"No pdl data type corresponding to matlab data class '$_'"}, "reading $_ throws"
-    for 'Structure', 'Cell Array', 'Character Array', 'Sparse Array';
-}
 
 if (PDL::IO::Matlab::_have_hdf5()) {
   matlab_write('tst.mat', 'MAT73', zeroes(10));

@@ -3,12 +3,12 @@ abstract: 'Check Perl with Perl::Critic, faster, and with the same results'
 author:
   - 'George S. Baugh <george@troglodyne.net>'
 build_requires:
+  Capture::Tiny: '0'
   File::Spec: '0'
   File::Temp: '0'
-  IO::File: '0'
+  FindBin::libs: '0'
   IO::Handle: '0'
   IPC::Open3: '0'
-  Perl::Critic: '0'
   Symbol: '0'
   Test2::Plugin::NoWarnings: '0'
   Test2::V1: '0'
@@ -31,37 +31,73 @@ no_index:
 provides:
   App::fperlcritic:
     file: lib/App/fperlcritic.pm
-    version: '0.005'
+    version: '0.006'
+  App::fperlcritic::Client:
+    file: lib/App/fperlcritic/Client.pm
+    version: '0.006'
+  App::fperlcritic::Command:
+    file: lib/App/fperlcritic/Command.pm
+    version: '0.006'
+  App::fperlcritic::Cost:
+    file: lib/App/fperlcritic/Cost.pm
+    version: '0.006'
   App::fperlcritic::Index:
     file: lib/App/fperlcritic/Index.pm
-    version: '0.005'
+    version: '0.006'
   App::fperlcritic::Isolated:
     file: lib/App/fperlcritic/Isolated.pm
-    version: '0.005'
+    version: '0.006'
   App::fperlcritic::Runner:
     file: lib/App/fperlcritic/Runner.pm
-    version: '0.005'
+    version: '0.006'
+  App::fperlcritic::Server:
+    file: lib/App/fperlcritic/Server.pm
+    version: '0.006'
   App::fperlcritic::Worker:
     file: lib/App/fperlcritic/Worker.pm
-    version: '0.005'
+    version: '0.006'
 requires:
   Class::Method::Modifiers: '0'
   Cpanel::JSON::XS: '0'
+  Cwd: '0'
+  Encode: '0'
+  File::Basename: '0'
+  File::Path: '0'
+  File::Slurper: '0'
+  File::Slurper::Temp: '0'
+  File::Spec: '0'
+  Getopt::Long: '0'
   Hash::Util::FieldHash: '0'
+  IO::Compress::Gzip: '0'
+  IO::File: '0'
   IO::Pipe: '0'
+  IO::Select: '0'
+  IO::Socket::UNIX: '0'
+  IO::Uncompress::Gunzip: '0'
   List::Util: '0'
   MCE: '0'
   MCE::Util: '0'
+  Net::Server::Proto::UNIX: '0'
+  Net::Server::SS::PreFork: '0'
   POSIX: '0'
   PPI: '0'
+  PPI::Document: '0'
+  Perl::Critic: '0'
+  Perl::Critic::Command: '0'
   Perl::Critic::Distribution: '0'
   Perl::Critic::Document: '0'
+  Perl::Critic::Utils: '0'
   Perl::Critic::Violation: '0'
+  Readonly: '0'
   Scalar::Util: '0'
   Sereal::Decoder: '3.015'
   Sereal::Encoder: '3.015'
+  Server::Starter: '0'
+  Socket: '0'
+  Term::ANSIColor: '0'
   Time::HiRes: '0'
   autovivification: '0'
+  parent: '0'
   perl: '5.014'
   re: '0'
   strict: '0'
@@ -70,7 +106,7 @@ resources:
   bugtracker: https://github.com/Troglodyne-Internet-Widgets/app-fperlcritic/issues
   homepage: https://github.com/Troglodyne-Internet-Widgets/app-fperlcritic
   repository: https://github.com/Troglodyne-Internet-Widgets/app-fperlcritic.git
-version: '0.005'
+version: '0.006'
 x_contributors:
   - 'troglodyne-robot <trogbot@troglodyne.net>'
 x_generated_by_perl: v5.44.0

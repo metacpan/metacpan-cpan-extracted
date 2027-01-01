@@ -2,6 +2,8 @@ package WWW::MailboxOrg::API::Validate;
 
 # ABSTRACT: Validation API
 
+our $VERSION = '0.101';
+
 use Moo;
 with 'WWW::MailboxOrg::Role::API';
 use Params::ValidationCompiler qw( validation_for );
@@ -43,7 +45,7 @@ WWW::MailboxOrg::API::Validate - Validation API
 
 =head1 VERSION
 
-version 0.100
+version 0.101
 
 =head2 email
 
@@ -55,7 +57,7 @@ Validate an email address. Required: C<email>.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-www-mailboxorg/issues>.
 
 =head2 IRC

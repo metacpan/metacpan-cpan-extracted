@@ -37,18 +37,16 @@ my %WriteMakefileArgs = (
     "Errno" => 0,
     "Fcntl" => 0,
     "IO::Handle" => "1.27",
-    "List::Util" => "1.44",
+    "List::Util" => 0,
     "POSIX" => 0,
-    "Scalar::Util" => 0,
     "Socket" => 0,
     "Time::HiRes" => 0,
-    "bytes" => 0,
     "constant" => 0
   },
   "TEST_REQUIRES" => {
     "Test2::V0" => "0.000127"
   },
-  "VERSION" => "0.037",
+  "VERSION" => "0.039",
   "test" => {
     "TESTS" => "t/shared/*.t"
   }
@@ -59,13 +57,11 @@ my %FallbackPrereqs = (
   "Errno" => 0,
   "Fcntl" => 0,
   "IO::Handle" => "1.27",
-  "List::Util" => "1.44",
+  "List::Util" => 0,
   "POSIX" => 0,
-  "Scalar::Util" => 0,
   "Socket" => 0,
   "Test2::V0" => "0.000127",
   "Time::HiRes" => 0,
-  "bytes" => 0,
   "constant" => 0
 );
 

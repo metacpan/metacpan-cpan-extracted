@@ -1,8 +1,6 @@
 Frequently Asked Questions about IBM Informix Database Driver for Perl DBI
 ==========================================================================
 
-Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
-
 --------------------------------------------------------------------------
 
 WHAT IS THE DIFFERENCE BETWEEN IBM INFORMIX DATABASE DRIVER FOR PERL DBI
@@ -177,11 +175,11 @@ product information.
 In 1998, Informix renamed the following products:
     Informix Dynamic Server (IDS)  7.3
     Informix Dynamic Server with Universal Data Option (IDS/UDO) 9.1x
-    Informix Dynamic Server with Advanced Decision Support Option 
+    Informix Dynamic Server with Advanced Decision Support Option
       (IDS/ADSO) 8.x
     Informix Dynamic Server with Extended Parallel Option (IDS/XPO) 8.x
 
-In July 1999, the new Informix Internet Foundation.2000 products were 
+In July 1999, the new Informix Internet Foundation.2000 products were
 released and included:
     Informix Dynamic Server.2000 (IDS.2000) 9.2x
     Informix Internet Foundation.2000 (IIF.2000) 9.2x
@@ -429,4 +427,5 @@ what 'uname -n' gives is what you need for the local machine.
 Jonathan Leffler
 Informix Database Engineering, HCL.
 
-@(#)$Id: FAQ,v 2018.1 2018/05/11 22:06:21 jleffler Exp $
+# Copyright 2000-2018 Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.

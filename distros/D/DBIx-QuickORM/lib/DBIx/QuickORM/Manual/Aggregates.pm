@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Aggregates;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 =pod
 
@@ -29,8 +29,6 @@ documentation uses.
     my $mine  = $orm->handle('posts')->where({user_id => $ann_id})->count;    # SELECT COUNT(*) with the WHERE clause
 
 =head1 GROUPING
-
-    use DBIx::QuickORM::Value qw/sql/;
 
     my @per_user = $orm->handle('posts')
         ->group_by('user_id')
@@ -84,6 +82,8 @@ Aggregate rows have no primary key, so C<update()>, C<delete()>, and C<refresh()
 
 =head1 HAVING
 
+    use DBIx::QuickORM::Value qw/sql/;
+
     my @busy = $orm->handle('posts')
         ->where({views => {'>' => 0}})    # filters rows, before grouping
         ->group_by('user_id')
@@ -99,9 +99,10 @@ Aggregate rows have no primary key, so C<update()>, C<delete()>, and C<refresh()
         ->having({user_id => {'>' => 1}})    # filter on a grouped field
         ->all;
 
-    my @two = $orm->handle('posts')
+    # your own SQL, with a bound value: the users whose posts are all published
+    my @done = $orm->handle('posts')
         ->group_by('user_id')
-        ->having(sql('COUNT(*) > ?', 1))    # your own SQL, with binds
+        ->having(sql('MIN(status) = ?', 'published'))
         ->all;
 
 B<NOTES:>
@@ -118,7 +119,7 @@ You can name a computed field in C<having()> on every database. Where the databa
 
 =item 3.
 
-SQLite sends binds as text, which never equals a count. Write the number into the SQL, for example C<< having({posts => {'>' => \'1'}}) >>, or cast it (L<DBIx::QuickORM::Manual::Dialects/"SQL YOU WRITE">).
+On SQLite, a number that you bind does not compare correctly with SQL that you write yourself. The condition then matches every group or no group. Add a cast to the field or to the condition: C<< posts => sql('CAST(COUNT(*) AS INTEGER)') >>, or C<< having(sql('COUNT(*) > CAST(? AS INTEGER)', 1)) >> (L<DBIx::QuickORM::Manual::Dialects/"Numbers on SQLite">). A field spec such as C<< [count => '*'] >> needs no cast. C<MIN> and C<MAX> of a field that a view or your own SQL computes do need one: C<< top => sql('CAST(MAX(n) AS INTEGER)') >>.
 
 =back
 
@@ -131,8 +132,8 @@ SQLite sends binds as text, which never equals a count. Write the number into th
             posts   => [count => '*'],                  # COUNT(*)
             titles  => sql('COUNT(DISTINCT title)'),    # any SQL, with no type or foreign key
             chars   => \'SUM(LENGTH(title))',           # short for sql(...)
-            top     => [max => 'views'],                # min and max keep the field's type and key
-            views   => [sum => 'views'],                # other functions keep neither
+            top     => [max => 'views'],                # min() and max() keep the field's type and foreign key
+            views   => [sum => 'views'],                # other functions keep no type and no foreign key
 
             # declare a foreign key on a computed field
             latest => {
@@ -167,7 +168,7 @@ C<group_by()> takes field names only.
         total  => [count => '*'],
     })->only;
 
-    my $year = $signups->field('newest')->datetime_ref->year;    # MAX kept created's type
+    my $year = $signups->field('newest')->datetime_ref->year;    # a DateTime, since max() keeps the type of the field
     my $text = $signups->raw_field('newest');                    # the value as fetched
 
     my $span = $orm->handle('users')->fields({
@@ -200,13 +201,13 @@ C<date_trunc()> is a PostgreSQL function. Other databases have their own functio
 
 =head1 LIKE_AGGREGATES
 
-C<min()> and C<max()> return one of the values they were given, so their
-result is still a value of the field. The ORM keeps the field's type and
-single-field foreign keys for them, and a C<created> timestamp comes back as
-a DateTime. Other aggregate functions, such as C<count()> and C<sum()>, make
-a new value that gets no type. The C<like_aggregates> option adds more
-functions that return one of their inputs, and the ORM keeps the type and
-foreign keys for those too.
+If your database has a function that returns one of its input values, such as
+C<any_value()>, list it in C<like_aggregates>. The ORM then keeps the type and
+the single-field foreign keys of the field for the result, as it does for
+C<min()> and C<max()>.
+
+For example, the C<max()> of C<created> is a DateTime. The results of other
+functions, such as C<count()> and C<sum()>, have no type.
 
     my $orm = DBIx::QuickORM->new(
         credentials     => \%credentials,
@@ -222,7 +223,7 @@ foreign keys for those too.
         ->order_by('name')
         ->all;
 
-    my $year = $by_name[0]->field('joined')->datetime_ref->year;    # a DateTime, since any_value keeps created's type
+    my $year = $by_name[0]->field('joined')->datetime_ref->year;    # a DateTime, since any_value() keeps the type of the field
 
 =head1 AGGREGATES OVER A JOIN
 
@@ -253,19 +254,16 @@ Fields are named C<table.field>, as on any join (L<DBIx::QuickORM::Manual::Joins
 
 =back
 
-=head1 HASHREFS
+=head1 HASHREFS AND YOUR OWN CLASS
 
-    my @data = $orm->handle('posts')->group_by('user_id')->data_only->all;
+To read the groups as hashrefs, call C<data_only()> on the handle:
 
-B<NOTES:>
+    my @data = $orm->handle('posts')->group_by('user_id')->data_only->all;    # {user_id => 1}, ...
 
-=over 4
-
-=item 1.
-
-If you call C<row_class()> on the handle, your class replaces L<DBIx::QuickORM::AggregateRow> (L<DBIx::QuickORM::Manual::RowClasses>).
-
-=back
+For objects of your own class instead of L<DBIx::QuickORM::AggregateRow>, call
+C<row_class()> on the handle (L<DBIx::QuickORM::Manual::RowClasses>). To add
+methods and keep the types and foreign keys of the fields, inherit from
+L<DBIx::QuickORM::AggregateRow>.
 
 =cut
 

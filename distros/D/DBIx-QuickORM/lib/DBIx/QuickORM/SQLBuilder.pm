@@ -2,7 +2,7 @@ package DBIx::QuickORM::SQLBuilder;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak/;
 
@@ -76,7 +76,7 @@ B<NOTES:>
 
 =item 1.
 
-Each method croaks if the request has a key it does not know.
+Each method croaks if the request has an unknown key.
 
 =item 2.
 
@@ -155,7 +155,7 @@ B<NOTES:>
 
 =item 1.
 
-If C<offset> is given without C<limit>, the limit is the largest 64-bit integer, since some databases take an C<OFFSET> only after a C<LIMIT>.
+If C<offset> is given without C<limit>, the clause comes from C<limit_sql()> on the dialect. On Oracle, SQL Server, and Firebird, the clause has no limit. With the Generic dialect, it depends on the dialect's C<limit> option. On every other database, the limit is the largest signed 64-bit integer, because some databases accept C<OFFSET> only after C<LIMIT>.
 
 =item 2.
 
@@ -334,7 +334,7 @@ B<NOTES:>
 
 =item 1.
 
-If a side is wholly literal SQL (a string, an C<sql()> marker, or C<< \[...] >>), it is wrapped in parentheses.
+If a side is wholly literal SQL (a string, an C<sql()> marker, C<\"..."> or C<< \[...] >>), it is wrapped in parentheses.
 
 =item 2.
 
@@ -361,12 +361,24 @@ sub select {
     }
 
     my ($fields, $field_binds) = $self->_fields($dialect, $request{fields});
-    my $computed = $self->_having_computed($dialect, @request{qw/fields having/});
-    my ($sql, $binds) = $self->_from("SELECT $fields FROM", $source, $dialect, (map { ($_ => $request{$_}) } qw/where where_builders arrays_as group_by having order_by/), computed => $computed, ordered => \my $ordered);
+    my ($sql,    $binds)       = $self->_from("SELECT $fields FROM", $source, $dialect, %request);
     unshift @$binds => @$field_binds;
 
+    $sql .= ' GROUP BY ' . join(', ' => map { $self->_name($dialect, $_) } @{$request{group_by}}) if $request{group_by};
+
+    if (defined $request{having}) {
+        my $computed = $self->_having_computed($source, $dialect, @request{qw/fields having/});
+        my ($having, @having_binds) = $self->having_sql($dialect, $request{having}, computed => $computed, arrays_as => $self->_arrays_as($request{arrays_as}));
+        $sql .= " $having" if length $having;
+        push @$binds => @having_binds;
+    }
+
+    my ($order, @order_binds) = defined($request{order_by}) ? $self->order_by_sql($dialect, $request{order_by}) : ('');
+    $sql .= " $order" if length $order;
+    push @$binds => @order_binds;
+
     my ($limit, $offset) = map { $self->_count_arg($_, $request{$_}) } qw/limit offset/;
-    $sql .= ' ' . $dialect->limit_sql($limit, $offset, $ordered) if defined($limit) || defined($offset);
+    $sql .= ' ' . $dialect->limit_sql($limit, $offset, length($order) ? 1 : 0) if defined($limit) || defined($offset);
 
     return ($sql, $binds);
 }
@@ -450,7 +462,7 @@ $having - Required: The request's C<having>.
 
 =over 4
 
-=item * computed => \%computed - A hashref of computed field names to C<[$sql, @binds]> when the dialect cannot use an alias in C<HAVING>, and undef when it can or the request has no computed fields. Write a computed field's SQL wherever C<$having> names that field. Each of those binds is C<[undef, $value]>.
+=item * computed => \%computed - Undef when C<$having> can use the names of computed fields, or when the request has no computed fields. Otherwise it is a hashref of computed field names to C<[$sql, @binds]>. Wherever C<$having> uses a computed field, write the SQL in place of the name. Each of those binds is C<[undef, $value]>.
 
 =item * arrays_as => $as - The request's C<arrays_as>: C<'in'> (the default) or C<'or'>.
 
@@ -458,8 +470,9 @@ $having - Required: The request's C<having>.
 
 =item ($sql, @binds) = $builder->order_by_sql($dialect, $order)
 
-Returns the C<ORDER BY> clause for the request's C<order_by>. When it returns
-an empty string, C<limit_sql()> on the dialect is told the query has no order.
+Returns the C<ORDER BY> clause for the request's C<order_by>. If it returns an
+empty string, the builder passes a false C<$ordered> to C<limit_sql()> on the
+dialect.
 
 B<Arguments:>
 
@@ -493,7 +506,7 @@ sub _check {
     my $self = shift;
     my ($method, $known, $request) = @_;
     my @unknown = sort grep { !$known->{$_} } keys %$request;
-    croak "Unknown request key(s) for $method(): " . join(', ' => @unknown) if @unknown;
+    croak "Unknown request key(s) for $method(): " . join(', ' => @unknown) . ". The keys are: " . join(', ' => sort keys %$known) if @unknown;
 }
 
 sub _arrays_as {
@@ -506,23 +519,10 @@ sub _arrays_as {
 
 sub _from {
     my $self = shift;
-    my ($prefix, $source, $dialect, %clauses) = @_;
-
-    my $arrays_as = $self->_arrays_as($clauses{arrays_as});
-    my ($from, $from_binds)   = $source->from_sql($dialect);
-    my ($where, $where_binds) = $self->_where_clause($source, $dialect, @clauses{qw/where where_builders/}, $arrays_as);
-    my $sql = "$prefix $from$where";
-
-    $sql .= ' GROUP BY ' . join(', ' => map { $self->_name($dialect, $_) } @{$clauses{group_by}}) if $clauses{group_by};
-
-    my ($having, @having_binds) = defined($clauses{having})   ? $self->having_sql($dialect, $clauses{having}, computed => $clauses{computed}, arrays_as => $arrays_as) : ('');
-    my ($order,  @order_binds)  = defined($clauses{order_by}) ? $self->order_by_sql($dialect, $clauses{order_by})                                                      : ('');
-    ${$clauses{ordered}} = length($order) ? 1 : 0 if $clauses{ordered};
-
-    $sql .= " $having" if length $having;
-    $sql .= " $order"  if length $order;
-
-    return ($sql, [@$from_binds, @$where_binds, @having_binds, @order_binds]);
+    my ($prefix, $source, $dialect, %request) = @_;
+    my ($from, $from_binds)                   = $source->from_sql($dialect);
+    my ($where, $where_binds)                 = $self->_where_clause($source, $dialect, @request{qw/where where_builders/}, $self->_arrays_as($request{arrays_as}));
+    return ("$prefix $from$where", [@$from_binds, @$where_binds]);
 }
 
 my @DEFAULT_CHAIN = ('DBIx::QuickORM::WhereBuilder::SQLAbstract');
@@ -549,13 +549,21 @@ sub _fields {
 
     # Handles send the same few field lists again and again, so each list is quoted once per dialect and quote
     # character. The cache grows with each distinct list and has no cap.
+    my @key = (ref($dialect) || $dialect, $dialect->quote_char);
     if (ref($fields) eq 'ARRAY') {
-        my $key = join "\0" => (ref($dialect) || $dialect), $dialect->quote_char, @$fields;
+        my $key = join "\0" => @key, @$fields;
         return ($self->{+FIELD_LISTS}->{$key} //= join(', ' => map { $self->_name($dialect, $_) } @$fields), []);
     }
 
+    # A join sends {label => name}. The empty string keeps its key apart from the key of an arrayref.
+    my @names = sort keys %$fields;
+    if (!grep { ref } values %$fields) {
+        my $key = join "\0" => @key, '', map { ($_, $fields->{$_}) } @names;
+        return ($self->{+FIELD_LISTS}->{$key} //= join(', ' => map { $self->_name($dialect, $fields->{$_}) . ' AS ' . $dialect->quote_identifier($_) } @names), []);
+    }
+
     my (@sql, @binds);
-    for my $name (sort keys %$fields) {
+    for my $name (@names) {
         my ($sql, @expr_binds) = $self->_expr($dialect, $fields->{$name});
         push @sql   => "$sql AS " . $dialect->quote_identifier($name);
         push @binds => @expr_binds;
@@ -572,15 +580,27 @@ sub _expr {
     return ($self->_name($dialect, $expr));
 }
 
+# Functions that return a number whatever they are given
+my %NUMERIC = map { $_ => 1 } qw/COUNT SUM AVG TOTAL/;
+
 sub _having_computed {
     my $self = shift;
-    my ($dialect, $fields, $having) = @_;
+    my ($source, $dialect, $fields, $having) = @_;
     return undef unless defined($having) && ref($fields) eq 'HASH' && %$fields;
     return undef if $dialect->having_uses_alias;
     my %computed;
     for my $name (keys %$fields) {
-        my ($sql, @binds) = $self->_expr($dialect, $fields->{$name});
-        $sql = "($sql)" if is_sql($fields->{$name});                # sql() may hold a low-precedence operator
+        my $expr = $fields->{$name};
+        my ($sql, @binds) = $self->_expr($dialect, $expr);
+        if    (is_sql($expr)) { $sql = "($sql)" }    # sql() may hold a low-precedence operator
+        elsif (ref($expr) eq 'ARRAY') {
+            # MIN and MAX return what their field holds. SQLite calls a type that it does not know numeric, and a field
+            # of such a type may hold text, so only a type that the dialect knows counts.
+            my $func = uc $expr->[0];
+            my $type = $func =~ m/^(?:MIN|MAX)\z/ ? ($source->field_records->{$expr->[1]} // {})->{type} : undef;
+            my $kind = $NUMERIC{$func} ? 'numeric' : $type ? $dialect->_known_affinity($type) // '' : '';
+            $sql = $dialect->having_number_sql($sql) if $kind eq 'numeric' || $kind eq 'boolean';
+        }
         $computed{$name} = [$sql, @binds];
     }
     return \%computed;
@@ -612,8 +632,8 @@ sub _group {
     my ($side) = @_;
     return \["( $side )"] unless ref($side);
     return sql("( " . $side->value . " )", @{$side->binds}) if is_sql($side);
-    return $side unless ref($side) eq 'REF' && ref($$side) eq 'ARRAY';
-    my ($sql, @binds) = @$$side;
+    return $side unless (ref($side) eq 'SCALAR' && length $$side) || (ref($side) eq 'REF' && ref($$side) eq 'ARRAY');
+    my ($sql, @binds) = ref($$side) ? @$$side : $$side;
     return \["( $sql )", @binds];
 }
 

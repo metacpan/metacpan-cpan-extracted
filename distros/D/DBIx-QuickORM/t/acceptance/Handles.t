@@ -4,7 +4,7 @@ use lib 't/lib';
 
 use DBIx::QuickORM;
 use DBIx::QuickORM::Test qw/do_for_all_dbs on_execute/;
-use DBIx::QuickORM::Value qw/sql/;
+use DBIx::QuickORM::Value qw/raw sql/;
 
 my %BLOB = (PostgreSQL => 'BYTEA', MySQL => 'VARBINARY(20)', MariaDB => 'VARBINARY(20)', SQLite => 'BLOB', DuckDB => 'BLOB');
 
@@ -34,6 +34,30 @@ do_for_all_dbs {
         is($three, {id => 3, name => 'p3', age => 30}, "find reads the default fields");
         ok($orm->is_canon(people => $three), "and the row is canon");
         is($people->refresh_row({id => 3}, fields => ['bio'])->{bio}, 'bio 3', "refresh_row fills in the table");
+    };
+
+    subtest find_with_fields => sub {
+        $orm->clear_cache;
+        my $named = $people->fields(['name']);
+        is($named->find(1),                     {id => 1, name => 'p1'},   "find() reads the handle's fields() and the primary key");
+        is($people->fields(['bio'])->find(2),   {id => 2, bio => 'bio 2'}, "also a field that other reads omit");
+        is($named->find(3, fields => ['age']),  {id => 3, age => 30},      "The fields option of the call wins");
+        is($named->find([4]),                   {id => 4, name => 'p4'},   "A key given as an arrayref works the same");
+        is($named->find({id => 5}, cache => 0), {id => 5, name => 'p5'},   "and so does a hashref, with cache => 0");
+        is($named->find_many([1, 4]), [{id => 1, name => 'p1'}, {id => 4, name => 'p4'}], "find_many() returns the same fields");
+
+        my $full = $people->find(1, cache => 0);
+        my $n    = 0;
+        my $on   = on_execute { $n++ };
+        is($named->find(1), $full, "A row in the row cache that has the fields comes back whole");
+        is($n,              0,     "without a query");
+        undef $on;
+
+        like(
+            dies { $people->fields({people => [count => '*']})->find(1) },
+            qr/^find\(\) reads a table row, so the handle cannot have computed fields at \Q${\__FILE__}\E line /,
+            "A handle with computed fields croaks",
+        );
     };
 
     subtest fetch => sub {
@@ -172,6 +196,11 @@ do_for_all_dbs {
         is($ids->($people->where('id > 3')->and({name => 'p4'})),                                    [4],       "A plain-string where is raw SQL under and");
         is($ids->($people->where('id > 3')->or({name => 'p1'})),                                     [1, 4, 5], "and under or");
         is($ids->($people->where({name => 'p1'})->or('id > 3')),                                     [1, 4, 5], "on either side");
+        for my $or ('id = 3 OR id = 4', \'id = 3 OR id = 4', \['id = ? OR id = ?', [id => 3], [id => 4]], sql('id = 3 OR id = 4')) {
+            my $form = ref($or) ? ref($or) : 'a string';
+            is($ids->($people->where({id => 3})->and($or)), [3], "and() keeps the OR in its own condition, given as $form");
+            is($ids->($people->where($or)->and({id => 3})), [3], "on either side, given as $form");
+        }
         is($ids->($people->where('id > 3')->and('id < 5')),                                          [4],       "and as both sides");
         is($ids->($people->where('id = 1 OR id = 2')->and({name => 'p2'})),                          [2],       "A raw side stays grouped: its OR does not escape and");
         is($ids->($people->where(sql('id = ? OR id = ?', 1, 2))->and({name => 'p2'})),               [2],       "and so does an sql() side");
@@ -180,7 +209,68 @@ do_for_all_dbs {
         is($ids->($people->where(\['id = ? OR id = ?', [id => 1], [id => 2]])->and({name => 'p2'})), [2],       "and so does a \\[...] side");
         is($ids->($people->where('')),                                                               [1 .. 5],  "An empty-string where is no where");
         is($ids->($people->where({id => 1})->and('')),                                               [1],       "An empty-string condition drops out of and");
+        is($ids->($people->where({id => 1})->and(\'')),                                              [1],       "and so does a reference to one");
+        is($ids->($people->where({id => 1})->or(\'')),                                               [1],       "which drops out of or() too");
         like(dies { my $x = $people->where('')->or({id => 1}) }, qr/^or\(\) needs a where/, "or on an empty-string where croaks");
+    };
+
+    # SQLite reads a name in double quotes as a string if no column has that name.
+    subtest misspelled_field => sub {
+        my $rows   = sub { $dbh->selectall_arrayref('SELECT id, name, age FROM people ORDER BY id') };
+        my $before = $rows->();
+        my $typo   = $people->where({nmae => {'!=' => 'p1'}});
+        my %calls  = (
+            'where()'                     => sub { $typo->all },
+            'where() with a plain value'  => sub { $people->where({nmae => 'p1'})->all },
+            'where() with undef'          => sub { $people->where({nmae => {'!='    => undef}})->all },
+            'where() with a list'         => sub { $people->where({nmae => {-not_in => ['p1']}})->all },
+            'where() on a query'          => sub { $orm->handle(\'SELECT id, name FROM people')->where({nmae => {'!=' => 'p1'}})->all },
+            'and()'                       => sub { $people->where({id => 1})->and({nmae => {'!=' => 'p1'}})->all },
+            'count()'                     => sub { $typo->count },
+            'order_by()'                  => sub { $people->order_by('nmae')->all },
+            'order_by() with a direction' => sub { $people->order_by({-desc => 'nmae'})->all },
+            'having()'                    => sub { $people->group_by('age')->fields({age => 'age', people => [count => '*']})->having({poeple => {'>' => 9}})->all },
+            'update()'                    => sub { $typo->update({age => 1}) },
+            'delete()'                    => sub { $typo->delete },
+            'delete() with mark_deleted'  => sub { $typo->delete(mark_deleted => 1) },
+        );
+        for my $call (sort keys %calls) {
+            isa_ok(dies { $calls{$call}->() }, ['DBIx::QuickORM::Exception::DB'], "$call dies when no field has the name");
+        }
+        is($rows->(), $before, "No row was changed or deleted");
+    };
+
+    # SQL::Abstract reads -or and -and at the start of a list as an operator. A list from a request can hold them.
+    subtest list_of_an_operator_name => sub {
+        my $rows   = sub { $dbh->selectall_arrayref('SELECT id, name, age FROM people ORDER BY id') };
+        my $before = $rows->();
+        for my $text (qw/-or -and -OR/) {
+            my %wheres = (
+                'a list'                   => {name => [$text]},
+                'a list under an operator' => {name => {'=' => [$text]}},
+                'a list in an -or'         => {-or  => [{name => [$text]}, {id => 99}]},
+                'a list in pairs'          => [name => [$text]],
+            );
+            for my $form (sort keys %wheres) {
+                my $h = $people->where($wheres{$form});
+                is([$h->all],               [], "With '$text' in $form, no row matches");
+                is([$h->arrays_as_or->all], [], "nor with arrays_as_or()");
+                is($h->count,               0,  "count() finds none");
+                ok(!$h->update({age => 1}), "update() changes none");
+                ok(!$h->delete,             "and delete() removes none");
+            }
+            is([$people->group_by('name')->having({name => [$text]})->all], [], "having() finds no group for ['$text']");
+        }
+        is($rows->(), $before, "The table is unchanged");
+
+        $people->insert({id => 6, name => '-or', age => 60});
+        my $ids = sub { [map { $_->{id} } $people->where(shift)->order_by('id')->all] };
+        is($ids->({name => ['-or']}),                           [6],    "A row with that text is found");
+        is($ids->({name => {-in => ['-or', 'p1']}}),            [1, 6], "Under -in the text is a value in every list");
+        is($ids->({name => {-in => ['-and']}}),                 [],     "and a list of only -and does not look for -or too");
+        is($people->where({name => ['-or']})->delete,           1,      "The row is deleted");
+        is($ids->({name => [-or => 'p1', 'p2']}),               [1, 2], "With values after it, -or is still an operator");
+        is($ids->({age => [-and => {'>' => 10}, {'<' => 40}]}), [2, 3], "and so is -and");
     };
 
     subtest count => sub {
@@ -196,6 +286,90 @@ do_for_all_dbs {
         is([map { $_->{name} } $h->where({id => 4})->all], ['p4'], "and becomes a subquery under a where");
         is($h->count,                                      2,      "count works on a query");
         like(dies { $h->insert({id => 9}) }, qr/needs a handle on a table, not a query/, "a query cannot be written through");
+
+        my $noted = $orm->handle(\"SELECT id, name FROM people WHERE id < 4 -- the first three");
+        my $two   = $orm->handle(\"SELECT id FROM people WHERE id < 3 -- the first two");
+        is($noted->count,                                3, "count() works on SQL that ends in a comment");
+        is($noted->order_by({-desc => 'id'})->one->{id}, 3, "one() too");
+        is($noted->where({name => 'p2'})->only->{id},    2, "and only(), under a where");
+        is($people->where({id => $two})->count,          2, "and a subquery in where()");
+    };
+
+    subtest write_through_a_handle => sub {
+        skip_all "PostgreSQL, MySQL and MariaDB only" unless $family =~ m/^(?:PostgreSQL|MySQL|MariaDB)$/;
+        my $before = $dbh->selectrow_array('SELECT age FROM people WHERE id = 1');
+        my $sql    = 'UPDATE people SET age = age + 1 WHERE id = 1';
+        my $err    = dies { $orm->handle(\$sql)->all };
+        like($err, qr/^The database ran the SQL, but the SQL returned no rows to read\. If the SQL writes, its changes are made/, "SQL that writes croaks on a handle, and the message says that it ran");
+        like($err, qr/Send such SQL with do\(\) on the ORM instead of handle\(\)/,                                                "and which method to use");
+        is($dbh->selectrow_array('SELECT age FROM people WHERE id = 1'), $before + 1, "The change is stored");
+        $orm->do('UPDATE people SET age = age - 1 WHERE id = 1');
+    };
+
+    # An error handler can read rows before it prints the error in $@.
+    subtest earlier_error => sub {
+        my %reads = (
+            'an equality'     => sub { $people->where({id => 1})->all },
+            'a comparison'    => sub { $people->where({id => {'<' => 3}})->all },
+            'a list'          => sub { $people->where({id => [1, 2]})->all },
+            'sql()'           => sub { $people->where(sql('id < ?', 3))->all },
+            'a limit'         => sub { $people->order_by('id')->limit(2)->all },
+            'computed fields' => sub { $people->group_by('age')->fields({age => 'age', n => [count => '*']})->all },
+            'SQL of its own'  => sub { $orm->handle(\'SELECT id FROM people')->all },
+            'count()'         => sub { $people->where({id => {'<' => 3}})->count },
+            'one()'           => sub { $people->where({id => {'<' => 3}})->one },
+            'iter()'          => sub { $people->iter },
+            'update()'        => sub { $people->where({id => 1})->update({name => 'p1'}) },
+            'delete()'        => sub { $people->where({id => 99})->delete },
+            'the connection'  => sub { $orm->connection->select($people->source, 'SELECT id FROM people', []) },
+            'row data'        => sub { $orm->find(people => {id => 1, name => 'p1'}) },
+            'a row class'     => sub { $people->row_class('DBIx::QuickORM::Row')->where({id => 1})->one },
+        );
+        for my $read (sort keys %reads) {
+            eval { die "earlier\n" };
+            my @got = $reads{$read}->();
+            is($@, "earlier\n", "A call with $read leaves an earlier \$\@ alone");
+            ok(scalar(@got), "and returns its result");
+        }
+    };
+
+    # The SQL is built when the rows are read, so an error can come up far from the call that made the mistake.
+    subtest error_lines => sub {
+        my $limit = $people->limit(-1);
+        my $where = $people->where({id => {'bad;' => 1}});
+        my $inner = $people->where({id => {-in    => $orm->handle('marks')->fields(['id'])->limit(-1)}});
+        my $order = $people->order_by(raw('name'));
+        my @cases = (
+            [all       => __LINE__, sub { $limit->all }],
+            [one       => __LINE__, sub { $limit->one }],
+            [only      => __LINE__, sub { $limit->only }],
+            [next      => __LINE__, sub { $limit->next }],
+            [iter      => __LINE__, sub { $limit->iter }],
+            [reset     => __LINE__, sub { $limit->reset }],
+            [all       => __LINE__, sub { $inner->all }],
+            [all       => __LINE__, sub { $order->all }],
+            [count     => __LINE__, sub { $where->count }],
+            [update    => __LINE__, sub { $where->update({name => 'x'}) }],
+            [update    => __LINE__, sub { $people->update({nmae => 'x'}) }],
+            [delete    => __LINE__, sub { $where->delete }],
+            [delete    => __LINE__, sub { $where->delete(mark_deleted => 1) }],
+            [row_class => __LINE__, sub { my $h = $people->row_class('My::Missing::Row') }],
+        );
+        my $mistake = join '|' => (
+            "^'limit' must be a non-negative integer, got '-1'",
+            "Possible SQL injection attempt 'bad;'",
+            '^order_by\(\) takes field names and sql\(\), but was given raw\(\)',
+            "^The table 'people' has no field 'nmae'",
+            "My/Missing/Row.pm",
+        );
+        for my $case (@cases) {
+            my ($method, $line, $code) = @$case;
+            my $err = dies { $code->() };
+            like($err, qr/$mistake/,                                                      "$method() croaks for line $line");
+            like($err, qr/\n    \(from $method\(\) at \Q${\__FILE__}\E line $line\)\n\z/, "and ends with the call that sent the query");
+        }
+
+        like(dies { $people->only }, qr/^only\(\) found more than one row at .* called at \Q${\__FILE__}\E line /s, "only() with two rows shows a trace");
     };
 
     subtest bulk => sub {

@@ -6,7 +6,7 @@ build_requires:
   Plack::Test: '0'
   Test::More: '0.98'
 configure_requires:
-  Module::Build::Tiny: '0.035'
+  ExtUtils::MakeMaker: '6.64'
 dynamic_config: 0
 generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150010'
 license: perl
@@ -27,7 +27,7 @@ no_index:
 provides:
   Plack::Middleware::SecureHeaders:
     file: lib/Plack/Middleware/SecureHeaders.pm
-    version: v0.11.1
+    version: v0.11.2
 requires:
   HTTP::SecureHeaders: '0'
   List::Util: '1.29'
@@ -37,7 +37,7 @@ resources:
   bugtracker: https://github.com/kfly8/p5-Plack-Middleware-SecureHeaders/issues
   homepage: https://github.com/kfly8/p5-Plack-Middleware-SecureHeaders
   repository: https://github.com/kfly8/p5-Plack-Middleware-SecureHeaders.git
-version: v0.11.1
+version: v0.11.2
 x_authority: cpan:KFLY
 x_contributors:
   - 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>'

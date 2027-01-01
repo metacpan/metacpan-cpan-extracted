@@ -1,5 +1,11 @@
 Revision history for App-fperlcritic
 
+0.006 2026-12-31 TEODESIAN
+    - Keep the cost of each policy on disk, so that a check in a new process runs the most expensive policies first
+    - Add fperlcritic-server, which keeps Perl::Critic loaded and answers checks on a Unix socket
+    - Add fperlcritic, which asks fperlcritic-server for a check and falls back to a check in its own process
+    - The tests wait for events, not fixed times, so they take half as long and do not fail on a loaded machine
+
 0.005 2026-12-29 TEODESIAN
     - Run MCE in a process group of its own, so that a time limit or a closed pipe that stops a check no longer sends SIGINT to the program that started it
 

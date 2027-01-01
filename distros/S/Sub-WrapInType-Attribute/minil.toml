@@ -2,7 +2,7 @@ name = "Sub-WrapInType-Attribute"
 badges = ['github-actions/test', 'coveralls', 'metacpan']
 authority="cpan:KFLY"
 
-module_maker="ModuleBuildTiny"
+module_maker = "ExtUtilsMakeMaker"
 static_install = "auto"
 markdown_maker = "Pod::Markdown::Github"
 

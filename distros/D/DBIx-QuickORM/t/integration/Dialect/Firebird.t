@@ -3,9 +3,11 @@ use Test2::V0;
 use lib 't/lib';
 
 use DBIx::QuickORM;
+use DBIx::QuickORM::Value qw/sql/;
 use DBIx::QuickORM::Test::Docker;
 use DBIx::QuickORM::Test::Upsert;
 use DBIx::QuickORM::Test::FindMany;
+use DBIx::QuickORM::Test::Fork;
 use DBIx::QuickORM::Test::ColumnTypes;
 use DBIx::QuickORM::Test::Numbers;
 use DateTime;
@@ -119,10 +121,46 @@ subtest crud => sub {
     $posts->where({title => 'p6'})->delete;
     is($posts->where({title => 'p6'})->count, 0, "delete");
 
-    my $many = $orm->insert_many(authors => [map { {name => "many$_"} } 1 .. 3]);
-    is([map { $_->field('name') } @$many], [qw/many1 many2 many3/], "insert_many, one row per statement");
-    ok(!(grep { !$_->field('id') } @$many), "with every key from RETURNING");
-    is($orm->insert_many(authors => [map { {name => "count$_"} } 1 .. 4], count => 1), 4, "insert_many with count");
+    my @prepared;
+    {
+        local $orm->connection->dbh->{Callbacks} = {prepare => sub { push @prepared => $_[1]; return }};
+        my $many = $orm->insert_many(authors => [map { {name => "many$_"} } 1 .. 3]);
+        is([map { $_->field('name') } @$many], [qw/many1 many2 many3/], "insert_many, one row per statement");
+        ok(!(grep { !$_->field('id') } @$many), "with every key from RETURNING");
+        is($orm->insert_many(authors => [map { {name => "count$_"} } 1 .. 4], count => 1), 4, "insert_many with count");
+    }
+    is(scalar(grep { m/^INSERT/ } @prepared), 2, "Each call prepares one statement for all of its rows");
+    my $err = dies {
+        $orm->insert_many(authors => [map { {name => $_} } qw/new1 count2 new2/], count => 1)
+    };
+    is(ref($err) && $err->kind,                                                            'unique_violation', "A repeated name in the middle keeps its kind");
+    is($orm->handle('authors')->where({name => {'-in' => [qw/new1 count2 new2/]}})->count, 1,                  "and no row of the failed call is stored");
+
+    # DDL ends the prepared statements of its connection.
+    my $other  = DBIx::QuickORM->new(connect => sub { $db->connect });
+    my $nested = sub { $other->txn(sub { $other->txn(sub { 'done' }) }) };
+    for my $when (qw/before after/) {
+        is($nested->(), 'done', "A nested txn() works $when DDL");
+        is($other->insert_many(authors => [map { {name => "$when$_"} } 1, 2], count => 1), 2, "insert_many() works $when DDL");
+        $other->do(qq{CREATE TABLE "$when" ("id" INTEGER)});
+    }
+
+    # insert() keeps its statement, so it can die once. It must not die for good.
+    my $insert = sub { $other->insert(authors => {name => $_[0]}) };
+    $insert->('ddl1');
+    $other->do('CREATE TABLE "other" ("id" INTEGER)');
+    my @died = map {
+        my $name = $_;
+        (dies { $insert->($name) }) ? 1 : 0;
+    } qw/ddl2 ddl3/;
+    is($died[1], 0, "insert() works again after DDL ended its prepared statement");
+
+    # An open statement would keep its table from being dropped, and its row from being committed.
+    my $dbh    = $db->connect;
+    my $before = DBIx::QuickORM->new(connect => sub { $db->connect }, rescan => 1);
+    my $row    = $before->insert_many(before => [{id => 7}], read_back => 'full');
+    is($dbh->selectcol_arrayref('SELECT "id" FROM "before"'), [7], "Another connection sees the row as soon as insert_many() returns");
+    ok(lives { $dbh->do('DROP TABLE "before"') }, "and can drop the table") or note($@);
 };
 
 subtest transactions => sub {
@@ -161,6 +199,27 @@ subtest transactions => sub {
     });
     is([map { $authors->where({name => $_})->count } qw/nested after/], [1, 1], "rolls back to its savepoint, and the outer transaction goes on");
 
+};
+
+# DBD::Firebird commits an INSERT ... RETURNING only when its handle is finished.
+subtest insert_commits => sub {
+    my $other  = $db->connect;
+    my $stored = sub { scalar $other->selectrow_array('SELECT COUNT(*) FROM "authors" WHERE "name" = ?', undef, $_[0]) };
+
+    for my $mode (qw/compat strict full txn off/) {
+        my $row = $orm->insert(authors => {name => "seen_$mode"}, read_back => $mode);
+        is($stored->("seen_$mode"), 1, "'$mode': another connection sees the row as soon as insert() returns");
+    }
+
+    my $row = $orm->insert(authors => {name => 'stays'});
+    is(
+        dies {
+            $orm->txn(sub { die "stop\n" })
+        },
+        "stop\n",
+        "A later transaction dies"
+    );
+    is($stored->('stays'), 1, "and its rollback leaves the row in place");
 };
 
 # MON$ISOLATION_MODE: 0 is snapshot table stability, 1 snapshot, 2 and 3 read committed, 4 read consistency.
@@ -303,6 +362,30 @@ subtest types => sub {
     ok(!$false->field('live'), "A boolean default");
 };
 
+# DBD::Firebird cannot bind a BLOB to UPDATE ... RETURNING.
+subtest blob_updates => sub {
+    my $ann  = $orm->handle('authors')->where({name => 'Ann'})->one;
+    my %post = (author => $ann->field('id'), title => 'blobs');
+    my $post = $orm->insert(posts => {%post, body => 'one', meta => {n => 1}, picture => "\x00\x01"});
+    $post->update({body => 'two', meta => {n => 2}, picture => "\x02\x03"});
+    is([map { $post->field($_) } qw/body meta picture/],                                         ['two', {n => 2}, "\x02\x03"], "update() writes a text, a JSON, and a binary field");
+    is($orm->upsert(posts => {id => $post->field('id'), %post, body => 'three'})->field('body'), 'three',                       "and upsert() a text field of a stored row");
+    is($orm->find(posts => $post->field('id'), cache => 0)->field('body'),                       'three',                       "which is stored");
+
+    my $dbh = $db->connect;
+    $dbh->do('CREATE DOMAIN "long_text" AS BLOB SUB_TYPE TEXT');
+    $dbh->do('CREATE DOMAIN "amount" AS NUMERIC(12, 2)');
+    $dbh->do('CREATE TABLE "notes" ("id" INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY, "body" "long_text")');
+    $dbh->do('CREATE TABLE "prices" ("id" INTEGER PRIMARY KEY, "price" "amount")');
+    my $scan = DBIx::QuickORM->new(connect => sub { $db->connect }, rescan => 1);
+    my $note = $scan->insert(notes => {body => 'one'});
+    $note->update({body => 'two'});
+    is($note->field('body'), 'two', "update() writes a field of a domain over BLOB");
+
+    is([map { $scan->supports_returning(update => $_) } qw/authors prices posts notes/], [1, 1, 0, 0], "An update uses RETURNING only on a table without such fields");
+    like(dies { $note->update({id => sql('"id" + 100')}) }, qr/^update\(\) of 'notes' can return its row only through RETURNING: the primary key field 'id' is set with sql\(\)/, "so a key set with sql() croaks");
+};
+
 subtest unsupported => sub {
     like(dies { $orm->temp_table({id => {db_type => 'integer'}}) },                               qr/^Firebird has no temporary tables or views that belong to one connection/, "temp_table() croaks");
     like(dies { $orm->temp_table(\'CREATE GLOBAL TEMPORARY TABLE x (id integer)', name => 'x') }, qr/^Firebird has no temporary tables/,                                        "even with SQL");
@@ -314,6 +397,7 @@ subtest column_types => sub { column_type_checks($db) };
 subtest listed_types => sub { listed_type_checks($db) };
 subtest numbers      => sub { number_checks($db) };
 subtest money        => sub { money_checks($db) };
+subtest forks        => sub { fork_checks($db) };
 
 subtest triggers => sub {
     my $dbh = $db->connect;

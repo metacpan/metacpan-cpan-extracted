@@ -2,6 +2,8 @@ package WWW::MailboxOrg::Role::IO;
 
 # ABSTRACT: Interface role for pluggable JSON-RPC backends
 
+our $VERSION = '0.101';
+
 use Moo::Role;
 
 requires 'call';
@@ -20,7 +22,7 @@ WWW::MailboxOrg::Role::IO - Interface role for pluggable JSON-RPC backends
 
 =head1 VERSION
 
-version 0.100
+version 0.101
 
 =head1 SYNOPSIS
 
@@ -41,7 +43,7 @@ L<WWW::MailboxOrg::Role::HTTP> delegates all RPC communication through this
 interface, making it possible to swap out the transport layer.
 
 The default backend is L<WWW::MailboxOrg::LWPIO> (synchronous, using
-L<Mojo::UserAgent>). To use an async event loop, implement this role.
+L<LWP::UserAgent>). To use an async event loop, implement this role.
 
 =head1 REQUIRED METHODS
 
@@ -58,7 +60,7 @@ Must return a L<WWW::MailboxOrg::JSONRPCResponse>.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-www-mailboxorg/issues>.
 
 =head2 IRC

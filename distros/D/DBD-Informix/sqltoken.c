@@ -1,14 +1,15 @@
 /*
-@(#)File:           $RCSfile: sqltoken.c,v $
-@(#)Version:        $Revision: 2016.1 $
-@(#)Last changed:   $Date: 2016/01/17 19:21:46 $
-@(#)Purpose:        Identify SQL token in string
-@(#)Author:         J Leffler
-@(#)Copyright:      (C) JLSS 1998-2005,2008-09,2016
-@(#)Product:        Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
-*/
-
-/*TABSTOP=4*/
+ * vim: set ts=4 sw=4 et:
+ *
+ * File:        sqltoken.c
+ * Description: Identify SQL token in string
+ *
+ * Copyright 1998-2016 Jonathan Leffler
+ * Copyright 2026      HCL Technologies Ltd.  All rights reserved.
+ *
+ * You may distribute under the terms of either the GNU General Public
+ * License or the Artistic License, as specified in the Perl README file.
+ */
 
 #include "sqltoken.h"
 #include "debug.h"
@@ -30,11 +31,24 @@
 #define PLUS   '+'
 #define DASH   '-'
 
-#ifndef lint
-/* Prevent over-aggressive optimizers from eliminating ID string */
-extern const char jlss_id_sqltoken_c[];
-const char jlss_id_sqltoken_c[] = "@(#)$Id: sqltoken.c,v 2016.1 2016/01/17 19:21:46 jleffler Exp $";
-#endif /* lint */
+/*
+** Returning a non-const pointer to a string passed as a const pointer
+** is nasty, but it is forced on us by the C standard.  Suppressing
+** -Wcast-qual warnings from GCC is necessary but very ugly.
+*/
+
+static char *cast_away_const(const char *str)
+{
+#if __GNUC__
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wcast-qual"
+#endif /* __GNUC__ */
+    char *retval = CONST_CAST(char *, str);
+#if __GNUC__
+#pragma GCC diagnostic pop
+#endif /* __GNUC__ */
+    return retval;
+}
 
 /*
 ** sqlcomment() -- Isolate SQL Comments
@@ -80,16 +94,16 @@ SQLComment sqlcomment(const char *input, int style, const char **bgn, const char
     const char s_cmmt[] = " comment";
     DB_TRACKING();
 
-    DB_TRACE(0, "-->>sqlcomment: <<%.32s%s>>\n", input, (strlen(input) > 32 ? "..." : ""));
+    DB_TRACE(3, "-->>sqlcomment: <<%.32s%s>>\n", input, (strlen(input) > 32 ? "..." : ""));
     while (isspace(c = *input))
         input++;
     *bgn = input;
-    DB_TRACE(0, "----sqlcomment: <<%c>>\n", c);
+    DB_TRACE(3, "----sqlcomment: <<%c>>\n", c);
     if (c != LCURLY && c != DASH && c != SLASH)
     {
         /* It isn't a comment - whatever else it is */
         *end = input;
-        DB_TRACE(0, "<<--sqlcomment: non-comment (0x%02X)\n", **bgn);
+        DB_TRACE(3, "<<--sqlcomment: non-comment (0x%02X)\n", **bgn);
         return(SQL_NOCOMMENT);
     }
     else if ((style & JLSS_INFORMIX_COMMENT) != 0 && c == LCURLY)
@@ -99,11 +113,11 @@ SQLComment sqlcomment(const char *input, int style, const char **bgn, const char
         if ((token = strchr(input + 1, RCURLY)) == 0)
         {
             *end = input + strlen(input);
-            DB_TRACE(0, "<<--sqlcomment: incomplete {%s\n", comment_type);
+            DB_TRACE(3, "<<--sqlcomment: incomplete {%s\n", comment_type);
             return SQL_INCOMPLETE;
         }
         *end = token + 1;
-        DB_TRACE(0, "<<--sqlcomment: complete {%s }\n", comment_type);
+        DB_TRACE(3, "<<--sqlcomment: complete {%s }\n", comment_type);
         return (input[1] == PLUS) ? SQL_OPTIMIZERHINT : SQL_COMMENT;
     }
     else if ((style & JLSS_ISOSQL_COMMENT) != 0 && c == DASH && input[1] == DASH)
@@ -113,11 +127,11 @@ SQLComment sqlcomment(const char *input, int style, const char **bgn, const char
         if ((token = strchr(input + 2, '\n')) == 0)
         {
             *end = input + strlen(input);
-            DB_TRACE(0, "<<--sqlcomment: incomplete --%s\n", comment_type);
+            DB_TRACE(3, "<<--sqlcomment: incomplete --%s\n", comment_type);
             return SQL_INCOMPLETE;
         }
         *end = token + 1;
-        DB_TRACE(0, "<<--sqlcomment: complete --%s\n", comment_type);
+        DB_TRACE(3, "<<--sqlcomment: complete --%s\n", comment_type);
         return (input[2] == PLUS) ? SQL_OPTIMIZERHINT : SQL_COMMENT;
     }
     else if ((style & JLSS_CSTYLE_COMMENT) != 0 && c == SLASH && input[1] == STAR)
@@ -137,19 +151,19 @@ SQLComment sqlcomment(const char *input, int style, const char **bgn, const char
         if (token == 0)
         {
             *end = input + strlen(input);
-            DB_TRACE(0, "<<--sqlcomment: incomplete /*%s\n", comment_type);
+            DB_TRACE(3, "<<--sqlcomment: incomplete /*%s\n", comment_type);
             return SQL_INCOMPLETE;
         }
         else
         {
             *end = token + 2;
-            DB_TRACE(0, "<<--sqlcomment: complete /*%s */\n", comment_type);
+            DB_TRACE(3, "<<--sqlcomment: complete /*%s */\n", comment_type);
             return plus ? SQL_OPTIMIZERHINT : SQL_COMMENT;
         }
     }
     *end = input;
     /* Found, for example, the slash in SELECT a / b AS c ... */
-    DB_TRACE(0, "<<--sqlcomment: non-comment (0x%02X)\n", **bgn);
+    DB_TRACE(3, "<<--sqlcomment: non-comment (0x%02X)\n", **bgn);
     return SQL_NOCOMMENT;
 }
 
@@ -191,12 +205,12 @@ char *sqltoken(const char *input, const char **end)
         if (cmt == SQL_OPTIMIZERHINT || cmt == SQL_INCOMPLETE)
         {
             *end = c_end;
-            return CONST_CAST(char *, input);
+            return cast_away_const(input);
         }
         if ((c = *input) == '\0')
         {
             *end = input;
-            return CONST_CAST(char *, input);
+            return cast_away_const(input);
         }
         else if (c == '\'' || c == '"')
         {
@@ -211,18 +225,18 @@ char *sqltoken(const char *input, const char **end)
                 if (*(str + 1) != q)
                 {
                     *end = str + 1;
-                    return CONST_CAST(char *, token);
+                    return cast_away_const(token);
                 }
                 str += 2;
             }
             *end = input;
-            return CONST_CAST(char *, input);
+            return cast_away_const(input);
         }
         else if (isdigit(c) || (c == '.' && isdigit((unsigned char)input[1])))
         {
             /* Intelligent number parsing */
             /* Handles unsigned integers, fixed point, */
-            /* and exponental (1E+32) notation */
+            /* and exponential (1E+32) notation */
             token = input;
             if (c == '0' && (input[1] == 'x' || input[1] == 'X') && isxdigit((unsigned char)input[2]))
             {
@@ -257,7 +271,7 @@ char *sqltoken(const char *input, const char **end)
                 }
             }
             *end = input - 1;
-            return CONST_CAST(char *, token);
+            return cast_away_const(token);
         }
         else if (isalpha(c) || c == '_')
         {
@@ -270,7 +284,7 @@ char *sqltoken(const char *input, const char **end)
             while ((c = *input++) != '\0' && (isalnum(c) || c == '_' || c == '$'))
                 ;
             *end = input - 1;
-            return CONST_CAST(char *, token);
+            return cast_away_const(token);
         }
         else
         {
@@ -308,11 +322,11 @@ char *sqltoken(const char *input, const char **end)
                 }
             }
             *end = input;
-            return CONST_CAST(char *, token);
+            return cast_away_const(token);
         }
     }
     *end = input;
-    return CONST_CAST(char *, input);
+    return cast_away_const(input);
 }
 
 #ifdef TEST
@@ -376,20 +390,17 @@ static const char * const input[] =
 
 int main(void)
 {
-    int i;
-    int n;
-    const char *str;
-    const char *src;
-    const char *end;
-    char  buffer[2048];
 
-    for (i = 0; i < DIM(input); i++)
+    for (size_t i = 0; i < DIM(input); i++)
     {
-        n = 0;
-        str = input[i];
+        int n = 0;
+        const char *src;
+        const char *end;
+        const char *str = input[i];
         printf("Data: <<%s>>\n", str);
         while (*(src = sqltoken(str, &end)) != '\0' && src != end)
         {
+            char  buffer[2048];
             strncpy(buffer, src, end - src);
             buffer[end - src] = '\0';
             n++;

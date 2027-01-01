@@ -2,7 +2,7 @@ package Test2::Harness::UI::Util::ImportModes;
 use strict;
 use warnings;
 
-our $VERSION = '0.001002';
+our $VERSION = '0.001003';
 
 use Scalar::Util qw/blessed reftype/;
 use Carp qw/croak/;

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Map::Table;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak/;
 use Scalar::Util qw/reftype/;
@@ -82,8 +82,7 @@ Wraps a table record. The record must hold its C<name>.
 
 =item \%record = $table->table_data
 
-Returns the record. It holds C<name>, C<fields> (name to field record), C<pk>,
-C<unique>, and C<fk>, plus C<temp> or C<view> for temporary tables and views.
+Returns the record. L<DBIx::QuickORM::Map/TABLE RECORDS> lists its keys.
 Calling C<< $table->() >> returns the same hashref.
 
     my $fields = $orm->db_map->table('users')->table_data->{fields};
@@ -104,7 +103,7 @@ Each returns the entry of that name from the record:
 
 =item * C<name()> - The table name.
 
-=item * C<fields()> - A hashref of field names to field records.
+=item * C<fields()> - A hashref of field names to field records (L<DBIx::QuickORM::Map/FIELD RECORDS>).
 
 =item * C<pk()> - An arrayref of primary key fields, or undef if the table has no primary key.
 

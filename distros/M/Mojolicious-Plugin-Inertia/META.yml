@@ -6,7 +6,7 @@ build_requires:
   Test::Mojo: '0'
   Test::More: '0.98'
 configure_requires:
-  Module::Build::Tiny: '0.035'
+  ExtUtils::MakeMaker: '6.64'
 dynamic_config: 0
 generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150010'
 license: perl
@@ -27,7 +27,7 @@ no_index:
 provides:
   Mojolicious::Plugin::Inertia:
     file: lib/Mojolicious/Plugin/Inertia.pm
-    version: v0.11.1
+    version: v0.11.2
 requires:
   Carp: '0'
   Mojolicious: '7.50'
@@ -37,7 +37,7 @@ resources:
   bugtracker: https://github.com/kfly8/Mojolicious-Plugin-Inertia/issues
   homepage: https://github.com/kfly8/Mojolicious-Plugin-Inertia
   repository: https://github.com/kfly8/Mojolicious-Plugin-Inertia.git
-version: v0.11.1
+version: v0.11.2
 x_authority: cpan:KFLY
 x_contributors:
   - 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>'

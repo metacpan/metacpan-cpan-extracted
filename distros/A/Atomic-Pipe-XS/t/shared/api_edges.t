@@ -8,7 +8,7 @@ subtest 'from_fh on a non-blocking handle' => sub {
     # both ends as read-write, so from_fh() cannot tell the mode of any pipe.
     pipe(my $rh, my $wh) or die "Could not create pipe: $!";
     skip_all "pipe handles here do not report their direction"
-        unless eval { Atomic::Pipe->from_fh($rh); 1 };
+        unless $^O eq 'linux' || eval { Atomic::Pipe->from_fh($rh); 1 };
 
     pipe($rh, $wh) or die "Could not create pipe: $!";
     $rh->blocking(0);
@@ -33,6 +33,16 @@ subtest 'a false blocking value' => sub {
 subtest 'read_message in mixed data mode' => sub {
     my ($r, $w) = Atomic::Pipe->pair(mixed_data_mode => 1);
     like(dies { $r->read_message }, qr/read_message cannot be used in mixed_data_mode/, "croaks");
+};
+
+subtest 'writer() closes the read end' => sub {
+    my $p = Atomic::Pipe->new;
+    my $r = $p->clone_reader;
+    $p->writer;
+    $r->close;
+
+    local $SIG{PIPE} = 'IGNORE';
+    like(dies { $p->write_message('x') }, qr/Disconnected pipe/, "so the writer sees that the last reader is gone");
 };
 
 subtest 'close() closes the handles even when its flush croaks' => sub {

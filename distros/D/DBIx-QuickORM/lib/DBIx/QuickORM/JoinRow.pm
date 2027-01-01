@@ -2,7 +2,7 @@ package DBIx::QuickORM::JoinRow;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak/;
 
@@ -22,9 +22,11 @@ DBIx::QuickORM::JoinRow - One row of a join: its component rows and raw data.
 
 =head1 DESCRIPTION
 
-A join handle returns rows of this class. A join row holds one row per joined
-table, each built with that table's row class, and the fetched values. Write through the
-component rows, since a join row has no write methods.
+A join handle returns rows of this class. Each table in the join is a component
+with a name of its own (L<DBIx::QuickORM::Manual::Glossary/component>). C<row()>
+returns the row of one component, built with the row class of its table.
+C<data()> returns every fetched value in one hashref. A join row has no write
+methods, so write through the rows of its components.
 
 =head1 SYNOPSIS
 
@@ -65,13 +67,6 @@ The keys are C<component.field>, and the values are as the database returned the
 =back
 
 =cut
-
-sub init {
-    my $self = shift;
-    croak "'aliases' must be an arrayref" unless ref($self->{+ALIASES}) eq 'ARRAY';
-    croak "'rows' must be a hashref"      unless ref($self->{+ROWS}) eq 'HASH';
-    croak "'data' must be a hashref"      unless ref($self->{+DATA}) eq 'HASH';
-}
 
 =pod
 
@@ -127,7 +122,7 @@ Croaks if the name is not a component.
 sub row {
     my $self = shift;
     my ($name) = @_;
-    croak "The join has no component named '" . ($name // 'undef') . "'" unless defined($name) && grep { $_ eq $name } @{$self->{+ALIASES}};
+    croak "The join has no component named '" . ($name // 'undef') . "'. Its components: " . join(', ' => @{$self->{+ALIASES}}) unless defined($name) && grep { $_ eq $name } @{$self->{+ALIASES}};
     return $self->{+ROWS}->{$name};
 }
 

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Value;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak/;
 
@@ -40,7 +40,7 @@ documentation uses.
     my $ann = $orm->insert(
         users => {
             name    => 'Ann',
-            created => sql('now()'),
+            created => sql('CURRENT_TIMESTAMP'),
             prefs   => raw('{"theme":"dark"}'),
         },
     );
@@ -61,11 +61,11 @@ B<NOTES:>
 
 =item 1.
 
-A marker takes priority over the C<raw> flag of the call, and over C<is_inflated()> on the field's type.
+A marker decides whether its value is deflated. The C<raw> option of the call does not change that, and neither does C<is_inflated()> on the field's type.
 
 =item 2.
 
-Markers work in inserted values, changes, compare-and-swap values, primary key values, bulk changes, and C<where> values.
+Markers work in inserted values, changes, compare-and-swap values, primary key values, bulk changes, and C<where()> values. C<sql()> is an exception. It croaks in compare-and-swap values and in primary key lookups. On a handle, C<sql()> can also be a whole condition in C<where()> and C<having()>, an order in C<order_by()>, or a computed field in C<fields()>.
 
 =back
 
@@ -142,7 +142,7 @@ B<NOTES:>
 
 =item 1.
 
-C<raw()> also lets you send a reference to a field with no type, such as a PostgreSQL array.
+On a field with no type, you can use C<raw()> to send a reference that the driver accepts, such as an arrayref for a PostgreSQL array. Do not send an arrayref or a hashref to a text field this way. SQLite, DuckDB, MySQL, Percona and MariaDB store the text C<ARRAY(0x55d6a65a1318)> or C<HASH(0x55d6a65a1318)>, without an error.
 
 =item 2.
 
@@ -263,7 +263,7 @@ B<NOTES:>
 
 =item 1.
 
-The ORM quotes nothing in the SQL. Pass values as binds, never interpolated into the text. Text interpolated into the SQL can add more statements on PostgreSQL and SQL Server, and on MySQL, Percona and MariaDB if your connection turns multi-statements on. Bound values cannot. See L<DBIx::QuickORM::Manual::Dialects/SQL WITH SEVERAL STATEMENTS>.
+The ORM quotes nothing in the SQL. Pass values as binds, never interpolated into the text. Text interpolated into the SQL can add more statements on PostgreSQL and SQL Server, and on MySQL and MariaDB if your connection turns multi-statements on. Bound values cannot. See L<DBIx::QuickORM::Manual::Dialects/SQL WITH SEVERAL STATEMENTS>.
 
 =item 2.
 

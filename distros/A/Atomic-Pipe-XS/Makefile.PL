@@ -8,9 +8,8 @@ use warnings;
 use 5.014000;
 use ExtUtils::MakeMaker;
 
-die "OS unsupported\n" if $^O eq 'MSWin32';
 if (grep { /^PUREPERL_ONLY=1$/ } @ARGV, split ' ', $ENV{PERL_MM_OPT} // '') {
-    die "Atomic-Pipe-XS has no pure-Perl build; install Atomic-Pipe alone instead.\n";
+    die "Atomic-Pipe-XS has no pure-Perl build. Install Atomic-Pipe alone instead.\n";
 }
 
 my %WriteMakefileArgs = (
@@ -24,20 +23,20 @@ my %WriteMakefileArgs = (
   "MIN_PERL_VERSION" => "5.014000",
   "NAME" => "Atomic::Pipe::XS",
   "PREREQ_PM" => {
-    "Atomic::Pipe" => "0.036",
+    "Atomic::Pipe" => "0.039",
     "XSLoader" => 0
   },
   "TEST_REQUIRES" => {
     "Test2::V0" => "0.000127"
   },
-  "VERSION" => "0.004",
+  "VERSION" => "0.006",
   "test" => {
     "TESTS" => "t/*.t t/shared/*.t"
   }
 );
 
 my %FallbackPrereqs = (
-  "Atomic::Pipe" => "0.036",
+  "Atomic::Pipe" => "0.039",
   "Test2::V0" => "0.000127",
   "XSLoader" => 0
 );

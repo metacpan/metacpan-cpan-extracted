@@ -8,6 +8,7 @@ use Praxo::Errors ();
 use Praxo::Json ();
 use Praxo::Execution ();
 use Praxo::Candidate::Errors ();
+use Praxo::Lifecycle ();
 
 sub invoke {
     my ($options, $calls, $run_id, $session_id) = @_;
@@ -53,6 +54,16 @@ sub invoke {
 }
 
 sub _prepare_tool {
+    my @args = @_;
+    return Praxo::Lifecycle::with_action(Praxo::Lifecycle::new_id(), sub {
+        my $token = Praxo::Lifecycle::start('toolAction');
+        my $prepared = _prepare_tool_impl(@args);
+        $prepared->{lifecycle_token} = $token;
+        return $prepared;
+    });
+}
+
+sub _prepare_tool_impl {
     my ($options, $call, $run_id, $session_id) = @_;
     my $original_name = $call->{name};
     my $original_arguments = _deep_copy($call->{arguments} // {});
@@ -95,6 +106,16 @@ sub _prepare_tool {
 
 sub _run_prepared_tool {
     my ($options, $prepared) = @_;
+    my $token = $prepared->{lifecycle_token};
+    return Praxo::Lifecycle::with_action($token ? $token->{action_id} : '', sub {
+        my $outcome = _run_prepared_tool_impl($options, $prepared);
+        Praxo::Lifecycle::finish($token, $outcome->{error});
+        return $outcome;
+    });
+}
+
+sub _run_prepared_tool_impl {
+    my ($options, $prepared) = @_;
     Praxo::Execution::check_deadline();
     if ($prepared->{skip}) {
         my $message = Praxo::Candidate::Boundary::call('tool.result', sub {
@@ -111,7 +132,12 @@ sub _run_prepared_tool {
     my $value;
     my $invoked = eval {
         $value = Praxo::Candidate::Boundary::call('tool.invoke', sub {
-            return $prepared->{tool}->invoke($prepared->{call}{arguments} // {});
+            return Praxo::Lifecycle::span('toolAttempt', sub {
+                my $value = $prepared->{tool}->invoke($prepared->{call}{arguments} // {});
+                Praxo::Execution::check_deadline();
+                _check_cancelled($options);
+                return $value;
+            });
         });
         1;
     };
@@ -271,6 +297,7 @@ sub _authorize {
     my ($options, $action) = @_;
     my $policy = $options->{policy};
     return unless $policy;
+    return Praxo::Lifecycle::span('policy', sub {
     Praxo::Candidate::Boundary::call('policy.authorize', sub {
         my $decision = $policy->($action);
         Praxo::Errors::praxo_error('AGENT_POLICY_FAILED',
@@ -278,6 +305,7 @@ sub _authorize {
         Praxo::Errors::praxo_error('AGENT_POLICY_DENIED',
             'policy denied the action') unless $decision->{allowed};
         return $decision;
+    });
     });
 }
 

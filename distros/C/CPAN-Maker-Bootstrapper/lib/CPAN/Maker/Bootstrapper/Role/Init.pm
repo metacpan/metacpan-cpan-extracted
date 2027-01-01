@@ -91,29 +91,36 @@ sub _init_config {
 
   my $reader = eval { CPAN::Maker::Bootstrapper::ConfigReader->new( $self->get_config ); };
 
+  if ( !$reader ) {
+    my $error = $EVAL_ERROR;
+
+    # you don't need to have one
+    if ( $error !~ /no\sconfiguration\sfile/xsm ) {
+      warn "WARNING: could not load the configuration, using defaults\n$error";
+    }
+
+    $reader = CPAN::Maker::Bootstrapper::ConfigReader->new_empty;
+  }
+
   $self->set_reader($reader);
 
-  $self->set_config( $reader ? $reader->get_config_file : undef );
-
-  if ( $EVAL_ERROR && $self->get_config ) {
-    warn "WARNING: could not load config file: $EVAL_ERROR Using defaults.\n";
-  }
+  $self->set_config( $reader->get_config_file );
 
   {  # the one legit and allowable use of postfix if!
     ## no critic (ProhibitPostfixControls)
-    $self->set_username( $reader ? $reader->user_name : q{} )
+    $self->set_username( $reader->user_name // q{} )
       if !$self->get_username;
 
-    $self->set_email( $reader ? $reader->user_email : q{} )
+    $self->set_email( $reader->user_email // q{} )
       if !$self->get_email;
 
-    $self->set_github_user( $reader ? $reader->user_github : q{} )
+    $self->set_github_user( $reader->user_github )
       if !$self->get_github_user;
 
-    $self->set_resources( $reader ? $reader->cpan_maker_resources : undef )
+    $self->set_resources( $reader->cpan_maker_resources )
       if !$self->get_resources;
 
-    $self->set_basedir( $reader ? $reader->cpan_maker_basedir : undef )
+    $self->set_basedir( $reader->cpan_maker_basedir )
       if !$self->get_basedir;
   }
 

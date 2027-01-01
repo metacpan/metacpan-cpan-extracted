@@ -43,14 +43,6 @@ else {
     };
 }
 
-sub note_sleep {
-    my ($end) = @_;
-    for (1 .. 10) {
-        print "# " . ($end - $_ + 1) . "\n";
-        sleep 1;
-    }
-}
-
 sub make_sync {
     pipe(my $tw_r, my $tw_w) or die "pipe: $!";
     pipe(my $fw_r, my $fw_w) or die "pipe: $!";

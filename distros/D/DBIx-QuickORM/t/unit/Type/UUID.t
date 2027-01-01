@@ -80,6 +80,9 @@ subtest TO_JSON => sub {
     is($T->TO_JSON(\%BINARY, undef, $BIN),  $UUID, "TO_JSON() converts 16 binary bytes to the lowercase string");
     is($T->TO_JSON(\%TEXT,   undef, $UUID), $UUID, "Text is returned as is");
     is($T->TO_JSON(uc $UUID), uc $UUID, "even in upper case, with only the raw value given");
+
+    is($T->TO_JSON(\%TEXT, undef, '9774d56d682e549c'), '9774d56d682e549c', "Text of 16 characters is not taken for the bytes of a UUID");
+    is($T->TO_JSON({},     undef, $BIN),               $UUID,              "A record with no affinity does not rule out bytes");
 };
 
 subtest missing_keys => sub {
@@ -113,6 +116,12 @@ subtest canonical_key_value => sub {
     is($T->canonical_key_value(uc($UUID) =~ s/-//gr), uc($UUID) =~ s/-//gr, "32 hex digits are left as given, since nothing converts them for the database");
     is($T->canonical_key_value($BIN),                 $UUID,                "16 bytes become the string");
     is($T->canonical_key_value('abc'),                'abc',                "anything else is left as given");
+
+    my %hint = (format => sub { $_[0] });
+    is($T->canonical_key_value($_,        \%hint), $UUID,     "With a format hint, $_ is keyed by the string") for "{$UUID}", uc("{$UUID}"), $UUID =~ s/-//gr, $UUID;
+    is($T->canonical_key_value($_,        \%hint), $_,        "but '$_' is left as given") for 'abc', "x$UUID", "{$UUID}x";
+    is($T->canonical_key_value($BIN,      \%hint), $UUID,     "and 16 bytes become the string as before");
+    is($T->canonical_key_value("{$UUID}", {}),     "{$UUID}", "Without a hint, braces are left as given too");
 };
 
 subtest through_the_orm => sub {
@@ -215,6 +224,9 @@ subtest validate_raw => sub {
     ok(!$T->validate_raw([],       field => \%TEXT),                              "nor a reference");
     ok($T->validate_raw(uc $UUID,  field => {%TEXT, format => sub { uc $_[0] }}), "A format hint decides the form");
     ok(!$T->validate_raw($UUID,    field => {%TEXT, format => sub { uc $_[0] }}), "after text_form()");
+
+    my $match = sub { uc($_[0]) =~ m/^(.+)\z/ };
+    ok($T->validate_raw(uc $UUID, field => {%TEXT, format => $match}), "A format hint is called in list context, as everywhere else");
 };
 
 subtest column_types => sub {

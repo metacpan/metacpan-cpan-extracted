@@ -2,13 +2,12 @@ package DBIx::QuickORM::Role::Type;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak/;
 use Storable();
 
 use Role::Tiny;
-use Role::Tiny::With qw/with/;
 
 =pod
 
@@ -85,12 +84,16 @@ For more details see L<DBIx::QuickORM::Manual::Types>.
 
 =head1 ATTRIBUTES AND METHODS
 
+Every type must define C<inflate()> and C<deflate()> (L</REQUIRED METHODS>).
+L<DBIx::QuickORM::Manual::Types/"THE METHODS"> is a short list of all methods.
+
 =over 4
 
 =item $key = $type->canonical_key_value($value, \%field, $conn)
 
-Optional, and the role does not provide it. A type used on a primary key field
-needs it. Returns the string that identifies a key value in the row cache.
+Returns the string that identifies a key value in the row cache. This method
+is optional, and the role does not provide it. A type must have it to be used
+on a primary key field.
 
 B<Arguments:>
 
@@ -98,11 +101,11 @@ B<Arguments:>
 
 =item 1.
 
-$value - Required: Database text, an inflated value, or what C<deflate()> returned.
+$value - Required: Database text, an inflated value, or what C<deflate()> returned, after the field's C<format> hint.
 
 =item 2.
 
-\%field - Required: The field's record.
+\%field - Required: The field's record (L<DBIx::QuickORM::Map/FIELD RECORDS>).
 
 =item 3.
 
@@ -132,10 +135,10 @@ C<new()> on the ORM croaks if the type of a key field lacks this method.
 
 =item $bool = $type->validate_raw($raw, field => \%field, connection => $conn)
 
-Optional, and the role does not provide it. Returns true if C<$raw> is in the
-field's database form. When an object deflates itself with C<qorm_deflate()>
-for a field of this type, the ORM passes the result to C<validate_raw()>, and
-croaks when C<validate_raw()> returns false.
+Returns true if C<$raw> is in the field's database form. This method is
+optional, and the role does not provide it. The ORM calls it when an object
+deflates itself with C<qorm_deflate()> for a field of this type, and croaks
+when it returns false.
 
 B<Arguments:>
 
@@ -149,7 +152,7 @@ $raw - Required: The value about to be sent, never undef.
 
 =over 4
 
-=item * field => \%field - Required: The field's record.
+=item * field => \%field - Required: The field's record (L<DBIx::QuickORM::Map/FIELD RECORDS>).
 
 =item * connection => $conn - Required: The L<DBIx::QuickORM::Connection>.
 
@@ -177,8 +180,8 @@ The UUID, JSON, DateTime, and Boolean types each define C<validate_raw()>.
 
 =item $value = $type->generate_key_value(\%field, $conn)
 
-Optional, and the role does not provide it. Returns a new inflated value for a
-primary key field left out of an insert.
+Returns a new inflated value for a primary key field left out of an insert.
+This method is optional, and the role does not provide it.
 
 B<Arguments:>
 
@@ -186,7 +189,7 @@ B<Arguments:>
 
 =item 1.
 
-\%field - Required: The field's record.
+\%field - Required: The field's record (L<DBIx::QuickORM::Map/FIELD RECORDS>).
 
 =item 2.
 
@@ -239,7 +242,7 @@ The C<generate> hint on the field controls when the ORM calls C<generate_key_val
 
 =item 3.
 
-With C<prefer_db> (the default), the ORM calls it when the database does not fill the field, or cannot return the value it filled (MySQL).
+With C<prefer_db> (the default), the ORM calls it if the database does not fill the field, or if the ORM cannot read the new value back. It cannot read the value back on MySQL and Oracle, for example.
 
 =item 4.
 
@@ -263,8 +266,9 @@ requires qw/inflate deflate/;
 
 =item $bool = $type->is_inflated($value)
 
-Returns true if a plain (non-reference) value is inflated and must be deflated
-before it is sent, false if not, and undef when the type cannot tell.
+Returns true if a plain (non-reference) value must be deflated before it is
+sent. If it returns false or undef, the value is sent as given. The default is
+undef.
 
 B<Arguments:>
 
@@ -288,13 +292,9 @@ B<NOTES:>
 
 =item 1.
 
-The default returns undef, so a plain value is sent as given.
-
-=item 2.
-
 The ORM always deflates a reference.
 
-=item 3.
+=item 2.
 
 The ORM always deflates a value marked with C<inflated()> (L<DBIx::QuickORM::Value>), whatever C<is_inflated()> returns.
 
@@ -320,6 +320,8 @@ values are sent as given.
     sub deflate_in_queries { 1 }
 
 With the built-in types, query values need no marker:
+
+    use DateTime;
 
     my $uuid   = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
     my $cutoff = DateTime->new(year => 2024, month => 6, day => 1);
@@ -365,10 +367,10 @@ sub deflate_in_queries { 0 }
 
 =item \%map = $type->db_type_map
 
-Decides which fields get this type under C<autotype>, and which column type
-schema building and temporary tables write for a column that has this type and
-no C<db_type>. Returns a hashref with the entries below. The default is an
-empty hashref.
+Returns a hashref with the entries below. They control which fields get this
+type under C<autotype>. If a column has this type and no C<db_type>, they also
+control the column type that schema building and temporary tables write for
+it. The default is an empty hashref.
 
     package My::Type::IP;
 
@@ -398,7 +400,7 @@ Every entry is optional:
 
 =item * claims - An arrayref of the column types whose fields this type takes, whatever the field's name. C<tinyint.1> means C<tinyint(1)>. To claim a column type on some databases only, use a hashref of dialect keys as an item. Each value is a column type, or an arrayref of column types.
 
-=item * patterns - An arrayref of regular expressions for field names. A field that matches one is taken if its column holds the same sort of data as one of C<db_types>. If such an entry is a common name, the dialect's column type for it also counts, such as C<text> for C<decimal> on SQLite. With no C<db_types>, the name is enough.
+=item * patterns - An arrayref of regular expressions for field names. A field that matches one is taken if its column holds the same sort of data as one of C<db_types>. A type that lists only C<text> does not take a C<json>, C<enum>, or date field by its name, so list such column types too if the type can use them. With L<DBIx::QuickORM::Dialect::Generic>, which lists no column types, the type takes such fields too. If an entry is a common name, the dialect's column type for it also counts, such as C<text> for C<decimal> on SQLite. The dialect's own column type for one of C<common_names> is taken too. With no C<db_types>, the name is enough.
 
 =back
 
@@ -441,24 +443,37 @@ with 'DBIx::QuickORM::Role::TypeInfo';
 
 =item $bool = $type->inflated_is_immutable_for_cache
 
-Returns true when an inflated value cannot be changed. Every reader of a row
-then shares one cached value. The default returns false.
+Returns true when an inflated value cannot be changed and is worth caching.
+Every reader of a row then shares one cached value. The default returns false.
 
     sub inflated_is_immutable_for_cache { 1 }    # plain strings: nothing to copy
 
-B<NOTES:>
+When a row reads a field that is not NULL, it uses the first of these that
+applies:
 
 =over 4
 
 =item 1.
 
-When C<inflated_is_immutable_for_cache()> returns false and C<inflate_on_each_read()> returns true, a row inflates the value again on each read. When both return false, each read of the field returns a copy made by C<clone_inflated()>.
+If C<inflate_is_identity()> returned true for the field, the row returns the raw value.
 
 =item 2.
 
-When C<inflated_is_immutable_for_cache()> returns true, the ORM does not call C<inflate_on_each_read()>.
+If C<inflated_is_immutable_for_cache()> returns true, every read returns the same cached value.
+
+=item 3.
+
+If C<inflate_on_each_read()> returns true, every read inflates the value again.
+
+=item 4.
+
+Otherwise, every read returns a copy made by C<clone_inflated()>.
 
 =back
+
+A row calls C<inflated_is_immutable_for_cache()> and C<inflate_on_each_read()>
+once for each type class and keeps the answers, so an answer cannot change
+while the program runs.
 
 =back
 
@@ -472,8 +487,9 @@ sub inflated_is_immutable_for_cache { 0 }
 
 =item $bool = $type->inflate_on_each_read
 
-Returns true when inflating again is cheaper than copying an inflated value. A
-row then inflates on every read and caches nothing. The default returns false.
+Returns true when inflating again is cheaper than caching or copying an
+inflated value. A row then inflates on every read and caches nothing. The
+default returns false.
 
     # the JSON type returns 1, since decoding beats deep-copying the decoded data
     sub inflate_on_each_read { 1 }
@@ -484,11 +500,11 @@ B<NOTES:>
 
 =item 1.
 
-The ORM calls C<inflate_on_each_read()> only when C<inflated_is_immutable_for_cache()> returns false.
+The ORM calls C<inflate_on_each_read()> only when C<inflated_is_immutable_for_cache()> returns false, and once for each type class.
 
 =item 2.
 
-To choose, time both inflating and copying on realistic values.
+To choose, time inflating, caching, and copying on realistic values.
 
 =back
 
@@ -513,7 +529,7 @@ B<Arguments:>
 
 =item 1.
 
-\%field - Required: The field's record.
+\%field - Required: The field's record (L<DBIx::QuickORM::Map/FIELD RECORDS>).
 
 =back
 
@@ -549,11 +565,12 @@ sub inflate_is_identity { 0 }
 
 =item $json = $type->TO_JSON(\%field, $conn, $raw)
 
-Converts the value, or the invocant, into a form suitable as a value in a
-JSON hash. The last argument is always assumed to be the value to convert. The
-default returns it unmodified. The default C<TO_JSON()> on rows
-(L<DBIx::QuickORM::Role::Row>) calls this for each typed field that is not
-NULL.
+Returns the value in a form that suits JSON. The default returns the value
+unchanged. C<TO_JSON()> on a row (L<DBIx::QuickORM::Role::Row>) calls this
+method for each typed field that is not NULL.
+
+The value is always the last argument. If you call the method on the value
+itself, without arguments, it converts that object.
 
 B<Arguments:>
 
@@ -561,7 +578,7 @@ B<Arguments:>
 
 =item 1.
 
-\%field - Optional: The field's record. Rows always pass it.
+\%field - Optional: The field's record (L<DBIx::QuickORM::Map/FIELD RECORDS>). Rows always pass it.
 
 =item 2.
 
@@ -569,7 +586,7 @@ $conn - Optional: The L<DBIx::QuickORM::Connection>. Rows always pass it.
 
 =item 3.
 
-$raw - Required unless the invocant is the value: The value to convert, always the last argument. From a row it is the value in its database form, as read or as the row will write it, and never undef.
+$raw - Required, unless you call the method on the value itself: The value to convert. A row passes the value in its database form, as read or as it will be written, and never undef.
 
 =back
 
@@ -723,7 +740,7 @@ $raw - Required: The stored value, never undef.
 
 =item 2.
 
-\%field - Required: The field's record (see the notes).
+\%field - Required: The field's record (L<DBIx::QuickORM::Map/FIELD RECORDS>). Any key may be missing.
 
 =item 3.
 
@@ -732,20 +749,6 @@ $conn - Required: The L<DBIx::QuickORM::Connection>, for C<< $conn->dialect >> a
 =back
 
     sub inflate { my ($class, $raw, $field, $conn) = @_; [split /,/ => $raw] }
-
-B<NOTES:>
-
-=over 4
-
-=item 1.
-
-The field record may hold C<table>, C<name>, C<affinity>, C<db_type>, C<type>, C<size>, C<time>, C<orm_type>, the hints C<format> and C<generate>, and the scan facts C<db_fills>, C<db_fills_after_insert>, C<db_refuses_value>, and C<auto_increment>.
-
-=item 2.
-
-Any key may be missing.
-
-=back
 
 =item $raw = $type->deflate($value, \%field, $conn)
 
@@ -761,7 +764,7 @@ $value - Required: The inflated value, never undef.
 
 =item 2.
 
-\%field - Required: The field's record.
+\%field - Required: The field's record (L<DBIx::QuickORM::Map/FIELD RECORDS>).
 
 =item 3.
 

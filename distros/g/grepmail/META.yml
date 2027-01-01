@@ -33,7 +33,7 @@ provides:
     version: '1.0000'
   grepmail:
     file: grepmail
-    version: '5.3502'
+    version: '5.3503'
 recommends:
   Date::Manip: '6.97'
   Digest::MD5: '0'
@@ -46,5 +46,5 @@ requires:
 resources:
   bugtracker: https://github.com/coppit/grepmail/issues
   repository: https://github.com/coppit/grepmail.git
-version: '5.3502'
+version: '5.3503'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

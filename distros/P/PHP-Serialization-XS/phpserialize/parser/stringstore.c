@@ -15,20 +15,24 @@
 
 struct stringstate {
     char *data;
+    size_t len;
 };
 
 static const char* _chunker(void *data, unsigned long offset, size_t count)
 {
     struct stringstate *state = data;
+    if (offset > state->len || count > state->len - offset)
+        return NULL;
     return &state->data[offset];
 }
 
-int ps_read_string_init(struct ps_parser_state *parser_state, void *userdata)
+int ps_read_string_init(struct ps_parser_state *parser_state, void *userdata, size_t len)
 {
     int rc = 0;
 
     struct stringstate *state = malloc(sizeof *state);
     state->data = userdata;
+    state->len = len;
 
     ps_set_userdata(parser_state, state);
     ps_set_chunker(parser_state, _chunker);

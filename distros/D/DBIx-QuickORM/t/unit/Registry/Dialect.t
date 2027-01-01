@@ -134,7 +134,7 @@ subtest register => sub {
     like(dies { $R->register(package => 'Test::RegistryT::Other::SQLite') }, qr/cannot register the name 'sqlite', which DBIx::QuickORM::Dialect::SQLite already registered/, "or a name");
     is($R->class_for_driver('Greedydrv'), undef, "A refused registration records none of its claims");
     is($R->class_for_name('greedy'),      undef, "not even its name");
-    like(dies { $R->register(package => $greedy, driver => ['Greedydrv']) }, qr/register\(\) got unknown argument\(s\): driver/, "An unknown argument croaks");
+    like(dies { $R->register(package => $greedy, driver => ['Greedydrv']) }, qr/register\(\) got unknown argument\(s\): driver\. It takes: drivers, odbc, package at/, "An unknown argument croaks");
 
     ok(lives { Test::RegistryT::Caller->add_self }, "Without a package, register() takes the calling package");
     is($R->class_for_driver('Callerdrv'), 'Test::RegistryT::Caller', "and registers it");
@@ -152,7 +152,7 @@ subtest dialect_pairs => sub {
     like(dies { $R->dialect_pairs('t', [undef, 'x']) },                  qr/t got an undefined key/,                                                                                "a defined key");
     like(dies { $R->dialect_pairs('t', [no_such_db => 'x']) },           qr/t got 'no_such_db', which is not a dialect \(any, any_mysql, [^)]*\)\. If it is the key of a dialect /, "a known dialect key only");
     like(dies { $R->dialect_pairs('t', [nope => 1], options => ['a']) }, qr/t got 'nope', which is not a dialect \([^)]*\) or an option \(a\)\. /,                                  "naming the options too");
-    like(dies { $R->dialect_pairs('t', [any => 'a', any => 'b']) },      qr/t gives 'any' twice/,                                                                                   "each key once");
+    like(dies { $R->dialect_pairs('t', [any => 'a', any => 'b']) },      qr/t has 'any' twice/,                                                                                     "each key once");
     like(
         dies {
             $R->dialect_pairs('t', [any => sub { }])
@@ -161,7 +161,7 @@ subtest dialect_pairs => sub {
         "code only when allowed"
     );
     ok($R->dialect_pairs('t', [any => sub { }], code => 1), "and allowed when asked");
-    like(dies { $R->dialect_pairs('t', [a => 1], options => ['a']) }, qr/t gives no dialect, only options/, "at least one dialect");
+    like(dies { $R->dialect_pairs('t', [a => 1], options => ['a']) }, qr/t has only options and no SQL/, "at least one dialect");
 };
 
 done_testing;

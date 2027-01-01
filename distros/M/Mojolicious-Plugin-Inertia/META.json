@@ -28,7 +28,7 @@
    "prereqs" : {
       "configure" : {
          "requires" : {
-            "Module::Build::Tiny" : "0.035"
+            "ExtUtils::MakeMaker" : "6.64"
          }
       },
       "develop" : {
@@ -58,7 +58,7 @@
    "provides" : {
       "Mojolicious::Plugin::Inertia" : {
          "file" : "lib/Mojolicious/Plugin/Inertia.pm",
-         "version" : "v0.11.1"
+         "version" : "v0.11.2"
       }
    },
    "release_status" : "stable",
@@ -73,7 +73,7 @@
          "web" : "https://github.com/kfly8/Mojolicious-Plugin-Inertia"
       }
    },
-   "version" : "v0.11.1",
+   "version" : "v0.11.2",
    "x_authority" : "cpan:KFLY",
    "x_contributors" : [
       "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"

@@ -1,13 +1,13 @@
 #!/usr/bin/perl
 #
-#   @(#)$Id: t57tables.t,v 2014.1 2014/04/21 06:38:37 jleffler Exp $
+# File:        t57tables.t
+# Description: Test tables method (list of tables in the database)
 #
-#   Test tables
-#
-#   Copyright 1999    Jonathan Leffler
-#   Copyright 2000    Informix Software Inc
-#   Copyright 2002-03 IBM
-#   Copyright 2005-14 Jonathan Leffler
+# Copyright 1999      Jonathan Leffler
+# Copyright 2000      Informix Software Inc
+# Copyright 2002-2003 IBM
+# Copyright 2005-2019 Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 
 use DBD::Informix::TestHarness;
 use strict;
@@ -56,11 +56,11 @@ my ($systab, $syscol, $tbcnt, $vwcnt, $sncnt) = (0, 0, 0, 0, 0);
 foreach my $table (@tables)
 {
     print "# $table\n";
-    $systab++ if ($table =~ /systables/i);
-    $syscol++ if ($table =~ /syscolumns/i);
-    $tbcnt++  if ($table =~ /$tbname/i);
-    $vwcnt++  if ($table =~ /$vwname/i);
-    $sncnt++  if ($table =~ /$pbname/i || $table =~ /$prname/i);
+    $systab++ if ($table =~ m/[.]systables$/i);
+    $syscol++ if ($table =~ m/[.]syscolumns$/i);
+    $tbcnt++  if ($table =~ m/[.]$tbname$/i);
+    $vwcnt++  if ($table =~ m/[.]$vwname$/i);
+    $sncnt++  if ($table =~ m/[.]$pbname$/i || $table =~ m/[.]$prname$/i);
 }
 my($cnt) = $#tables + 1;
 

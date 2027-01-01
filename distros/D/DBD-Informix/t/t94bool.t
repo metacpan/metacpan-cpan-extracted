@@ -1,12 +1,12 @@
 #!/usr/bin/perl
 #
-#   @(#)$Id: t94bool.t,v 2014.1 2014/04/21 06:38:37 jleffler Exp $
+# File:        t94bool.t
+# Description: Test basic handling of Boolean data type
 #
-#   Test basic handling of Boolean data type
-#
-#   Copyright 2000    Informix Software Inc
-#   Copyright 2002-03 IBM
-#   Copyright 2013-14 Jonathan Leffler
+# Copyright 2000      Informix Software Inc
+# Copyright 2002-2003 IBM
+# Copyright 2013-2014 Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 
 use strict;
 use warnings;

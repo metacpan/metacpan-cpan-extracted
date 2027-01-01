@@ -1,10 +1,12 @@
 /*
- * @(#)$Id: dbdixmap.h,v 100.6 2002/12/14 02:10:53 jleffler Exp $
+ * vim: set ts=4 sw=4 et:
  *
- * @(#)$Product: Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31) $
+ * File:        dbdixmap.h
+ * Description: Map DBI-supplied names to DBD::Informix names
  *
- * Copyright 1997-98 Jonathan Leffler
- * Copyright 2001-02 IBM
+ * Copyright 1997-1998 Jonathan Leffler
+ * Copyright 2001-2002 IBM
+ * Copyright 2026      HCL Technologies Ltd.  All rights reserved.
  *
  * You may distribute under the terms of either the GNU General Public
  * License or the Artistic License, as specified in the Perl README file.
@@ -24,7 +26,7 @@
 #define dbd_discon_all      dbd_ix_dr_discon_all
 
 /* dbd_dr_data_sources requires DBI v1.33 or later */
-#define dbd_dr_data_sources	dbd_ix_dr_data_sources
+#define dbd_dr_data_sources dbd_ix_dr_data_sources
 
 #define dbd_db_FETCH_attrib dbd_ix_db_FETCH_attrib
 #define dbd_db_STORE_attrib dbd_ix_db_STORE_attrib

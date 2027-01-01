@@ -1,178 +1,133 @@
 use Test2::V0;
 use Atomic::Pipe;
 
-# The first 8 bytes of a mixed data mode burst holding $size bytes of data:
-# frame start, type, length and check.
-sub burst_head { my ($size) = @_; "\x0E\x11" . pack('nN', $size, $size ^ Atomic::Pipe::FRAME_CHECK()) }
-BEGIN { *PIPE_BUF = Atomic::Pipe->can('PIPE_BUF') }
+# What a reader returns when messages are cut short, damaged or not complete.
+# Raw bytes go straight onto the pipe, so both backends see the same. The alarm
+# ends a call that never returns.
+alarm 60;
 
-# A writer that stops partway through a message costs that message only: the
-# reader reports it once and keeps reading everyone else's. Raw parts are
-# written straight onto the pipe so both backends see the same bytes.
+my @warnings;
+local $SIG{__WARN__} = sub { push @warnings => @_ };
 
-use constant CONT => 0x20000000;
-
+# The bytes of one message part, for both modes. The writer $pid still has $left
+# more parts to send. cont says that it is not the first part, and cut removes
+# bytes from its end.
 sub part {
-    my ($mixed, $pid, $id, $data, %flags) = @_;
-    my $size = length($data) | ($flags{cont} ? CONT : 0);
-    my $header = pack('l2L2', $pid, 0, $id, $size);
-    return ($mixed ? Atomic::Pipe::_message_head($header) : $header) . $data;
+    my ($pid, $left, $data, %params) = @_;
+    my $header = pack('l2L2', $pid, 0, $left, length($data) | ($params{cont} ? Atomic::Pipe::SIZE_CONT_FLAG() : 0));
+    substr($data, -$params{cut}) = '' if $params{cut};
+    return [$header . $data, Atomic::Pipe::_message_head($header) . $data];
 }
 
-sub send_raw {
-    my ($w, @parts) = @_;
-    for my $p (@parts) { syswrite($w->wh, $p) == length($p) or die "Could not write: $!" }
+sub burst_head { my ($size) = @_; return "\x0E\x11" . pack('nN', $size, $size ^ Atomic::Pipe::FRAME_CHECK()) }
+
+sub pipe_with {
+    my ($mixed, @bytes) = @_;
+    my ($r,     $w)     = Atomic::Pipe->pair(mixed_data_mode => $mixed, read_blocking => 1);
+    for my $bytes (map { ref($_) ? $_->[$mixed] : $_ } @bytes) {
+        syswrite($w->wh, $bytes) == length($bytes) or die "Could not write: $!";
+    }
+    return ($r, $w);
 }
 
-subtest plain => sub {
-    subtest 'other writers keep going, the lost message is reported at EOF' => sub {
-        my ($r, $w) = Atomic::Pipe->pair;
-        send_raw(
-            $w,
-            part(0, 111, 2, "dead-0"),
-            part(0, 222, 0, "alive"),
-            part(0, 111, 1, "dead-1", cont => 1),
-            part(0, 333, 0, "also alive"),
-        );
-        $w->close;
+# Everything up to the end of the pipe, as [$type => $data]
+sub read_all {
+    my ($mixed, @bytes) = @_;
+    my ($r,     $w)     = pipe_with($mixed, @bytes);
+    $w->close;
+    my @got;
+    while (1) {
+        my $eof  = $r->eof;
+        my @item = $mixed ? $r->get_line_burst_or_data : eval {
+            map { (message => $_) } grep { defined } $r->read_message;
+        };
+        @item = (error => $@) if !$mixed && $@;
+        push @got => 'eof() is wrong' if $eof != !@item;
+        return \@got unless @item;
+        push @got => \@item;
+    }
+}
 
-        is($r->read_message, "alive",      "a message from another writer");
-        is($r->read_message, "also alive", "and another");
-        ok(!$r->eof, "not EOF while the lost message is unreported");
-        like(
-            dies { $r->read_message },
-            qr/^Lost a message from pid 111 tid 0: the pipe closed before the message finished \(got 2 of 3 parts\)/,
-            "the lost message croaks once"
-        );
-        is($r->read_message, undef, "then a clean EOF");
-        ok($r->eof, "EOF");
-    };
+my %lost = (
+    closed  => 'the pipe closed before the message finished',
+    cut     => 'the pipe closed partway through a message part',
+    first   => 'the first part never arrived',
+    missing => 'a part of the message is missing or repeated',
+    restart => 'the writer started another message before finishing this one',
+);
 
-    subtest 'a writer that starts over' => sub {
-        my ($r, $w) = Atomic::Pipe->pair;
-        send_raw($w, part(0, 111, 1, "abandoned"), part(0, 111, 0, "fresh"));
-        $w->close;
-
-        is($r->read_message, "fresh", "the new message arrives");
-        like(
-            dies { $r->read_message },
-            qr/^Lost a message from pid 111 tid 0: the writer started another message before finishing this one \(got 1 of 2 parts\)/,
-            "the abandoned one is reported"
-        );
-        is($r->read_message, undef, "then EOF");
-    };
-
-    subtest 'parts without their first part' => sub {
-        my ($r, $w) = Atomic::Pipe->pair;
-        send_raw($w, part(0, 111, 1, "tail-1", cont => 1), part(0, 111, 0, "tail-0", cont => 1), part(0, 222, 0, "ok"));
-        $w->close;
-
-        like(
-            dies { $r->read_message },
-            qr/^Lost a message from pid 111 tid 0: the first part never arrived \(got 12 bytes\)/,
-            "the orphaned tail is reported, not returned as a message"
-        );
-        is($r->read_message, "ok",  "the next message is fine");
-        is($r->read_message, undef, "then EOF");
-    };
-
-    subtest 'an impossible part size is fatal' => sub {
-        my ($r, $w) = Atomic::Pipe->pair;
-        send_raw($w, pack('l2L2', 111, 0, 0, PIPE_BUF()) . "x");
-        $w->close;
-
-        like(dies { $r->read_message }, qr/Impossible message part size/, "the misaligned stream croaks");
-        like(dies { $r->read_message }, qr/invalid state/,                "and stays invalid");
-    };
-};
-
-subtest mixed => sub {
-    subtest 'errors come back as data, in order' => sub {
-        my ($r, $w) = Atomic::Pipe->pair(mixed_data_mode => 1);
-        send_raw(
-            $w,
-            "before\n",
-            part(1, 111, 1, "abandoned"),
-            part(1, 111, 0, "fresh"),
-            part(1, 222, 0, "orphan", cont => 1),
-            "after\n",
-        );
-        $w->close;
-        $r->blocking(1);
-
-        my @got;
-        while (my ($type, $data) = $r->get_line_burst_or_data) {
-            push @got => [$type, $data];
-        }
-
-        is(
-            \@got,
-            [
-                [line    => "before\n"],
-                [message => "fresh"],
-                [error   => {pid => 111, tid => 0, reason => 'the writer started another message before finishing this one', parts_expected => 2, parts_received => 1, bytes_received => 9, partial => "abandoned"}],
-                [error   => {pid => 222, tid => 0, reason => 'the first part never arrived', parts_expected => undef, parts_received => 1, bytes_received => 6, partial => "orphan"}],
-                [line    => "after\n"],
-            ],
-            "everything arrives, and nothing dies"
-        );
-        ok($r->eof, "EOF");
-    };
-
-    subtest 'a frame with an impossible length is line text' => sub {
-        my $burst = burst_head(0xFFFF) . "text\n";
-        my ($r, $w) = Atomic::Pipe->pair(mixed_data_mode => 1);
-        send_raw($w, $burst, part(1, 111, 0, "still works"));
-        $w->close;
-        $r->blocking(1);
-
-        is([$r->get_line_burst_or_data], [line    => $burst],        "an impossible burst length is text");
-        is([$r->get_line_burst_or_data], [message => "still works"], "the stream resyncs");
-
-        my $message = Atomic::Pipe::_message_head(pack('l2L2', 111, 0, 0, PIPE_BUF())) . "\n";
-        ($r, $w) = Atomic::Pipe->pair(mixed_data_mode => 1);
-        send_raw($w, $message);
-        $w->close;
-        $r->blocking(1);
-        is([$r->get_line_burst_or_data], [line => $message], "an impossible message length is text");
-    };
-
-    subtest 'a frame whose check does not match is line text' => sub {
-        my $burst   = "\x0E\x11" . pack('nN', 5, 0) . "text\n";
-        my $message = "\x0E\x10" . pack('l2L2N', 111, 0, 0, 5, 0) . "text\n";
-        my ($r, $w) = Atomic::Pipe->pair(mixed_data_mode => 1);
-        send_raw($w, $burst, $message, part(1, 111, 0, "still works"));
-        $w->close;
-        $r->blocking(1);
-
-        is([$r->get_line_burst_or_data], [line    => $burst],        "a burst with a bad check is text");
-        is([$r->get_line_burst_or_data], [line    => $message],      "a message part with a bad check is text");
-        is([$r->get_line_burst_or_data], [message => "still works"], "the stream resyncs");
-    };
-};
-
-subtest 'multi-part messages still work' => sub {
+# What is tested, the bytes, and then the messages and errors that arrive
+for my $case (
+    ['a writer stops, and others go on', [part(111, 2, 'dead-0'), part(222, 0, 'alive'), part(111, 1, 'dead-1', cont => 1), part(333, 0, 'also alive')], 'alive', 'also alive', [closed => 'got 2 of 3 parts']],
+    ['a writer starts over',              [part(111, 1, 'abandoned'), part(111, 0, 'fresh')], 'fresh', [restart => 'got 1 of 2 parts']],
+    ['the first part is missing',         [part(111, 1, 'tail-1', cont => 1), part(111, 0, 'tail-0', cont => 1), part(222, 0, 'ok')], [first => 'got 12 bytes'], 'ok'],
+    ['a middle part is missing',          [part(111, 2, 'aa'),    part(111, 0, 'cc', cont => 1), part(111, 0, 'next')], [missing => 'got 1 of 3 parts'], [first => 'got 2 bytes'], 'next'],
+    ['a part comes twice',                [part(111, 2, 'aa'),    (part(111, 1, 'bb', cont => 1)) x 2, part(111, 0, 'cc', cont => 1)], [missing => 'got 2 of 3 parts'], [first => 'got 4 bytes']],
+    ['a message is cut short',            [part(111, 0, 'whole'), part(111, 0, 'cut short', cut => 4)], 'whole', [cut => 'got 5 bytes']],
+    ['only the header of a part arrives', [part(111, 0, 'cut short', cut => 9)], [cut => 'got 0 bytes']],
+    ['the last part is cut short',        [part(111, 1, 'abc'), part(111, 0, 'def', cont => 1, cut => 1)], [cut => 'got 1 of 2 parts']],
+    ['another first part is cut short',   [part(111, 1, 'abc'), part(111, 0, 'new', cut  => 1)], [cut => 'got 2 bytes'], [closed => 'got 1 of 2 parts']],
+    )
+{
+    my ($name, $bytes, @want) = @$case;
+    @want = map { ref($_) ? "Lost a message from pid 111 tid 0: $lost{$_->[0]} ($_->[1])" : $_ } @want;
     for my $mixed (0, 1) {
-        my ($r, $w) = Atomic::Pipe->pair(mixed_data_mode => $mixed);
-        my $big = join '', map { chr(65 + $_ % 26) } 1 .. PIPE_BUF() * 5;
+        my @got = map { !ref($_) ? $_ : ref($_->[1]) ? Atomic::Pipe->_error_string($_->[1]) : $_->[1] =~ s/\) at .*/)/sr } @{read_all($mixed, @$bytes)};
+        is(\@got, \@want, "$name, mixed_data_mode => $mixed");
+    }
+}
 
-        # One process writes and reads, and the message may not fit in the
-        # pipe (it holds little more than PIPE_BUF on some systems), so the
-        # writer queues what does not fit and each pass sends more.
-        $w->blocking(0);
+# The same with lines and bursts between the messages. A frame that no writer can
+# have sent is line text.
+my $long_burst   = burst_head(0xFFFF) . "text\n";
+my $long_message = Atomic::Pipe::_message_head(pack('l2L2', 111, 0, 0, Atomic::Pipe::PIPE_BUF())) . "\n";
+my $bad_burst    = "\x0E\x11" . pack('nN',    5,   0) . "text\n";
+my $bad_message  = "\x0E\x10" . pack('l2L2N', 111, 0, 0, 5, 0) . "text\n";
+my $cut_burst    = {pid => undef, tid => undef, reason => 'the pipe closed partway through a burst', parts_expected => undef, parts_received => 0};
+
+for my $case (
+    ['a line between two parts', [part(111, 1, 'two '), "line\n", part(111, 0, 'parts', cont => 1)], [line => "line\n"], [message => 'two parts']],
+    [
+        'errors keep their place', ["before\n", part(111, 1, 'abandoned'), part(111, 0, 'fresh'), part(222, 0, 'orphan', cont => 1), "after\n"],
+        [line    => "before\n"],
+        [message => 'fresh'],
+        [error   => {pid => 111, tid => 0, reason => $lost{restart}, parts_expected => 2,     parts_received => 1, bytes_received => 9, partial => 'abandoned'}],
+        [error   => {pid => 222, tid => 0, reason => $lost{first},   parts_expected => undef, parts_received => 1, bytes_received => 6, partial => 'orphan'}],
+        [line    => "after\n"]
+    ],
+    ['a burst is cut short',                         ["line\n", burst_head(100) . 'part'], [line => "line\n"], [error => {%$cut_burst, bytes_received => 4, partial => 'part'}]],
+    ['an unfinished line, and a burst is cut short', ["ab",     burst_head(9) . 'xy'],     [line => 'ab'],     [error => {%$cut_burst, bytes_received => 2, partial => 'xy'}]],
+    ['a frame head is cut short',                    ["ab\x0E\x11\x00"], [line => "ab\x0E\x11\x00"]],
+    ['a length is impossible',                       [$long_burst, $long_message, part(111, 0, 'still works')], [line => $long_burst], [line => $long_message], [message => 'still works']],
+    ['a check is wrong',                             [$bad_burst,  $bad_message,  part(111, 0, 'still works')], [line => $bad_burst],  [line => $bad_message],  [message => 'still works']],
+    )
+{
+    my ($name, $bytes, @want) = @$case;
+    is(read_all(1, @$bytes), \@want, "$name, with lines and bursts");
+}
+
+subtest 'an impossible part size is fatal in plain mode' => sub {
+    my ($r, $w) = pipe_with(0, pack('l2L2', 111, 0, 0, Atomic::Pipe::PIPE_BUF()) . 'x');
+    like(dies { $r->read_message }, qr/Impossible message part size/, 'the reader does not wait for the end of the pipe');
+    like(dies { $r->$_() }, qr/invalid state/, "after that, $_() croaks") for qw/read_message fill_buffer eof/;
+};
+
+subtest 'a header is cut short in plain mode' => sub {
+    is(read_all(0, 'x' x 8), [[error => match qr/^Lost a message from an unknown writer: $lost{cut} \(got 8 bytes\)/]], 'the writer is not known');
+};
+
+subtest 'the rest of a frame is still on its way' => sub {
+    for my $case ([0, @{part(111, 0, 'whole')}[0]], [1, @{part(111, 0, 'whole')}[1]], [1, burst_head(5) . 'whole']) {
+        my ($mixed, $frame) = @$case;
+        my ($r,     $w)     = pipe_with($mixed, substr($frame, 0, -1));
         $r->blocking(0);
-        $w->write_message($big);
-
-        my @got;
-        my $until = time + 10;
-        until (@got || time > $until) {
-            $w->flush;
-            @got = $mixed ? $r->get_line_burst_or_data : grep { defined } $r->read_message;
-        }
-
-        if ($mixed) { is(\@got, [message => $big], "mixed") }
-        else        { is(\@got, [$big], "plain") }
+        my $read = $mixed ? sub { ($r->get_line_burst_or_data)[1] } : sub { scalar $r->read_message };
+        is($read->(), undef, 'nothing arrives yet');
+        syswrite($w->wh, substr($frame, -1));
+        is($read->(), 'whole', 'then all of it');
     }
 };
+
+is(\@warnings, [], 'no warnings');
 
 done_testing;

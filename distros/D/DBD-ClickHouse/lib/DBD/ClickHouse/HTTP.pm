@@ -10,10 +10,11 @@ use Errno ();
 use IO::Compress::Gzip ();
 use IO::Socket::INET ();
 use Socket ();
+use Symbol ();
 
 use DBD::ClickHouse::Parser ();
 
-our $VERSION = '0.14';
+our $VERSION = '0.15';
 
 # Large streaming responses are megabytes. A bigger read keeps the
 # per-row path from spending its time in syscalls.
@@ -23,6 +24,77 @@ my $BODY_CHUNK = 4 * 1048576;
 my $LINE_CHUNK = 64 * 1024;
 
 my $THREAD_GEN = 0;
+
+our $ZSTD_LOADED;    # undef = unchecked, 1 = available, 0 = unavailable
+our $ZSTD_ERROR;
+
+sub has_zstd {
+    if (!defined $ZSTD_LOADED) {
+        my $ok = eval {
+            require IO::Compress::Zstd;
+            require IO::Uncompress::UnZstd;
+            1;
+        };
+        if ($ok) {
+            $ZSTD_LOADED = 1;
+            $ZSTD_ERROR  = undef;
+        }
+        else {
+            $ZSTD_LOADED = 0;
+            $ZSTD_ERROR  = $@;
+        }
+    }
+    return $ZSTD_LOADED ? 1 : 0;
+}
+
+sub require_zstd {
+    if (!has_zstd()) {
+        _throw(
+            protocol => 'zstd compression requested, but IO::Compress::Zstd is not installed '
+                . '(install IO::Compress::Zstd, or use compression=gzip or compression=0)'
+        );
+    }
+    return 1;
+}
+
+sub _resolve_body_encoding {
+    my ($opt) = @_;
+    my $enc = $opt->{body_encoding};
+    if (defined $enc && $enc ne '') {
+        my $lc = lc $enc;
+        if ($lc eq 'zstd') {
+            return 'zstd';
+        }
+        if ($lc eq 'gzip' || $lc eq '1') {
+            return 'gzip';
+        }
+        return '';
+    }
+    if ($opt->{gzip_body}) {
+        return 'gzip';
+    }
+    return '';
+}
+
+sub _resolve_accept_encoding {
+    my ($opt) = @_;
+    my $enc = $opt->{accept_encoding};
+    if (defined $enc && $enc ne '') {
+        my $lc = lc $enc;
+        if ($lc eq 'zstd') {
+            return 'zstd, gzip';
+        }
+        if ($lc eq 'gzip' || $lc eq '1') {
+            return 'gzip';
+        }
+        return '';
+    }
+    if ($opt->{accept_gzip}) {
+        return 'gzip';
+    }
+    return '';
+}
+
 
 sub CLONE { $THREAD_GEN++; }
 
@@ -120,7 +192,8 @@ sub open {
         die $err;
     }
     if ($opt{body_cb}) {
-        my $sent = eval { $self->_write_body_cb($opt{body_cb}, $opt{gzip_body}); 1 };
+        my $body_enc = _resolve_body_encoding(\%opt);
+        my $sent = eval { $self->_write_body_cb($opt{body_cb}, $body_enc); 1 };
         if (!$sent) {
             my $err = $@;
             # The server may have answered early (for example a bad column
@@ -158,9 +231,15 @@ sub open {
 # end. A die inside $cb propagates after the socket is dropped, so the
 # server sees a truncated body and does not commit a partial final block.
 sub _write_body_cb {
-    my ($self, $cb, $gzip) = @_;
+    my ($self, $cb, $enc) = @_;
+    if (defined $enc && $enc eq '1') {
+        $enc = 'gzip';
+    }
+    $enc = '' if !defined $enc;
     my $deflate;
-    if ($gzip) {
+    my $zstd;
+    my $zout = '';
+    if ($enc eq 'gzip') {
         my $status;
         ($deflate, $status) = Compress::Raw::Zlib::Deflate->new(
             -WindowBits   => Compress::Raw::Zlib::WANT_GZIP(),
@@ -168,6 +247,11 @@ sub _write_body_cb {
             -AppendOutput => 1,
         );
         _throw(protocol => "gzip encoder init failed ($status)") unless $deflate;
+    }
+    elsif ($enc eq 'zstd') {
+        require_zstd();
+        $zstd = IO::Compress::Zstd->new(\$zout, Level => 3)
+            or _throw(protocol => "zstd encoder init failed: $IO::Compress::Zstd::ZstdError");
     }
     my $ok = eval {
         while (1) {
@@ -182,6 +266,15 @@ sub _write_body_cb {
                 $piece = $z;
                 next if $piece eq '';
             }
+            elsif ($zstd) {
+                $zstd->print($piece)
+                    or _throw(protocol => "request zstd failed: $IO::Compress::Zstd::ZstdError");
+                if (length($zout) == 0) {
+                    next;
+                }
+                $piece = $zout;
+                $zout = '';
+            }
             $self->_write_all(sprintf('%x', length $piece) . "\r\n" . $piece . "\r\n");
         }
         if ($deflate) {
@@ -189,6 +282,14 @@ sub _write_body_cb {
             $deflate->flush($z) == Compress::Raw::Zlib::Z_OK()
                 or _throw(protocol => 'request gzip flush failed');
             $self->_write_all(sprintf('%x', length $z) . "\r\n" . $z . "\r\n") if length $z;
+        }
+        elsif ($zstd) {
+            $zstd->close()
+                or _throw(protocol => "request zstd flush failed: $IO::Compress::Zstd::ZstdError");
+            if (length $zout) {
+                $self->_write_all(sprintf('%x', length $zout) . "\r\n" . $zout . "\r\n");
+                $zout = '';
+            }
         }
         $self->_write_all("0\r\n\r\n");
         1;
@@ -201,6 +302,7 @@ sub _write_body_cb {
     return 1;
 }
 
+
 sub build_request {
     my ($self, %opt) = @_;
     my $cfg = $self->_cfg;
@@ -208,13 +310,22 @@ sub build_request {
     $body = Encode::encode('UTF-8', $body) if utf8::is_utf8($body);
 
     my $streamed = $opt{body_cb} ? 1 : 0;
-    my $gzip_body = $opt{gzip_body} && ($streamed || length($body) > 0);
-    if ($gzip_body && !$streamed) {
+    my $body_enc = ($streamed || length($body) > 0) ? _resolve_body_encoding(\%opt) : '';
+    my $accept_enc = _resolve_accept_encoding(\%opt);
+    if ($body_enc eq 'gzip' && !$streamed) {
         my $gz = '';
         IO::Compress::Gzip::gzip(\$body, \$gz)
             or _throw(protocol => "request gzip failed: $IO::Compress::Gzip::GzipError");
         $body = $gz;
     }
+    elsif ($body_enc eq 'zstd' && !$streamed) {
+        require_zstd();
+        my $zbuf = '';
+        IO::Compress::Zstd::zstd(\$body, \$zbuf, Level => 3)
+            or _throw(protocol => "request zstd failed: $IO::Compress::Zstd::ZstdError");
+        $body = $zbuf;
+    }
+
 
     my $path = $opt{path} || '/';
     my $params = $opt{params} || [];
@@ -238,8 +349,12 @@ sub build_request {
         ($streamed ? 'Transfer-Encoding: chunked' : 'Content-Length: ' . length($body)),
         'Content-Type: text/plain; charset=utf-8',
     );
-    push @lines, 'Accept-Encoding: gzip' if $opt{accept_gzip};
-    push @lines, 'Content-Encoding: gzip' if $gzip_body;
+    if ($accept_enc) {
+        push @lines, "Accept-Encoding: $accept_enc";
+    }
+    if ($body_enc) {
+        push @lines, "Content-Encoding: $body_enc";
+    }
 
     my $headers = $opt{headers} || {};
     for my $name (sort keys %$headers) {
@@ -549,7 +664,11 @@ sub _new {
         $self->{mode} = 'eof';
     }
     $self->{close_after} = ($conn =~ /\bclose\b/ || $self->{mode} eq 'eof') ? 1 : 0;
-    if ($ce =~ /\bgzip\b/) {
+    if ($ce =~ /\bzstd\b/) {
+        DBD::ClickHouse::HTTP::require_zstd();
+        $self->{zstd_mode} = 1;
+    }
+    elsif ($ce =~ /\bgzip\b/) {
         my ($inf, $status) = Compress::Raw::Zlib::Inflate->new(
             WindowBits   => Compress::Raw::Zlib::WANT_GZIP() + Compress::Raw::Zlib::MAX_WBITS(),
             AppendOutput => 1,
@@ -560,6 +679,7 @@ sub _new {
         $self->{inflate} = $inf;
         $self->{zbuf} = '';
     }
+
     return $self;
 }
 
@@ -581,6 +701,9 @@ sub read_all {
 sub read_chunk {
     my ($self) = @_;
     return undef if $self->{finished} && $self->{done};
+    if ($self->{zstd_mode}) {
+        return $self->_read_zstd;
+    }
     if ($self->{inflate}) {
         return $self->_read_inflated;
     }
@@ -601,6 +724,11 @@ sub _read_plain {
     }
     if ($self->{mode} eq 'chunked') {
         return $self->_read_one_chunk;
+    }
+    if (length($client->{rbuf})) {
+        my $data = $client->{rbuf};
+        $client->{rbuf} = '';
+        return $data;
     }
     my $data = $client->_sysread_some($BODY_CHUNK);
     if (!defined $data) {
@@ -674,6 +802,103 @@ sub _read_inflated {
     return $out;
 }
 
+sub _read_zstd {
+    my ($self) = @_;
+    if ($self->{zdone}) {
+        return undef;
+    }
+    if (!$self->{unzstd}) {
+        my $first;
+        while (1) {
+            my $in = $self->_read_plain;
+            if (!defined $in) {
+                $self->{zdone} = 1;
+                return undef;
+            }
+            if ($in ne '') {
+                $first = $in;
+                last;
+            }
+        }
+        my $fh = Symbol::gensym();
+        tie *$fh, 'DBD::ClickHouse::HTTP::PullFH', $first, sub {
+            return $self->_read_plain;
+        };
+        my $uz = IO::Uncompress::UnZstd->new(
+            $fh,
+            Transparent => 0,
+            MultiStream => 1,
+            Strict      => 1,
+        );
+        if (!$uz) {
+            $self->{zdone} = 1;
+            DBD::ClickHouse::HTTP::_throw(
+                protocol => "zstd decoder init failed: $IO::Uncompress::UnZstd::UnZstdError"
+            );
+        }
+        $self->{unzstd} = $uz;
+        $self->{zstd_fh} = $fh;
+    }
+    my $out = '';
+    my $n = $self->{unzstd}->read($out, 65536);
+    if (!defined $n || $n < 0) {
+        $self->{zdone} = 1;
+        DBD::ClickHouse::HTTP::_throw(
+            protocol => "zstd decompress failed: $IO::Uncompress::UnZstd::UnZstdError"
+        );
+    }
+    if ($n == 0) {
+        $self->{zdone} = 1;
+        return undef;
+    }
+    return $out;
+}
+
+package DBD::ClickHouse::HTTP::PullFH;
+
+sub TIEHANDLE {
+    my ($class, $initial, $cb) = @_;
+    return bless {
+        buf => (defined $initial ? $initial : ''),
+        cb  => $cb,
+        eof => 0,
+    }, $class;
+}
+
+sub READ {
+    my ($self, undef, $len, $offset) = @_;
+    $offset ||= 0;
+    while (length($self->{buf}) < $len && !$self->{eof}) {
+        my $chunk = $self->{cb}->();
+        if (!defined $chunk) {
+            $self->{eof} = 1;
+            last;
+        }
+        if ($chunk ne '') {
+            $self->{buf} .= $chunk;
+        }
+    }
+    my $avail = length($self->{buf});
+    my $take = $avail < $len ? $avail : $len;
+    if ($take == 0) {
+        return 0;
+    }
+    my $data = substr($self->{buf}, 0, $take, '');
+    if ($offset > 0) {
+        $_[1] = '' if !defined $_[1];
+        substr($_[1], $offset) = $data;
+    }
+    else {
+        $_[1] = $data;
+    }
+    return $take;
+}
+
+sub BINMODE { return 1; }
+sub CLOSE   { return 1; }
+
+package DBD::ClickHouse::HTTP::Stream;
+
 sub finish {
     my ($self) = @_;
     return if $self->{finished};
@@ -710,8 +935,9 @@ DBD::ClickHouse::HTTP - minimal HTTP/1.1 client used by DBD::ClickHouse
 
 =head1 DESCRIPTION
 
-A small keep-alive HTTP client with chunked transfer, gzip, connect and
-read timeouts, and optional TLS via L<IO::Socket::SSL>. It exists so result
+A small keep-alive HTTP client with chunked transfer, gzip, optional zstd
+via L<IO::Compress::Zstd>, connect and read timeouts, and optional TLS via
+L<IO::Socket::SSL>. It exists so result
 rows can be pulled off the socket without buffering the whole response.
 
 =cut

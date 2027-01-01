@@ -2,6 +2,9 @@ package WWW::MailboxOrg::Role::RPC;
 
 # ABSTRACT: Role for RPC API controllers
 
+our $VERSION = '0.101';
+
+use Carp qw(croak);
 use Moo::Role;
 
 requires 'client';
@@ -26,13 +29,13 @@ WWW::MailboxOrg::Role::RPC - Role for RPC API controllers
 
 =head1 VERSION
 
-version 0.100
+version 0.101
 
 =head1 SUPPORT
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-www-mailboxorg/issues>.
 
 =head2 IRC

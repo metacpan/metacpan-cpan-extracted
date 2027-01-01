@@ -2,7 +2,7 @@
 use strict;
 use warnings;
 
-our $VERSION = '0.009';
+our $VERSION = '0.011';
 pp_setversion("'$VERSION'");
 
 my $Matio_src = 'matio-1.5.30/src';
@@ -48,7 +48,9 @@ This module provides routines to read and write pdls to and from
 data files in Matlab formats. The module uses the matio C library.
 Both functional and OO interface are provided.
 
-Only real, multi-dimensional arrays corresponding to PDL data types are supported.
+Real and complex, multi-dimensional arrays corresponding to PDL data types can be
+read and written. Structs, cell arrays and character arrays can be read, see
+L</Matlab and Perl values>.
 Compression for both reading and writing is supported.
 
 See the section L</CAVEATS> for important information on potential problems when using
@@ -118,7 +120,7 @@ The functional interface.
 
 =for ref
 
-Return all arrays in C<$filename>
+Return all variables in C<$filename>
 
 =for usage
 
@@ -130,7 +132,8 @@ Return all arrays in C<$filename>
  # to 1-d arrays.
  @pdls = matlab_read($filename, { onedr => 0 } );
 
-Reads all data in the file C<$filename>.
+Reads all data in the file C<$filename>. See L</Matlab and Perl values> for
+what is returned.
 Formats 4, 5, and 7.3 are supported. Options
 are passed to L</B<new>>.
 
@@ -230,6 +233,58 @@ sub matlab_print_info {
     $mat->print_all_var_info(@_);
     $mat->close;
 }
+
+=head1 Matlab and Perl values
+
+=over
+
+=item numeric and logical arrays
+
+An ndarray. The name of the variable is in its header, see C<namekey> in
+L</B<new>>.
+
+Complex arrays give C<cfloat> for C<single>, otherwise C<cdouble>. This includes
+complex integers, which PDL does not have: 64-bit ones beyond 2**53 are rounded.
+
+=item char
+
+A string. If there is more than one row, a reference to an array of strings.
+
+=item 1x1 struct
+
+A reference to a hash with the fields.
+
+=item other struct arrays
+
+A reference to an array of hash references. The Matlab file does not distinguish
+a struct array with one element from a 1x1 struct, so that is a hash reference.
+
+=item cell array
+
+A reference to an array, also if there is only one element.
+
+=item sparse array
+
+A L<PDL::CCS::Nd> object, which is not an ndarray. This needs L<PDL::CCS> 1.24.1
+or later, which is not installed with this module. Without it, sparse arrays are
+treated like the unsupported types below.
+
+The object always has two dimensions, also for C<1xn> and C<nx1>, and has no header, so
+use the name that L</B<read_next>> returns in list context. C<< $s->decode >> gives
+an ndarray with all elements, C<< $s->whichND >> and C<< $s->whichVals >> only the
+elements that are not zero. The values are C<byte> for C<logical>, C<float> or C<cfloat>
+for C<single>, otherwise C<double> or C<cdouble>. As of version 1.24.1, matrix multiplication
+in L<PDL::CCS> ignores the imaginary part of complex values.
+
+=back
+
+C<1xn> and C<nx1> cell and struct arrays give a flat array. With more dimensions,
+or with C<< onedr => 0 >>, the arrays are nested: C<c{2,3}> in Matlab is
+C<< $c->[1][2] >>, like C<< $x->at(1,2) >> for an ndarray.
+
+Objects and function handles are not supported.
+Inside a struct or cell array they are replaced by C<undef> with a warning, otherwise
+an exception is thrown.
 
 =head1 METHODS
 
@@ -394,36 +449,84 @@ sub close {
    $self;
 }
 
+# Called by matvar_sparse_to_sv in matvar_to_sv.c. Returns an object, or a string
+# with the reason why there is none.
+my $ccs_error;
+sub _make_ccs {
+    my ($which, $vals, @dims) = @_;
+    local ($@, $SIG{__DIE__});
+    if (!defined $ccs_error) {
+        $ccs_error = '';
+        if (!eval { require PDL::CCS::Nd; PDL::CCS::Nd->VERSION('1.24.1'); 1 }) {
+            $ccs_error = 'Sparse Array: this needs PDL::CCS 1.24.1 or later';
+            $ccs_error .= ": $@" if $@ !~ m{^Can't locate PDL/CCS/Nd\.pm };
+        }
+    }
+    my $error = $ccs_error;
+    if (!$error) {
+        my $ccs = eval {
+            PDL::CCS::Nd->newFromWhich($which, $vals, missing => 0,
+                pdims => PDL->pdl(PDL::indx(), \@dims));
+        };
+        return $ccs if defined $ccs;
+        $error = "Sparse Array: $@";
+    }
+    $error =~ s/\s+\z//;
+    $error;
+}
+
 =head2 B<read_next>
 
 =head3 Usage
 
- my $x = $mat->read_next;
- print "End of file\n" unless ref($x);
+ my ($eof,$x) = $mat->read_next;
+ print "End of file\n" if $eof;
 
- my ($err,$x) = $mat->read_next;
- print "End of file\n" if $err;
+ my ($eof,$x,$name) = $mat->read_next;
 
-Read one pdl from file associated with object C<$mat>.
+Read the next variable from the file associated with object C<$mat>. See
+L</Matlab and Perl values> for what is returned. In scalar context, returns
+only the value, which is undefined at the end of the file. Throws an exception
+if the variable is of an unsupported type, or if libmatio reports an error reading it.
 
 =cut
 
 sub read_next {
     my $self = shift;
-    my ($pdl,$matlab_name) = _convert_next_matvar_to_pdl($self->get_handle,
-        $self->get_onedr);
-    my $err = ref($pdl) ? 0 : 1;
-    $pdl->hdr->{$self->get_namekey} = $matlab_name if defined $matlab_name;
-    return ($err,$pdl);
+    my ($name,$value) = _read_next($self->get_handle, $self->get_onedr);
+    my $eof = defined $name ? 0 : 1;
+    $value->hdr->{$self->get_namekey} = $name if UNIVERSAL::isa($value, 'PDL');
+    wantarray ? ($eof,$value,$name) : $value;
+}
+
+=head2 B<read>
+
+=head3 Usage
+
+ my $x = $mat->read('x');               # variable x
+ my $vc = $mat->read('sa','head','vc'); # sa.head.vc
+
+Read one variable, or one field of a struct, by name. Only the data
+asked for are loaded, which matters if the struct also contains large arrays.
+Every struct on the way must be 1x1. Throws an exception if there is no such
+variable or field. Does not affect what L</B<read_next>> reads next.
+
+=cut
+
+sub read {
+    my ($self,@path) = @_;
+    my $value = _read_path($self->get_handle, $self->get_onedr, @path);
+    $value->hdr->{$self->get_namekey} = $path[-1] if UNIVERSAL::isa($value, 'PDL');
+    $value;
 }
 
 =head2 B<read_all>
 
 =head3 Usage
 
- my @pdls = $mat->read_all;
+ my @values = $mat->read_all;
 
-Read all remaining pdls from file associated with object C<$mat>.
+Read all remaining variables from file associated with object C<$mat>.
 
 =cut
 
@@ -431,9 +534,9 @@ sub read_all {
     my $self = shift;
     my @res;
     while(1) {
-        my ($err,$pdl) = read_next($self);
-        last if $err;
-        push @res, $pdl;
+        my ($eof,$value) = $self->read_next; # throws an exception for errors
+        last if $eof;
+        push @res, $value;
     }
     @res;
 }
@@ -750,22 +853,7 @@ of this module.
 EO_MIDDLE_two
 
 
-pp_addhdr( qq{
-#include <stdio.h>
-#include <stdlib.h>
-#ifdef DISTRO_MATIO
-#include "$Matio_src/matio.h"
-#else
-#include <matio.h>
-#endif
-//#include "$Matio_src/matio_private.h"
-//#include "$Matio_src/mat5.h"
-//#include "$Matio_src/mat4.h"
-//#include "$Matio_src/mat73.h"
-//#include "mat_var_print.c"
-#include "extra_matio.c"
-#include "convert_matvar_pdl.c"
-});
+pp_addhdr('#include "matlab_pdl.h"'."\n");
 
 pp_add_exported qw( matlab_read matlab_write matlab_print_info );
 
@@ -949,26 +1037,53 @@ CODE:
 extra_matio_print_all_var_info(matfp,printdata);
 
 void
-_convert_next_matvar_to_pdl(matfp,onedr)
+_read_next(matfp,onedr)
 mat_t * matfp
 int onedr
 PPCODE:
-pdl * retpdl;
+/* returns name and value, or nothing at the end of the file */
 matvar_t * matvar;
-char *err = convert_next_matvar_to_pdl(matfp, &matvar, onedr, &retpdl);
+char *err = read_next_matvar(matfp, &matvar);
+if (matvar == NULL) {
+  if (err) barf("PDL::IO::Matlab::read_next: %s", err);
+  XSRETURN_EMPTY;
+}
+SV * name = sv_2mortal(newSVpv(matvar->name ? matvar->name : "", 0));
 if (err) {
   Mat_VarFree(matvar);
-  barf("%s", err);
+  barf("PDL::IO::Matlab::read_next: \'%s\': %s", SvPV_nolen(name), err);
 }
-SV * s = sv_newmortal();
-SV * p = sv_newmortal();
-if (retpdl != NULL) PDL->SetSV_PDL(p,retpdl);
-if (matvar != NULL) {
-  sv_setpv(s, matvar->name);
-  Mat_VarFree(matvar);
+SV * value;
+PUTBACK; /* this can call Perl code, which can move the stack */
+err = matvar_to_sv(aTHX_ matvar, onedr, &value);
+SPAGAIN;
+Mat_VarFree(matvar);
+if (err) barf("PDL::IO::Matlab::read_next: \'%s\': %s", SvPV_nolen(name), err);
+EXTEND(SP, 2);
+PUSHs(name);
+PUSHs(sv_2mortal(value));
+
+SV *
+_read_path(matfp,onedr,...)
+mat_t * matfp
+int onedr
+CODE:
+int i, bad, npath = items - 2;
+char **path, *err;
+matvar_t *top, *matvar;
+if (npath < 1) barf("PDL::IO::Matlab::read: no variable name given");
+Newx(path, npath, char *);
+SAVEFREEPV(path);
+for (i = 0; i < npath; i++) path[i] = SvPV_nolen(ST(i + 2));
+err = read_matvar_path(matfp, path, npath, &top, &matvar, &bad);
+if (!err) {
+  bad = npath - 1;
+  err = matvar_to_sv(aTHX_ matvar, onedr, &RETVAL);
 }
-XPUSHs(p);
-XPUSHs(s);
+Mat_VarFree(top);
+if (err) barf("PDL::IO::Matlab::read: \'%s\': %s", path[bad], err);
+OUTPUT:
+RETVAL
 
 int
 _write_pdl_to_matlab_file (mat, ndarray, varname, oned, compress)
@@ -978,6 +1093,7 @@ char * varname
 int oned
 int compress
 CODE:
+PDL->barf_if_error(PDL->make_physical(ndarray)); /* a slice may not have its data yet */
 char *err = write_pdl_to_matlab_file (mat, ndarray, varname, oned, compress, &RETVAL);
 if (err) barf("%s", err);
 OUTPUT:

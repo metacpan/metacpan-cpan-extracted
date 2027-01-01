@@ -14,21 +14,19 @@ use DBIx::QuickORM::Test::Examples;
 do_for_pg {
     my ($db) = @_;
     $db->connect->do($SCHEMA);
-    my $orm = DBIx::QuickORM->new(connect => sub { $db->connect }, read_back => 'full');
+    my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
     my $dbh = $orm->connection->dbh;
 
+    # The ORM is in the default read_back mode, where a call that needs RETURNING warns unless it says so.
+    my @warnings;
+    local $SIG{__WARN__} = sub { push @warnings => @_ };
+
     # INSERTING MANY ROWS
-    my $users = $orm->insert_many(users => [{name => 'Ann'}, {name => 'Bob'}]);    # an arrayref of rows
-    my $id    = $users->[0]->field('id');
+    # in void context the rows go in, and nothing is read back
+    $orm->insert_many(users => [{name => 'Ann'}, {name => 'Bob'}]);
 
     # the same, on a table handle
-    my $more = $orm->handle('users')->insert_many([{name => 'Cy'}, {name => 'Di'}]);
-
-    # hashrefs instead of row objects
-    my $data = $orm->insert_many(users => [{name => 'Gus'}], data => 1);
-
-    # in void context it only inserts, and reads back and returns nothing
-    $orm->insert_many(users => [{name => 'Hal'}, {name => 'Ida'}]);
+    $orm->handle('users')->insert_many([{name => 'Cy'}, {name => 'Di'}]);
 
     # how many rows went in
     my $count = $orm->insert_many(
@@ -36,14 +34,29 @@ do_for_pg {
         count => 1,
     );    # 2
 
-    is([map { $_->field('name') } @$users], ['Ann', 'Bob'], "insert_many returns an arrayref of the new rows");
+    is($count,                                                         2,                         "count gives how many rows went in");
+    is($dbh->selectcol_arrayref("SELECT name FROM users ORDER BY id"), [qw/Ann Bob Cy Di Eve Fay/], "the rows are in, in void context and through a table handle too");
+
+    # an arrayref of row objects
+    my $users = $orm->insert_many(
+        users     => [{name => 'Gus'}, {name => 'Hal'}],
+        read_back => 'full',
+    );
+    my $id = $users->[0]->field('id');
+
+    # hashrefs instead of row objects
+    my $data = $orm->insert_many(
+        users     => [{name => 'Ida'}],
+        data      => 1,
+        read_back => 'full',
+    );
+
+    is([map { $_->field('name') } @$users], ['Gus', 'Hal'], "insert_many returns an arrayref of the new rows");
     ok($id,                   "with the keys the database generated");
     ok($users->[0]->is_canon, "canonical");
-    is([sort keys %{$users->[0]->row_data}],                           [qw/created email id name prefs uuid/],  "with every field of the table, defaults included");
-    is([map { $_->field('name') } @$more],                             ['Cy', 'Di'],                            "through a table handle too");
-    is(ref($data->[0]),                                                'HASH',                                  "data gives hashrefs");
-    is($count,                                                         2,                                       "count gives how many rows went in");
-    is($dbh->selectcol_arrayref("SELECT name FROM users ORDER BY id"), [qw/Ann Bob Cy Di Gus Hal Ida Eve Fay/], "the rows are in");
+    is([sort keys %{$users->[0]->row_data}], [qw/created email id name prefs uuid/], "with every field of the table, defaults included");
+    is(ref($data->[0]),                      'HASH',                                 "data gives hashrefs");
+    is($data->[0]->{name},                   'Ida',                                  "of the new rows");
 
     # ALL OR NOTHING, in its own scope since the example declares $count again
     {
@@ -84,8 +97,8 @@ do_for_pg {
                     users     => [{name => 'Lu'}, {name => 'Mo'}],
                     savepoint => 0,
                 );
+                1;    # otherwise the second insert_many() returns its rows
             });
-            1;
         };
 
         ok($ok, "the transaction commits");
@@ -94,6 +107,8 @@ do_for_pg {
 
         delete $dbh->{Callbacks};
     }
+
+    is(\@warnings, [], "no example warns");
 };
 
 # GETTING ROWS BACK ON A DATABASE WITHOUT RETURNING, on the MySQL family, with DocSchema's users table as generated for MySQL,
@@ -117,7 +132,7 @@ local $ENV{QORM_TEST_SETS} = join ',' => sort keys %family;
         PRIMARY KEY (`id`)
     )
     SQL
-    my $orm = DBIx::QuickORM->new(connect => sub { $db->connect }, read_back => 'full');
+    my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
 
     # every row carries its whole primary key
     my $rows = $orm->insert_many(

@@ -8,7 +8,7 @@ use Carp qw(croak);
 use PDL::Lite;
 use Scalar::Util qw(blessed looks_like_number);
 
-our $VERSION = '0.008';
+our $VERSION = '0.009';
 
 sub CLONE_SKIP { 1 }
 

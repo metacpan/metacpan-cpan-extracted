@@ -4,6 +4,9 @@ use warnings;
 
 use DBIx::QuickORM::Command::GenerateSQL;
 
+binmode($_, ':encoding(UTF-8)') for \*STDOUT, \*STDERR;    # names, defaults and comments can hold any character
+utf8::decode($_) for @ARGV;                                # so --table matches a name from a class with "use utf8"
+
 exit(DBIx::QuickORM::Command::GenerateSQL->run(@ARGV));
 
 __END__
@@ -23,16 +26,20 @@ qorm-generate-sql - Print the SQL that creates an ORM class's schema.
 
 =head1 DESCRIPTION
 
-Prints the SQL an ORM class's schema definitions create, with no database.
-C<My::ORM> is the class from L<DBIx::QuickORM::Manual::DocSchema>.
+Prints the SQL that creates the schema of an ORM class. The command needs no
+database. C<My::ORM> is the class from L<DBIx::QuickORM::Manual::DocSchema>.
 
 B<NOTES:>
 
 =over 4
 
-=item C<--dialect> is required. L<DBIx::QuickORM::Command::GenerateSQL> and C<--help> list the options.
+=item 1.
 
-=item Exits 0 on success, 1 for an error, and 2 for bad usage.
+C<--dialect> is required. L<DBIx::QuickORM::Command::GenerateSQL> and C<--help> list the options.
+
+=item 2.
+
+The exit status is 0 on success, 1 for an error, and 2 for bad usage.
 
 =back
 

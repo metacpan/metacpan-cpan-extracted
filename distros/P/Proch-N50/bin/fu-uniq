@@ -26,7 +26,6 @@ my $AUTHOR = 'Andrea Telatin';
 my $DESC = 'Print unique sequence with USEARCH labels';
 
 # Default settings from environment or hardcoded values
-my $opt_def_qual;
 my $opt_line_length = $ENV{'FU_LINE_LENGTH'} // 80;
 
 # Command line options
@@ -34,21 +33,11 @@ my(
     @Options,
     $opt_sep_size,      # Print cluster size as a comment not in sequence name
     $opt_min_size,      # Print only clusters of size >= N
-    $opt_no_label,      # Do not print cluster size
-    $opt_keep_name,     # Use first sequence name as cluster Name
+    $opt_keep_name,     # Use first sequence name as cluster name
     $opt_prefix,        # Default cluster name prefix
     $opt_separator,     # Default cluster name separator
-    $opt_fasta,         # Force FASTA output (IGNORED)
-    $opt_fastq,         # Force FASTQ output (IGNORED)
-    $opt_strip_comm,    # Strip comments (IGNORED)
-    $opt_upper,         # Convert to uppercase
-    $opt_revcompl,      # Reverse complement (IGNORED)
     $opt_quiet,         # Quiet mode
     $opt_debug,         # Debug mode
-    $opt_citation,      # Show citation
-    $outdir,           
-    $opt_version,
-    $force,
 );
 
 setOptions();
@@ -58,7 +47,15 @@ sub version {
     say STDERR "Using Proch::Seqfu=", $Proch::Seqfu::VERSION, " and FASTX::Reader=", $FASTX::Reader::VERSION;
     exit(0);
 }
-version() if ($opt_version);
+
+sub show_citation {
+    print <<'END';
+Telatin A, Fariselli P, Birolo G.
+SeqFu: A Suite of Utilities for the Robust and Reproducible Manipulation of Sequence Files.
+Bioengineering 2021, 8, 59. https://doi.org/10.3390/bioengineering8050059
+END
+    exit(0);
+}
 
 my $optional_spacer = $opt_sep_size ? "\t" : ";";
 
@@ -91,43 +88,51 @@ foreach my $file (@ARGV) {
     # Process sequences
     while (my $seq = $FASTX->getRead()) {
         $total_seqs++;
-        
-        # Extract size if present, default to 1
-        my $size = $seq->{seq} =~ /size=(\d+)/ ? $1 : 1;
-        
-        # Store uppercase sequence and count
+
+        my $name    = defined $seq->{name} ? $seq->{name} : '';
+        my $comment = defined $seq->{comment} ? $seq->{comment} : '';
+        my $header  = join(' ', grep { length($_) } ($name, $comment));
+
+        # Extract abundance from USEARCH-style header labels; default to 1
+        my $size = $header =~ /(?:^|[;\s])size=(\d+)(?:[;\s]|$)/ ? $1 : 1;
+
+        # Store uppercase sequence and count (case-insensitive dereplication)
         my $sequence = uc($seq->{seq});
         $counter{$sequence} += $size;
-        
-        # Store label if keeping names
+
+        # Store label if keeping names; remove any old size annotation
         if ($opt_keep_name) {
-            $labels{$sequence} //= $seq->{id};  # Store first occurrence only
+            my $label = $name;
+            $label =~ s/;size=\d+;?//g;
+            $label =~ s/^size=\d+;?//;
+            $label = $sequence unless length($label);
+            $labels{$sequence} //= $label;  # Store first occurrence only
         }
     }
 }
 
 debug("Total sequences processed: $total_seqs");
 
-# Output sequences
+# Output sequences (deterministic order: abundance descending, sequence ascending)
 my $seq_counter = 0;
-for my $seq (sort { $counter{$b} <=> $counter{$a} } keys %counter) {
+for my $seq (sort { $counter{$b} <=> $counter{$a} || $a cmp $b } keys %counter) {
     # Skip if below minimum size
     next if ($counter{$seq} < $opt_min_size);
-    
+
     $seq_counter++;
     $unique_seqs++;
-    
+
     # Generate sequence name
-    my $name = $opt_keep_name 
-        ? $labels{$seq} 
+    my $name = $opt_keep_name
+        ? $labels{$seq}
         : $opt_prefix . $opt_separator . $seq_counter;
-    
-    # Add size information unless disabled
-    my $size_string = $opt_no_label ? '' : $optional_spacer . 'size=' . $counter{$seq} . ";";
-    
+
+    # Add size information
+    my $size_string = $optional_spacer . 'size=' . $counter{$seq} . ";";
+
     # Output sequence
     try {
-        print '>', $name, $size_string, "\n", $seq, "\n";
+        print '>', $name, $size_string, "\n", format_sequence($seq, $opt_line_length);
     } catch {
         croak "ERROR: Failed to write sequence: $_";
     };
@@ -135,35 +140,36 @@ for my $seq (sort { $counter{$b} <=> $counter{$a} } keys %counter) {
 
 debug(sprintf("Found %d unique sequences from %d total sequences", $unique_seqs, $total_seqs));
 
-sub ver {
-    say "$BASENAME $VERSION";
-    exit(0);
+sub format_sequence {
+    my ($sequence, $width) = @_;
+    return "$sequence\n" unless defined $width;
+    return "$sequence\n" if $width >= length($sequence);
+
+    my $formatted = '';
+    for (my $i = 0; $i < length($sequence); $i += $width) {
+        $formatted .= substr($sequence, $i, $width) . "\n";
+    }
+    return $formatted;
 }
 
 sub setOptions {
     @Options = (
         'Options:',
-        {OPT=>"k|keepname!",      VAR=>\$opt_keep_name,                  DESC=>"Use first sequence name as cluster name"},
+        {OPT=>"k|keepname!",      VAR=>\$opt_keep_name,                  DESC=>"Use first sequence name as cluster name", DEFAULT=>1},
         {OPT=>"p|prefix=s",       VAR=>\$opt_prefix,     DEFAULT=>'seq', DESC=>"Sequence prefix"},
         {OPT=>"s|separator=s",    VAR=>\$opt_separator,  DEFAULT=>'.',   DESC=>"Prefix and counter separator"},
         {OPT=>"m|min-size=i",     VAR=>\$opt_min_size,   DEFAULT=>0,    DESC=>"Print only sequences found at least N times"},
         {OPT=>'size-as-comment!', VAR=>\$opt_sep_size,   DEFAULT=>0,    DESC=>"Add size as comment, not as part of sequence name"},
-        
+
         'General:',
         {OPT=>"help",      VAR=>\&usage,                 DESC=>"This help"},
         {OPT=>"version",   VAR=>\&version,               DESC=>"Print version and exit"},
         {OPT=>"citation",  VAR=>\&show_citation,         DESC=>"Print citation for seqfu"},
-        {OPT=>"quiet!",    VAR=>\$opt_quiet, DEFAULT=>0, DESC=>"No screen output"},
-        {OPT=>"debug!",    VAR=>\$opt_debug, DEFAULT=>0, DESC=>"Debug mode: keep all temporary files"},
-        
-        'Common seqfu options:',
+        {OPT=>"quiet!",    VAR=>\$opt_quiet, DEFAULT=>0, DESC=>"Suppress debug/progress messages"},
+        {OPT=>"debug!",    VAR=>\$opt_debug, DEFAULT=>0, DESC=>"Enable debug output"},
+
+        'Output formatting:',
         {OPT=>"w|line-width=i", VAR=>\$opt_line_length, DEFAULT=>80, DESC=>"FASTA line size (0 for unlimited)"},
-        {OPT=>"strip",          VAR=>\$opt_strip_comm,               DESC=>"Strip comments"},
-        {OPT=>"fasta",          VAR=>\$opt_fasta,                   DESC=>"Force FASTA output"},
-        {OPT=>"fastq",          VAR=>\$opt_fastq,                   DESC=>"Force FASTQ output"},
-        {OPT=>"rc",             VAR=>\$opt_revcompl,                DESC=>"Print reverse complementary"},
-        {OPT=>'q|qual=f',       VAR=>\$opt_def_qual,   DEFAULT=>32, DESC=>"Default quality for FASTQ files"},
-        {OPT=>'upper',          VAR=>\$opt_upper,                   DESC=>"Convert sequence to uppercase"},
     );
 
     (!@ARGV) && (usage(1));
@@ -171,11 +177,9 @@ sub setOptions {
     GetOptions(map {$_->{OPT}, $_->{VAR}} grep { ref } @Options) || usage(1);
 
     # Validate parameters
-    croak "ERROR: Please specify either --fasta or --fastq, not both"
-        if $opt_fasta and $opt_fastq;
     croak "ERROR: Minimum size must be non-negative"
         if defined $opt_min_size && $opt_min_size < 0;
-    
+
     if ($opt_line_length < 1) {
         $opt_line_length = 1_000_000_000_000_000;
     }
@@ -189,34 +193,34 @@ sub setOptions {
 }
 
 sub debug {
-    say STDERR '#', $_[0] if $opt_debug;
+    say STDERR '#', $_[0] if $opt_debug and not $opt_quiet;
 }
 
-# Usage function preserved exactly as in original for API compatibility
 sub usage {
     my($exitcode) = @_;
     $exitcode ||= 0;
     $exitcode = 0 if $exitcode eq 'help';
-    select STDERR if $exitcode;
+    my $fh = $exitcode ? \*STDERR : \*STDOUT;
 
-    print
+    print {$fh}
         "Name:\n  ", ucfirst($BASENAME), " $VERSION by $AUTHOR\n",
         "Synopsis:\n  $DESC\n",
         "Usage:\n  $BASENAME [options] filename (or '-' for STDIN)\n";
-    
+
     foreach (@Options) {
         if (ref) {
             my $def = defined($_->{DEFAULT}) ? " (default '$_->{DEFAULT}')" : "";
-            $def = ($def ? ' (default OFF)' : '(default ON)') if $_->{OPT} =~ m/!$/;
+            $def = (defined($_->{DEFAULT}) && $_->{DEFAULT} ? ' (default ON)' : ' (default OFF)')
+                if $_->{OPT} =~ m/!$/;
             my $opt = $_->{OPT};
             $opt =~ s/!$//;
             $opt =~ s/=s$/ [X]/;
             $opt =~ s/=i$/ [N]/;
             $opt =~ s/=f$/ [n.n]/;
-            printf STDERR "  --%-16s %s%s\n", $opt, $_->{DESC}, $def;
+            printf {$fh} "  --%-16s %s%s\n", $opt, $_->{DESC}, $def;
         }
         else {
-            print "$_\n";
+            print {$fh} "$_\n";
         }
     }
     exit($exitcode);
@@ -234,7 +238,7 @@ fu-uniq - Dereplicate sequences and generate abundance information
 
 =head1 VERSION
 
-version 1.7.2
+version 1.7.3
 
 =head1 SYNOPSIS
 
@@ -263,22 +267,24 @@ Key features:
 =item B<-k>, B<--keepname>
 
 Use the name of the first occurrence of each unique sequence as the cluster name.
-This is useful for maintaining meaningful identifiers. Default: ON
+Existing C<;size=N;> annotations are removed from the label and replaced with
+the combined abundance. This option is enabled by default; use
+C<--nokeepname> to generate names from the prefix and counter instead.
 
 =item B<-m>, B<--min-size> I<N>
 
 Only output sequences that appear at least N times. This helps filter out
-rare sequences or potential sequencing errors. Default: 0 (no filtering)
+rare sequences or potential sequencing errors. Default: 0 (no filtering).
 
 =item B<--size-as-comment>
 
-Add size information as a comment rather than part of the sequence name.
-This affects the format of the output headers. Default: OFF
+Add size information as a comment (tab-separated) rather than as part of the
+sequence name. Default: OFF.
 
 Example with option OFF:
     >seq1;size=10;
 Example with option ON:
-    >seq1    size=10;
+    >seq1	size=10;
 
 =back
 
@@ -288,16 +294,42 @@ Example with option ON:
 
 =item B<-p>, B<--prefix> I<STR>
 
-Prefix for sequence names when not using --keepname. Default: 'seq'
+Prefix for sequence names when not using C<--keepname>. Default: C<seq>.
 
 =item B<-s>, B<--separator> I<STR>
 
-Character(s) to separate prefix from sequence number. Default: '.'
+Character(s) to separate prefix from sequence number. Default: C<.>.
 
 =item B<-w>, B<--line-width> I<N>
 
 Width for wrapping FASTA sequence lines. Use 0 for single-line sequences.
-Default: 80
+Default: 80.
+
+=back
+
+=head2 Other Options
+
+=over 4
+
+=item B<--quiet>
+
+Suppress debug/progress messages.
+
+=item B<--debug>
+
+Enable debug output.
+
+=item B<--citation>
+
+Print citation information and exit.
+
+=item B<--version>
+
+Print version information and exit.
+
+=item B<--help>
+
+Display this help page and exit.
 
 =back
 
@@ -334,9 +366,9 @@ Add size as comment:
 
 =item * Memory usage scales with the number of unique sequences
 
-=item * Sequence comparison is case-insensitive
+=item * Sequence comparison is case-insensitive; output sequences are uppercase
 
-=item * Size annotations in input files (;size=N;) are respected and combined
+=item * Size annotations in input headers (C<;size=N;>) are respected and combined
 
 =back
 

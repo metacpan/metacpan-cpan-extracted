@@ -556,11 +556,15 @@ matio-1.5.30/visual_studio/stdint_msvc.h
 matio-1.5.30/visual_studio/test_mat/test_mat.vcxproj
 matio-1.5.30/visual_studio/test_mat/test_mat.vcxproj.filters
 matlab.pd
+matlab_pdl.h
 matlab_test.pl
+matvar_to_sv.c
 memory_leak.pl
 README
 README.pod
 t/1-matlab.t
+t/2-structs-cells.t
+t/3-sparse.t
 typemap
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

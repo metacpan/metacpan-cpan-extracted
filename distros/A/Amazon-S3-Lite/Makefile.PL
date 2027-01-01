@@ -66,7 +66,7 @@ WriteMakefile(
       'provides'=>{
                       'Amazon::S3::Lite'=>{
                                               'file'=>'lib/Amazon/S3/Lite.pm',
-                                              'version'=>'1.4.0'
+                                              'version'=>'1.5.0'
                                             },
                       'Amazon::S3::Lite::Constants'=>{
                                                          'file'=>'lib/Amazon/S3/Lite/Constants.pm',
@@ -74,7 +74,7 @@ WriteMakefile(
                                                        },
                       'Amazon::S3::Lite::Credentials'=>{
                                                            'file'=>'lib/Amazon/S3/Lite/Credentials.pm',
-                                                           'version'=>'1.4.0'
+                                                           'version'=>'1.5.0'
                                                          },
                       'Amazon::S3::Lite::Lifecycle'=>{
                                                          'file'=>'lib/Amazon/S3/Lite/Lifecycle.pm',
@@ -82,7 +82,7 @@ WriteMakefile(
                                                        },
                       'Amazon::S3::Lite::Lock'=>{
                                                     'file'=>'lib/Amazon/S3/Lite/Lock.pm',
-                                                    'version'=>'1.4.0'
+                                                    'version'=>'1.5.0'
                                                   },
                       'Amazon::S3::Lite::Lock::Guard'=>{
                                                            'file'=>'lib/Amazon/S3/Lite/Lock/Guard.pm',
@@ -90,8 +90,12 @@ WriteMakefile(
                                                          },
                       'Amazon::S3::Lite::Logger'=>{
                                                       'file'=>'lib/Amazon/S3/Lite/Logger.pm',
-                                                      'version'=>'1.4.0'
+                                                      'version'=>'1.5.0'
                                                     },
+                      'Amazon::S3::Lite::Notification'=>{
+                                                            'file'=>'lib/Amazon/S3/Lite/Notification.pm',
+                                                            'version'=>'undef'
+                                                          },
                       'Amazon::S3::Lite::Policies'=>{
                                                         'file'=>'lib/Amazon/S3/Lite/Policies.pm',
                                                         'version'=>'undef'

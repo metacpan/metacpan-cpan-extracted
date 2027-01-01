@@ -2,7 +2,7 @@ package App::Yath::Plugin::YathUIDB;
 use strict;
 use warnings;
 
-our $VERSION = '0.001002';
+our $VERSION = '0.001003';
 
 use Test2::Harness::UI::Util qw/config_from_settings/;
 use Test2::Harness::Util::JSON qw/decode_json/;
@@ -523,14 +523,8 @@ from before the upgrade are in use (L<Test2::Harness::UI::Manual::Upgrading>).
 
 =item --[no-]yathui-db-multi-statements
 
-Turns on multi-statements for MySQL, MariaDB, and Percona. Each write and the
-read-back of its row then go to the server in one request, saving round
-trips. The default is off. When it is on, connecting fails if the server
-refuses multi-statements.
-
-On some deployments, connections have lost multi-statements after a few
-hours. From then on, every write failed with an SQL syntax error near
-C<BEGIN>. If you see those errors, turn this option off.
+Does nothing, and is accepted so that existing configurations keep working.
+Turning it on only warns.
 
 =back
 

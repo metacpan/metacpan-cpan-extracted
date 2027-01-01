@@ -1,3 +1,6 @@
+0.223 2026-12-31
+- avoid bad-value warnings in axis autoscaling (#56) - thanks @goosh-gh
+
 0.222 2026-12-27
 - fix some POD bugs
 

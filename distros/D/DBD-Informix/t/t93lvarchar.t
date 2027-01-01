@@ -1,11 +1,11 @@
 #!/usr/bin/perl
 #
-#   @(#)$Id: t93lvarchar.t,v 2014.1 2014/04/21 06:38:37 jleffler Exp $
+# File:        t93lvarchar.t
+# Description: Test basic handling of LVARCHAR data
 #
-#   Test basic handling of LVARCHAR data
-#
-#   Copyright 2002-03 IBM
-#   Copyright 2005-14 Jonathan Leffler
+# Copyright 2002-2003 IBM
+# Copyright 2005-2014 Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 #
 # Beware of IBM Informix ESQL/C bug idsdb00139040 "SQL DESCRIPTOR
 # mishandles LVARCVHAR NOT NULL in non-temp tables on 32-bit ESQL/C".

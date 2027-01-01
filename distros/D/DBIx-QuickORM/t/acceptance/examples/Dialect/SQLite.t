@@ -15,6 +15,13 @@ use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
 {
     my $sqlite = DBIx::QuickORM::Dialect->for_name('sqlite');
 
+    # quote_char
+    {
+        my $users = $sqlite->quote_identifier('users');    # `users`
+
+        is($users, '`users`', "backtick quoting");
+    }
+
     # unsupported
     {
         my $old = DBIx::QuickORM::Dialect->for_name('sqlite', '3.34');
@@ -45,7 +52,7 @@ use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
             identity => 1,
         };
 
-        my $none = $sqlite->identity_sql('drafts', $field, 1);    # undef: "id" integer PRIMARY KEY is enough
+        my $none = $sqlite->identity_sql('drafts', $field, 1);    # undef: `id` integer PRIMARY KEY is enough
 
         is($none, undef, "no clause for the inline integer key");
     }
@@ -70,29 +77,29 @@ use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
         my @sql = $sqlite->create_table_sql('runs', $spec, pretty => 1);
 
         my @want = split m/\n\n(?=CREATE)/, <<'        SQL' =~ s/^        //gmr =~ s/\n+\z//r;
-        CREATE TABLE "runs_ord_seq_34b4440c" ("n" integer PRIMARY KEY AUTOINCREMENT)
+        CREATE TABLE `runs_ord_seq_34b4440c` (`n` integer PRIMARY KEY AUTOINCREMENT)
 
-        CREATE TABLE "runs" (
-            "id"     text,
+        CREATE TABLE `runs` (
+            `id`     text,
 
-            "ord"    integer,
+            `ord`    integer,
 
-            PRIMARY KEY ("id")
+            PRIMARY KEY (`id`)
         )
 
-        CREATE TRIGGER "runs_ord_identity_34b4440c" AFTER INSERT ON "runs"
-        FOR EACH ROW WHEN NEW."ord" IS NULL
+        CREATE TRIGGER `runs_ord_identity_34b4440c` AFTER INSERT ON `runs`
+        FOR EACH ROW WHEN NEW.`ord` IS NULL
         BEGIN
-            INSERT INTO "runs_ord_seq_34b4440c" ("n") VALUES (NULL);
-            UPDATE "runs" SET "ord" = last_insert_rowid() WHERE rowid = NEW.rowid;
-            DELETE FROM "runs_ord_seq_34b4440c";
+            INSERT INTO `runs_ord_seq_34b4440c` (`n`) VALUES (NULL);
+            UPDATE `runs` SET `ord` = last_insert_rowid() WHERE rowid = NEW.rowid;
+            DELETE FROM `runs_ord_seq_34b4440c`;
         END
         SQL
         is(\@sql, \@want, "the helper table, the table, and the trigger");
 
-        my @drop = $sqlite->drop_sql('runs', 'table', $spec, temp => 1);    # ('DROP TABLE "runs"', 'DROP TABLE "runs_ord_seq_34b4440c"')
+        my @drop = $sqlite->drop_sql('runs', 'table', $spec, temp => 1);    # ('DROP TABLE `runs`', 'DROP TABLE `runs_ord_seq_34b4440c`')
 
-        is(\@drop, ['DROP TABLE "runs"', 'DROP TABLE "runs_ord_seq_34b4440c"'], "dropping drops the helper too");
+        is(\@drop, ['DROP TABLE `runs`', 'DROP TABLE `runs_ord_seq_34b4440c`'], "dropping drops the helper too");
     }
 
     # identity_helper_table
@@ -139,15 +146,19 @@ use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
         my @none = $sqlite->create_enum_sql(post_status => ['draft', 'live']);    # ()
 
         my ($type, $check) = $sqlite->enum_column('status', 'post_status', ['draft', 'live']);
-        # 'text' and q{"status" IN ('draft', 'live')}
+        # 'text' and q{`status` IN ('draft', 'live')}
 
         is(\@none, [],                               "no enum type is created");
         is($type,  'text',                           "the column is text");
-        is($check, q{"status" IN ('draft', 'live')}, "with a check");
+        is($check, q{`status` IN ('draft', 'live')}, "with a check");
     }
 
-    # add_foreign_key_sql
+    # supports_early_fks, add_foreign_key_sql
     {
+        my $early = $sqlite->supports_early_fks;                                  # 1
+
+        is($early, 1, "a key may name a table that does not exist yet");
+
         my $ok = eval { $sqlite->add_foreign_key_sql(posts => {}); 1 };           # croaks
 
         ok(!$ok, "croaks");
@@ -180,6 +191,14 @@ use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
             is($kinds->{$code}, $kind, "code $code is $kind");
         }
         is($kinds->{$_}, 'lock_timeout', "the extended busy or locked code $_ too") for 261, 517, 773, 262, 518;
+    }
+
+    # error_kind
+    {
+        my $restrict = $sqlite->error_kind(1811, undef, 'FOREIGN KEY constraint failed');    # 'foreign_key_violation'
+        my $trigger  = $sqlite->error_kind(1811, undef, 'this row must stay');               # undef
+
+        is([$restrict, $trigger], ['foreign_key_violation', undef], "the message tells ON DELETE RESTRICT from a trigger's error");
     }
 
     # affinity

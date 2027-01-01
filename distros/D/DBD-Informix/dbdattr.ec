@@ -1,23 +1,18 @@
 /*
- * @(#)$Id: dbdattr.ec,v 2015.1 2015/11/02 20:18:04 jleffler Exp $
+ * vim: set ts=4 sw=4 et:
  *
- * @(#)$Product: Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31) $ -- attribute handling
+ * File:        dbdattr.ec
+ * Description: DBI attributes - especially those specific to DBD::Informix
  *
- * Copyright 1997-99 Jonathan Leffler
- * Copyright 2000    Informix Software Inc
- * Copyright 2002-03 IBM
- * Copyright 2004-15 Jonathan Leffler
+ * Copyright 1997-1999 Jonathan Leffler
+ * Copyright 2000      Informix Software Inc
+ * Copyright 2002-2003 IBM
+ * Copyright 2004-2015 Jonathan Leffler
+ * Copyright 2026      HCL Technologies Ltd.  All rights reserved.
  *
  * You may distribute under the terms of either the GNU General Public
  * License or the Artistic License, as specified in the Perl README file.
  */
-
-/*TABSTOP=4*/
-
-#ifndef lint
-/* Prevent over-aggressive optimizers from eliminating ID string */
-const char jlss_id_dbdattr_ec[] = "@(#)$Id: dbdattr.ec,v 2015.1 2015/11/02 20:18:04 jleffler Exp $";
-#endif /* lint */
 
 #include <stdio.h>
 #include <string.h>

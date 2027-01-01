@@ -1,0 +1,39 @@
+---
+abstract: Vertigan::File
+author:
+  - 'Steven Vertigan <steve@vertigan.au>'
+build_requires:
+  ExtUtils::MakeMaker: '0'
+  Test::More: '0.88'
+configure_requires:
+  ExtUtils::MakeMaker: '0'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
+license: perl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: Vertigan-File
+no_index:
+  directory:
+    - t
+    - inc
+requires:
+  B: '0'
+  Carp: '0'
+  Cwd: '0'
+  Exporter: '0'
+  Fcntl: '0'
+  File::Copy: '0'
+  File::Path: '0'
+  File::Spec: '0'
+  FindBin: '0'
+  IO::Handle: '0'
+  Scalar::Util: '0'
+  Sys::Hostname: '0'
+  Time::HiRes: '0'
+  Vertigan::Logging: v0.0.9
+  Vertigan::String: v0.0.7
+  perl: '5.016'
+version: v0.0.7
+x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

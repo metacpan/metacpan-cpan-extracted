@@ -92,6 +92,12 @@ subtest from_the_driver => sub {
     is(DBIx::QuickORM::Dialect->for_dbh($dbh, $D)->quote_char, '"', "A blank quote character is not used");
 };
 
+subtest text_to_db => sub {
+    my $text = "caf\xe9";
+    $D->new->text_to_db($text);
+    ok(!utf8::is_utf8($text), "Text is sent as it is");
+};
+
 subtest write_count => sub {
     my $d   = $D->new;
     my $sth = sub {

@@ -1,24 +1,18 @@
 /*
-@(#)File:           $RCSfile: esql_ius.h,v $
-@(#)Version:        $Revision: 2008.2 $
-@(#)Last changed:   $Date: 2008/03/08 19:34:28 $
-@(#)Purpose:        Supply key macros from IUS version of sqltypes.h
-@(#)Author:         J Leffler
-@(#)Copyright:      (C) JLSS 1998,2003-06,2008
-@(#)Product:        Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
+** vim: set ts=4 sw=4 et:
+**
+** File:        esql_ius.h
+** Description: Supply key macros from IUS version of sqltypes.h
+**
+** Copyright 1998-2008 Jonathan Leffler
+** Copyright 2026      HCL Technologies Ltd.  All rights reserved.
+**
+** You may distribute under the terms of either the GNU General Public
+** License or the Artistic License, as specified in the Perl README file.
 */
-
-/*TABSTOP=4*/
 
 #ifndef ESQL_IUS_H
 #define ESQL_IUS_H
-
-#ifdef MAIN_PROGRAM
-#ifndef lint
-/* Prevent over-aggressive optimizers from eliminating ID string */
-const char jlss_id_esql_ius_h[] = "@(#)$Id: esql_ius.h,v 2008.2 2008/03/08 19:34:28 jleffler Exp $";
-#endif /* lint */
-#endif /* MAIN_PROGRAM */
 
 #include "sqltypes.h"   /* Include the official version */
 
@@ -117,7 +111,7 @@ const char jlss_id_esql_ius_h[] = "@(#)$Id: esql_ius.h,v 2008.2 2008/03/08 19:34
 #endif
 
 #ifndef SQLUNKNOWN
-#define SQLUNKNOWN   	51
+#define SQLUNKNOWN      51
 #endif
 
 #ifndef SQLINFXBIGINT

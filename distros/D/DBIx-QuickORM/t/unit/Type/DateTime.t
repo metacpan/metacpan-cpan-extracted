@@ -32,6 +32,12 @@ subtest claims => sub {
     my $D = DBIx::QuickORM::Dialect->for_name('sqlite');
     ok(takes($T, $D, 'at', {type => $_}), "'$_' is claimed") for 'date', 'datetime', 'timestamp', 'timestamptz', 'timestamp with time zone', 'timestamp without time zone';
     is(warnings { ok(!takes($T, $D, 'at', {}), "A record with no type is not") }, [], "and gives no warnings");
+
+    for my $name (qw/postgresql mysql mariadb sqlite duckdb oracle sqlserver firebird exasol/) {
+        my $dialect = DBIx::QuickORM::Dialect->for_name($name);
+        my @dates   = grep { ($dialect->type_facts($_)->{time} // 'time') ne 'time' } sort keys %{$dialect->type_info->{db_types}};
+        is([grep { !takes($T, $dialect, 'at', $_) } @dates], [], "Every date and timestamp type of $name is claimed");
+    }
 };
 
 package My::Dialect::Stamps {
@@ -331,6 +337,16 @@ subtest TO_JSON_without_context => sub {
     is($T->TO_JSON(\%DATE, $conn, $zoned),  '2024-02-03',               "For a date field, a DateTime is returned as its date");
     is($T->TO_JSON(\%TZ, $conn, $floating), '2024-02-02T22:30:00Z',     "For a timestamp with time zone field, a floating DateTime is read in the ORM's zone");
     ok($floating->time_zone->is_floating, "without changing it");
+};
+
+subtest deflate_infinite => sub {
+    my $conn = conn()->connection;
+    for my $field (\%DATE, \%TS, \%TZ) {
+        my $kind = $field->{type};
+        is($T->deflate(DateTime::Infinite::Future->new,         $field, $conn), 'infinity',  "An infinite future $kind is written as 'infinity'");
+        is($T->deflate(DateTime::Infinite::Past->new,           $field, $conn), '-infinity', "and an infinite past $kind as '-infinity'");
+        is($T->deflate($T->inflate('-infinity', $field, $conn), $field, $conn), '-infinity', "A lazy infinite $kind is written as it was read");
+    }
 };
 
 subtest TO_JSON_infinite => sub {

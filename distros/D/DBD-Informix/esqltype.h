@@ -1,26 +1,22 @@
 /*
-@(#)File:           $RCSfile: esqltype.h,v $
-@(#)Version:        $Revision: 2018.1 $
-@(#)Last changed:   $Date: 2018/05/11 06:13:38 $
-@(#)Purpose:        Platform and Version Independent Types for ESQL/C
-@(#)Author:         J Leffler
-@(#)Copyright:      (C) JLSS 2001-2018
-@(#)Product:        Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
+** vim: set ts=4 sw=4 et:
+**
+** File:        esqltype.h
+** Description: Platform and Version Independent Types for ESQL/C
+**
+** Copyright 2001-2018 Jonathan Leffler
+** Copyright 2026      HCL Technologies Ltd.  All rights reserved.
+**
+** You may distribute under the terms of either the GNU General Public
+** License or the Artistic License, as specified in the Perl README file.
 */
-
-/*TABSTOP=4*/
 
 #ifndef ESQLTYPE_H
 #define ESQLTYPE_H
 
-#ifdef MAIN_PROGRAM
-#ifndef lint
-/* Prevent over-aggressive optimizers from eliminating ID string */
-const char jlss_id_esqltype_h[] = "@(#)$Id: esqltype.h,v 2018.1 2018/05/11 06:13:38 jleffler Exp $";
-#endif /* lint */
-#endif /* MAIN_PROGRAM */
-
 /*
+** This header used to be much more contorted!
+**
 ** Define Informix types:
 ** ixInt1   - signed, 1-byte integer
 ** ixInt2   - signed, 2-byte integer
@@ -34,6 +30,8 @@ const char jlss_id_esqltype_h[] = "@(#)$Id: esqltype.h,v 2018.1 2018/05/11 06:13
 ** ixUint8  - unsigned, 8-byte integer
 ** ixUmint  - unsigned machine integer
 ** ixUmlong - unsigned machine long
+** sqlerrd  - signed 4-byte integer for ESQL/C prior to 5.0.0.0; signed
+**            8-byte integer for ESQL/C 5.0.0.0 or later.
 **
 ** Also attempt to define macros for printf formats for the various
 ** types.  This is based on the ISO C:1999 (ISO/IEC 9899:1999)
@@ -51,91 +49,7 @@ const char jlss_id_esqltype_h[] = "@(#)$Id: esqltype.h,v 2018.1 2018/05/11 06:13
 **                long long if nothing else) are supported everywhere.
 */
 
-#if ESQLC_VERSION >= 700 && ESQLC_VERSION < 921
-
-#include <limits.h>
-
-#if LONG_MAX > 2147483647L
-
-/*
-** In early CSDK version on 64-bit platforms, was the '4-byte integer'
-** modelled by a long or an int?  The manual said 'long'.
-*/
-
-#define MI_LONG_SIZE 64
-#define MI_PTR_SIZE 64
-
-typedef signed char     ixInt1;
-typedef short           ixInt2;
-typedef long            ixInt4;
-typedef int             ixMint;
-typedef long            ixMlong;
-typedef unsigned char   ixUint1;
-typedef unsigned short  ixUint2;
-typedef unsigned long   ixUint4;
-typedef unsigned int    ixMuint;
-typedef unsigned long   ixMulong;
-
-#ifndef NO_EIGHTBYTE_INTEGERS
-typedef long            ixInt8;
-typedef unsigned long   ixUint8;
-#endif /* NO_EIGHTBYTE_INTEGERS */
-
-#else
-
-/* Regular 32-bit platform */
-#define MI_LONG_SIZE 32
-#define MI_PTR_SIZE 32
-
-typedef signed char         ixInt1;
-typedef short               ixInt2;
-typedef long                ixInt4;
-typedef int                 ixMint;
-typedef long                ixMlong;
-typedef unsigned char       ixUint1;
-typedef unsigned short      ixUint2;
-typedef unsigned long       ixUint4;
-typedef unsigned int        ixMuint;
-typedef unsigned long       ixMulong;
-
-#ifndef NO_EIGHTBYTE_INTEGERS
-typedef long long           ixInt8;
-typedef unsigned long long  ixUint8;
-#endif /* NO_EIGHTBYTE_INTEGERS */
-
-#endif /* LONG_MAX > 2147483647L */
-
-/* Omitted typedefs for MCHAR and MSHORT present in ifxtypes.h */
-/* typedef char MCHAR; typedef short MSHORT; */
-
-#elif ESQLC_VERSION >= 500 && ESQLC_VERSION < 700
-
-/* Assume 32-bit platform */
-/* Regular 32-bit platform */
-#define MI_LONG_SIZE 32
-#define MI_PTR_SIZE 32
-
-typedef signed char         ixInt1;
-typedef short               ixInt2;
-typedef long                ixInt4;
-typedef int                 ixMint;
-typedef long                ixMlong;
-typedef unsigned char       ixUint1;
-typedef unsigned short      ixUint2;
-typedef unsigned long       ixUint4;
-typedef unsigned int        ixMuint;
-typedef unsigned long       ixMulong;
-
-#ifndef NO_EIGHTBYTE_INTEGERS
-typedef long long           ixInt8;
-typedef unsigned long long  ixUint8;
-#endif /* NO_EIGHTBYTE_INTEGERS */
-
-#else
-
-/* ESQLC_VERSION >= 921 || (ESQLC_VERSION >= 290 && ESQLC_VERSION <= 500) */
 /* ifxtypes.h provides typedefs for int1, uint2, muint, etc */
-
 #include "ifxtypes.h"
 
 typedef int1    ixInt1;
@@ -152,29 +66,8 @@ typedef uint4   ixUint4;
 typedef muint   ixMuint;
 typedef mulong  ixMulong;
 
-/* It is not clear that this is the best way to factor these types */
-#if ESQLC_EFFVERSION >= 975
-
 typedef bigint  ixInt8;
 typedef ubigint ixUint8;
-
-#elif MI_LONG_SIZE == 64
-
-#ifndef NO_EIGHTBYTE_INTEGERS
-typedef long            ixInt8;
-typedef unsigned long   ixUint8;
-#endif /* NO_EIGHTBYTE_INTEGERS */
-
-#else
-
-#ifndef NO_EIGHTBYTE_INTEGERS
-typedef long long           ixInt8;
-typedef unsigned long long  ixUint8;
-#endif /* NO_EIGHTBYTE_INTEGERS */
-
-#endif /* ESQLC_EFFVERSION or MI_LONG_SIZE */
-
-#endif /* ESQLC_VERSION 700..921 */
 
 /***************************/
 /* printf() format strings */
@@ -318,5 +211,11 @@ typedef unsigned long long  ixUint8;
 #define PRIx_ixUint8    "lx"
 
 #endif /* MI_LONG_SIZE */
+
+#if ESQLC_VERSION >= 15000000
+#define PRId_sqlerrd    PRId_ixInt8
+#else
+#define PRId_sqlerrd    PRId_ixInt4
+#endif /* ESQLC_VERSION */
 
 #endif /* ESQLTYPE_H */

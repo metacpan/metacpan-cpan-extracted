@@ -26,6 +26,10 @@ $dist->add_file('script/simple', undent(<<'    ---'));
     use Foo::Bar;
     print Foo::Bar->VERSION . "\n";
     ---
+$dist->add_file('script/checkpod', undent(<<'    ---'));
+    #!perl
+    print "ok\n";
+    ---
 my $has_compiler = ExtUtils::CBuilder->new->have_compiler();
 
 if ($has_compiler) {
@@ -121,6 +125,7 @@ sub _slurp { do { local (@ARGV,$/)=$_[0]; <> } }
     my $line = <$fh>;
     like( $line, qr{\A$interpreter}, "blib/script/simple has shebang line with \$^X" );
   }
+  ok( -f 'blib/script/checkpod', "script ending in 'pod' is not treated as documentation" );
 
   require blib;
   blib->import;
@@ -169,6 +174,7 @@ sub _slurp { do { local (@ARGV,$/)=$_[0]; <> } }
 
   ok( -f $filename, 'Module is installed');
   ok( -f 'install/bin/simple', 'Script is installed');
+  ok( -f 'install/bin/checkpod', 'Script ending in pod is installed');
 }
 
 done_testing;

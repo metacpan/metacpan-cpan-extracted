@@ -8,6 +8,7 @@ use DBI;
 use DBIx::QuickORM;
 use DBIx::QuickORM::Value qw/sql/;
 use DBIx::QuickORM::DSL 'column';
+use File::Temp qw/tempdir/;
 
 package My::Row {
     use Object::HashBase qw{<orm <table row_data <qorm_table};
@@ -18,14 +19,28 @@ package My::Row {
 my $BOX = '+DBIx::QuickORM::Test::Type::Box';
 
 package DBIx::QuickORM::Test::Type::Box {
-    our $INFLATED  = 0;
-    our $IMMUTABLE = 1;
-    our $EACH      = 0;
+    our $INFLATED = 0;
     sub inflate                         { $INFLATED++; [split m/,/, $_[1]] }
-    sub inflated_is_immutable_for_cache { $IMMUTABLE }
-    sub inflate_on_each_read            { $EACH }
+    sub inflated_is_immutable_for_cache { 1 }
+    sub inflate_on_each_read            { 0 }
     sub clone_inflated                  { [@{$_[1]}] }
     sub TO_JSON                         { [split m/,/, $_[-1]] }
+}
+
+# A row asks a type class once how reads get its values, so each answer needs a class of its own.
+package My::Test::Copied {
+    use parent -norequire, 'DBIx::QuickORM::Test::Type::Box';
+    sub inflated_is_immutable_for_cache { 0 }
+}
+
+package My::Test::EachRead {
+    use parent -norequire, 'My::Test::Copied';
+    sub inflate_on_each_read { 1 }
+}
+
+package My::Test::SharedWins {
+    use parent -norequire, 'DBIx::QuickORM::Test::Type::Box';
+    sub inflate_on_each_read { 1 }
 }
 
 # Inflates on each read, and inflates its '-' sentinel to an empty list.
@@ -109,6 +124,12 @@ subtest accessors => sub {
     like(dies { $row->raw_fields(qw/v nope/) },      qr/^The table 't' has no field 'nope'/, "so does raw_fields, beside a present field");
     like(dies { $row->inflated_fields(qw/v nope/) }, qr/^The table 't' has no field 'nope'/, "and inflated_fields");
 
+    my $write = q{, or update() to write a field, such as $row->update({v => $value})};
+    for my $method (qw/field inflated_field raw_field/) {
+        my $expect = "$method() takes one field name. Use ${method}s() to read several fields$write at " . __FILE__ . ' line ' . (__LINE__ + 1) . '.';
+        like(dies { my $got = $row->$method(v => 'y') }, qr/^\Q$expect\E/, "$method() croaks for a second argument");
+    }
+
     ref_is($orm->_table_fields('t'), $orm->db_map->table_ref('t')->{fields}, "The ORM gives rows the map's field records");
     {
         my $maps = 0;
@@ -141,6 +162,7 @@ subtest accessors => sub {
     is([$loose->raw_fields(qw/a b/)],      ['raw', [1]], "A row with no table reads raw");
     is([$loose->inflated_fields(qw/a b/)], ['raw', [1]], "in both forms");
     is($loose->field('nope'),              undef, "with no field check");
+    like(dies { $loose->field('a', 'b') }, qr/^field\(\) takes one field name\. Use fields\(\) to read several fields at/, "Without a table the message does not name update()");
 };
 
 subtest to_json => sub {
@@ -246,12 +268,12 @@ subtest inflation_cache => sub {
     is($row->field('v'),                           undef, "NULL reads as undef");
 
     {
-        local $DBIx::QuickORM::Test::Type::Box::IMMUTABLE = 0;
-        my $copy = $row->field('tags');
+        local $DBIx::QuickORM::Test::Type::Box::INFLATED = 0;
+        my $copied = orm(types => {t => {tags => '+My::Test::Copied'}})->insert(t => {id => 1, tags => ['a', 'b']});
+        my $copy   = $copied->field('tags');
         is($copy, ['a', 'b'], "A type that is not immutable hands out a copy");
-        ok($copy != $tags, "not the cached value");
         push @$copy => 'c';
-        is($row->field('tags'),                        ['a', 'b'], "so changing it does not change the next read");
+        is($copied->field('tags'),                     ['a', 'b'], "so changing it does not change the next read");
         is($DBIx::QuickORM::Test::Type::Box::INFLATED, 1,          "which still comes from the cache");
     }
 
@@ -293,12 +315,10 @@ subtest inflation_cache => sub {
 };
 
 subtest inflate_on_each_read => sub {
-    my $orm = orm();
+    my $orm = orm(types => {t => {tags => '+My::Test::EachRead'}});
     my $row = $orm->insert(t => {id => 1, tags => ['a', 'b']});
 
-    local $DBIx::QuickORM::Test::Type::Box::INFLATED  = 0;
-    local $DBIx::QuickORM::Test::Type::Box::IMMUTABLE = 0;
-    local $DBIx::QuickORM::Test::Type::Box::EACH      = 1;
+    local $DBIx::QuickORM::Test::Type::Box::INFLATED = 0;
 
     my $first = $row->field('tags');
     is($first,                                     ['a', 'b'], "A type that inflates on each read gives the inflated value");
@@ -318,9 +338,9 @@ subtest inflate_on_each_read => sub {
     my @rows = $orm->handle('t')->all;
     is($DBIx::QuickORM::Test::Type::Box::INFLATED, 4, "Fetching rows without reading the field inflates nothing");
 
-    local $DBIx::QuickORM::Test::Type::Box::IMMUTABLE = 1;
-    my $shared = $rows[0]->field('tags');
-    ref_is($rows[0]->field('tags'), $shared, "inflated_is_immutable_for_cache wins: the cached value is shared");
+    my $both   = orm(types => {t => {tags => '+My::Test::SharedWins'}})->insert(t => {id => 1, tags => ['a', 'b']});
+    my $shared = $both->field('tags');
+    ref_is($both->field('tags'), $shared, "inflated_is_immutable_for_cache wins: the cached value is shared");
     is($DBIx::QuickORM::Test::Type::Box::INFLATED, 5, "after one inflate");
 
     my $maybe    = orm(types => {t => {v => '+DBIx::QuickORM::Test::Type::Maybe'}});
@@ -343,11 +363,20 @@ subtest direct_reads => sub {
         package My::Test::OwnValue;
         use parent -norequire, 'DBIx::QuickORM::Row';
         sub _inflated_value { "value:$_[1]" }
+
+        package My::Test::OwnRaw;
+        use parent -norequire, 'DBIx::QuickORM::Row';
+
+        sub raw_fields {
+            my $self = shift;
+            map { "raw:$_" } @_;
+        }
     }
 
     ok(DBIx::QuickORM::Row->_direct_field,           "DBIx::QuickORM::Row rows read fields directly");
     ok(!My::Test::OwnField->_direct_field,           "A subclass overriding inflated_field does not");
     ok(!My::Test::OwnValue->_direct_field,           "Nor does one overriding _inflated_value");
+    ok(My::Test::OwnRaw->_direct_field,              "One overriding raw_fields still does");
     ok(!DBIx::QuickORM::AggregateRow->_direct_field, "Aggregate rows read through their own inflated_field");
 
     my $orm = orm(row_class => 'DBIx::QuickORM::Row', types => {t => {tags => $BOX, v => '+My::Test::Same'}});
@@ -364,13 +393,16 @@ subtest direct_reads => sub {
     is([map { $row->field($_) } qw/id v doc/],     [map { $row->inflated_field($_) } qw/id v doc/], "Every read matches inflated_field");
 
     my $slim = $orm->handle('t')->fields(['tags'])->no_cache->where({id => 1})->only;
-    is($slim->field('v'), 'x', "A missing field is still fetched");
-    like(dies { $row->field('nope') }, qr/^The table 't' has no field 'nope'/, "An unknown field still croaks");
+    is($slim->field('v'),       'x',   "A missing field is still fetched");
+    is($slim->raw_field('doc'), undef, "in the raw form too");
+    ok(exists $slim->row_data->{doc}, "which adds it to the row data");
+    like(dies { $row->$_('nope') }, qr/^The table 't' has no field 'nope'/, "An unknown field still croaks in $_") for qw/field raw_field/;
 
     $orm->insert(t => {id => 2, v => 'y'});
     my $read = sub { $orm->handle('t')->row_class($_[0])->no_cache->where({id => 2})->only };
-    is($read->('My::Test::OwnField')->field('v'),  'own:v',    "A subclass's inflated_field gives field its value");
-    is($read->('My::Test::OwnValue')->field('id'), 'value:id', "and its _inflated_value too, for an untyped field");
+    is($read->('My::Test::OwnField')->field('v'),   'own:v',    "A subclass's inflated_field gives field its value");
+    is($read->('My::Test::OwnValue')->field('id'),  'value:id', "and its _inflated_value too, for an untyped field");
+    is($read->('My::Test::OwnRaw')->raw_field('v'), 'raw:v',    "and its raw_fields gives raw_field its value");
 };
 
 subtest override_points => sub {
@@ -415,11 +447,11 @@ subtest primitives => sub {
     my $mock = mock 'DBIx::QuickORM' => (around => [_primitive => $record]);
 
     ref_is($row->update({tags => ['b', 'c'], v => 'box:z'}), $row, "update returns the row");
-    my ($arg, $changes, %opts) = @{$calls[0]};
+    my ($arg, $changes) = @{$calls[0]};
     ref_is($arg, $row, "after passing itself to the ORM's update_row");
-    is($opts{raw},          1,                             "with raw => 1");
-    is($changes,            {tags => 'b,c', v => 'box:z'}, "and the changes deflated by the primitives' rules");
-    is($row->field('tags'), ['b', 'c'],                    "and takes the new row data");
+    is($changes,                {tags => ['b', 'c'], v => 'box:z'}, "with the changes as given");
+    is($row->raw_field('tags'), 'b,c',                              "It takes the new row data, in database form");
+    is($row->field('tags'),     ['b', 'c'],                         "and a read inflates it");
 
     $row->update({v => 'box:y'});
     is($row->raw_field('v'), 'box:y', "In void context it takes the new row data too");
@@ -428,15 +460,67 @@ subtest primitives => sub {
     ref_is($row->refresh,   $row, "refresh returns the row");
     ref_is($calls[-1]->[0], $row, "after passing itself to the ORM's refresh_row");
 
-    like(dies { $row->update('x') },                       qr/^update\(\) needs a hashref of changes/,                                           "Changes must be a hashref");
+    like(dies { $row->update('x') },                       qr/^update\(\) needs a hashref of at least one change, such as \{name => 'Ann'\} at/, "Changes must be a hashref");
+    like(dies { $row->update({}) },                        qr/^update\(\) needs a hashref of at least one change/,                               "that is not empty");
     like(dies { $row->update({v => 'box:x'}, data => 1) }, qr/^update\(\) always returns the row\. Call update_row\(\) on the ORM for row data/, "update takes no data option");
     like(dies { $row->refresh(data => 1) },                qr/^refresh\(\) takes no arguments/,                                                  "refresh takes no arguments");
     like(dies { $row->update({v => [1]}) },                qr/^The field .v. of .t. has no type to deflate a reference with/,                    "A reference on a field without a type croaks");
     like(dies { $row->update({nope => [1]}) },             qr/^The table 't' has no field 'nope'/,                                               "An unknown field is reported before anything is deflated");
 
+    my $unknown = qr/^Unknown argument\(s\) to delete\(\): bogus, raw\. It takes: enforce_canon at \Q${\__FILE__}\E line ${\(__LINE__ + 1)}\.\n\z/;
+    like(dies { $row->delete(raw => 1, bogus => 1) }, $unknown, "delete croaks for an unknown option at the caller's line, without a stack trace");
+    ok($row->is_in_db, "and it deletes nothing");
+
     is($row->delete, 1, "delete calls the Connection's delete_row");
     ok($row->was_deleted && !$row->is_in_db, "and the row is marked deleted");
     like(dies { $row->update({v => 'box:x'}) }, qr/^Cannot update a row that is not in the database\. Insert it first/, "so it can no longer be updated");
+
+    my $dir     = tempdir(CLEANUP => 1);
+    my $opened  = 0;
+    my $closing = DBIx::QuickORM->new(connect => sub { $opened++; DBI->connect("dbi:SQLite:dbname=$dir/t.db", '', '', {RaiseError => 1}) }, db_map => $orm->db_map);
+    my $new     = $closing->vivify(t => {id => 2, v => 'one'});
+    $closing->disconnect;
+    like(dies { $new->update({v => 'two'}) },                    qr/^Cannot update a row that is not in the database\. Insert it first/,                 "A row that was never inserted cannot be updated either");
+    like(dies { $closing->cas_update(t => $new, {v => 'two'}) }, qr/^Cannot call cas_update\(\) on a row that is not in the database\. Insert it first/, "nor with cas_update");
+    is($opened, 1, "and the refusals do not open the closed connection");
+};
+
+subtest odd_options => sub {
+    my $orm = orm();
+    my $row = $orm->insert(t => {id => 1, v => 'one'});
+
+    my %calls = (
+        update    => sub { $row->update({v  => 'two'}, 'cas') },
+        delete    => sub { $row->delete({id => 1}) },
+        follow_fk => sub { $row->follow_fk('pairs', {a => 1}) },
+    );
+    for my $method (sort keys %calls) {
+        my $warnings = warnings {
+            like(dies { $calls{$method}->() }, qr/^Odd number of options to $method\(\) at \Q${\__FILE__}\E line \d+\.$/, "$method() croaks for an option without a value");
+        };
+        is($warnings, [], "and Perl does not warn about a line of the library");
+    }
+    is($orm->connection->dbh->selectall_arrayref('SELECT id, v FROM t'), [[1, 'one']], "Nothing was written or deleted");
+};
+
+subtest unknown_options => sub {
+    my $orm = orm();
+    my $row = $orm->insert(t => {id => 1, v => 'one'});
+    my $new = $orm->vivify(t => {id => 2, v => 'two'});
+
+    my %calls = (
+        update         => [sub { $row->update({v => 'two'}, @_) },     'auto_cas, cas, enforce_canon, read_back'],
+        cas_update     => [sub { $row->cas_update({v => 'two'}, @_) }, 'cas, read_back'],
+        delete         => [sub { $row->delete(@_) },                   'enforce_canon'],
+        insert         => [sub { $new->insert(@_) },                   'read_back'],
+        upsert         => [sub { $new->upsert(@_) },                   'by, read_back, retry, update'],
+        find_or_insert => [sub { $new->find_or_insert(@_) },           'by, read_back'],
+    );
+    for my $method (sort keys %calls) {
+        my ($call, $takes) = @{$calls{$method}};
+        like(dies { $call->(raw => 1) }, qr/^Unknown argument\(s\) to $method\(\): raw\. It takes: $takes at \Q${\__FILE__}\E line \d+\.\n\z/, "$method() croaks for an option of the ORM's method, and lists its own");
+    }
+    is($orm->connection->dbh->selectall_arrayref('SELECT id, v FROM t'), [[1, 'one']], "Nothing was written or deleted");
 };
 
 subtest update_compare_and_swap => sub {

@@ -144,13 +144,26 @@ do_for_all_dbs {
     subtest backend_specific => sub {
         my $scan = sub { DBIx::QuickORM->new(rescan => 1, dbh => $dbh)->db_map };
 
+        if ($family eq 'MySQL' || $family eq 'MariaDB') {
+            my $whole = $scan->()->dump;
+            $dbh->do('SET SESSION sql_select_limit = 2');
+            is($scan->()->dump, $whole, "A session's sql_select_limit does not cut the scan");
+            $dbh->do('SET SESSION sql_select_limit = DEFAULT');
+        }
+
         if ($family eq 'PostgreSQL') {
-            $dbh->do("CREATE DOMAIN bytes AS bytea");
-            $dbh->do("CREATE TABLE pg_extra (id bytes PRIMARY KEY, a INTEGER, b INTEGER)");
+            $dbh->do($_) for "CREATE DOMAIN bytes AS bytea", "CREATE DOMAIN digest AS bytes", "CREATE DOMAIN shipped AS timestamptz", "CREATE DOMAIN arrived AS shipped";
+            $dbh->do("CREATE TABLE pg_extra (id bytes PRIMARY KEY, a INTEGER, b INTEGER, sum digest, at arrived)");
             $dbh->do("CREATE UNIQUE INDEX pg_extra_ab ON pg_extra (a) INCLUDE (b)") if $dbh->{pg_server_version} >= 110000;
             my $map = $scan->();
             is($map->field(pg_extra => 'id'),         {table => 'pg_extra', name => 'id', db_type => 'bytes', type => 'bytes', affinity => 'binary'}, "A domain's base type decides the affinity");
             is($map->table_ref('pg_extra')->{unique}, $dbh->{pg_server_version} >= 110000 ? [['a']] : [],                                             "INCLUDE columns are not part of a unique key");
+
+            is($map->field(pg_extra => 'sum')->{affinity}, 'binary',      "A domain over a domain takes the affinity of its real type");
+            is($map->field(pg_extra => 'at')->{time},      'timestamptz', "and its time fact");
+            my $bytes = "\x89PNG\x00\xFF";
+            DBIx::QuickORM->new(dbh => $dbh, db_map => $map)->insert(pg_extra => {id => $bytes, sum => $bytes});
+            is([$dbh->selectrow_array("SELECT encode(id, 'hex'), encode(sum, 'hex') FROM pg_extra")], [('89504e4700ff') x 2], "so binary data is stored as given");
         }
         elsif ($family eq 'SQLite') {
             $dbh->do("CREATE TABLE lite_extra (id INTEGER PRIMARY KEY, untyped, twice INTEGER GENERATED ALWAYS AS (id * 2), org INTEGER REFERENCES orgs)");
@@ -158,21 +171,47 @@ do_for_all_dbs {
             is($map->field(lite_extra => 'untyped'), {table => 'lite_extra', name => 'untyped', db_type => '', type => '', affinity => 'binary'}, "A field without a type has SQLite's blob affinity");
             ok($map->field(lite_extra => 'twice'), "Generated columns are fields");
             is($map->table_ref('lite_extra')->{fk}, {orgs => [{org => 'id'}]}, "A foreign key without fields names the other table's primary key");
+
+            $dbh->do("CREATE TABLE lite_case (id INTEGER PRIMARY KEY, org INTEGER REFERENCES Orgs, org_code VARCHAR(20) REFERENCES ORGS (Code))");
+            my $orm = DBIx::QuickORM->new(rescan => 1, dbh => $dbh);
+            is($orm->db_map->table_ref('lite_case')->{fk}, {orgs => [{org => 'id'}, {org_code => 'code'}]}, "A foreign key may spell the other table and its field in another case");
+            my $org = $orm->insert(orgs => {code => 'acme', name => 'Acme'});
+            my $row = $orm->insert(lite_case => {org => $org->field('id'), org_code => 'acme'});
+            is($row->follow_fk('orgs', link => {org_code => 'code'})->only->field('name'), 'Acme', "and can be followed");
         }
         elsif ($family eq 'MySQL') {
             $dbh->do("CREATE TABLE my_extra (id INTEGER PRIMARY KEY, email VARCHAR(50), UNIQUE KEY my_lower ((lower(email))))");
             is($scan->()->table_ref('my_extra')->{unique}, [], "An expression unique index is left out");
         }
         elsif ($family eq 'DuckDB') {
-            $dbh->do("CREATE TABLE duck_extra (id INTEGER PRIMARY KEY, code VARCHAR(10), a INTEGER, \"we ird\" INTEGER, UNIQUE (a))");
-            $dbh->do("CREATE UNIQUE INDEX duck_$_->[0] ON duck_extra ($_->[1])") for [code => 'code'], [weird => '"we ird", a'], [a => 'a'], [id => 'id'];
+            $dbh->do("CREATE TABLE duck_extra (id INTEGER PRIMARY KEY, code VARCHAR(10), a INTEGER, \"we ird\" INTEGER, \"it's, so\" INTEGER, UNIQUE (a))");
+            $dbh->do("CREATE UNIQUE INDEX duck_$_->[0] ON duck_extra ($_->[1])") for [code => 'code'], [weird => '"we ird", a'], [marks => q{"it's, so"}], [a => 'a'], [id => 'id'];
             $dbh->do("CREATE TABLE duck_ref (id INTEGER PRIMARY KEY, code VARCHAR(10))");
             my $orm = DBIx::QuickORM->new(rescan => 1, dbh => $dbh, row_class => undef, fks => {duck_ref => {duck_extra => [{code => 'code'}]}});
-            is($orm->db_map->table_ref('duck_extra')->{unique},                          [['a'], ['a', 'we ird'], ['code']], "Unique indexes are unique keys, quoted names too, without repeating a constraint or the primary key");
-            is($orm->follow_fk(duck_ref => {id => 1, code => 'x'}, 'duck_extra')->state, 'single',                           "so a link to one is single");
+            is($orm->db_map->table_ref('duck_extra')->{unique},                          [['a'], ['a', 'we ird'], ['code'], ["it's, so"]], "Unique indexes are unique keys, quoted names too, without repeating a constraint or the primary key");
+            is($orm->follow_fk(duck_ref => {id => 1, code => 'x'}, 'duck_extra')->state, 'single',                                         "so a link to one is single");
         }
-        else {
-            skip_all "nothing specific to $family";
+        elsif ($family eq 'MariaDB') {
+            $dbh->do("CREATE TABLE prices (id INTEGER AUTO_INCREMENT PRIMARY KEY, amount INTEGER) WITH SYSTEM VERSIONING");
+            my $orm = DBIx::QuickORM->new(rescan => 1, dbh => $dbh);
+            is($orm->db_map->pk('prices'), ['id'], "A system-versioned table is in the map");
+            my $row = $orm->insert(prices => {amount => 3});
+            $row->update({amount => 4});
+            is($row->field('amount'),                                                    4, "and its rows are inserted and updated");
+            is($dbh->selectrow_array("SELECT COUNT(*) FROM prices FOR SYSTEM_TIME ALL"), 2, "while MariaDB keeps the history");
+
+            $dbh->do("CREATE TABLE fares (id INTEGER PRIMARY KEY, code INTEGER UNIQUE, amount INTEGER, a TIMESTAMP(6) GENERATED ALWAYS AS ROW START, b TIMESTAMP(6) GENERATED ALWAYS AS ROW END, PERIOD FOR SYSTEM_TIME(a, b)) WITH SYSTEM VERSIONING");
+            $orm = DBIx::QuickORM->new(rescan => 1, dbh => $dbh);
+            is([$orm->db_map->pk('fares'), $orm->db_map->table_ref('fares')->{unique}], [['id'], [['code']]], "The end of a declared period is not part of the keys");
+            $orm->upsert(fares => {id => 1, code => 7, amount => $_}) for 3, 4;
+            is([$orm->find(fares => 1)->field('amount'), $orm->find_or_insert(fares => {id => 9, code => 7}, by => ['code'])->field('id')], [4, 1], "so rows are written and found by their own keys");
+
+            my $period = "a TIMESTAMP(6) GENERATED ALWAYS AS ROW START, b TIMESTAMP(6) GENERATED ALWAYS AS ROW END, PERIOD FOR SYSTEM_TIME(a, b)";
+            $dbh->do("CREATE TABLE no_key (code INTEGER UNIQUE, amount INTEGER, $period) WITH SYSTEM VERSIONING");
+            $dbh->do("CREATE TABLE started (item INTEGER, amount INTEGER, $period, PRIMARY KEY (item, a)) WITH SYSTEM VERSIONING");
+            $orm = DBIx::QuickORM->new(rescan => 1, dbh => $dbh);
+            is($orm->db_map->table_ref('no_key')->{unique}, [['code']],    "nor of a unique key, on a table without a primary key");
+            is($orm->db_map->pk('started'),                 ['item', 'a'], "The start of the period stays in a key that names it");
         }
     };
 

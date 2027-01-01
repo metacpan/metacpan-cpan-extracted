@@ -7,7 +7,7 @@ package Amazon::S3::Lite::Logger;
 use strict;
 use warnings;
 
-our $VERSION = '1.4.0';
+our $VERSION = '1.5.0';
 
 use Readonly;
 Readonly::Scalar our $LEVELS => {

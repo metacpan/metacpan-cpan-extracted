@@ -59,6 +59,9 @@ REQUIREMENTS
 
   *   IO::Socket::SSL 2.0 or newer when the DSN sets "ssl=1"
 
+  *   IO::Compress::Zstd 2.0 or newer (optional, suggested) when
+      "compression=zstd" or "clickhouse_compression => 'zstd'" is requested
+
   *   A ClickHouse HTTP endpoint
 
   DBI itself is XS and needs a compiler. DBD::ClickHouse does not. The JSON
@@ -95,14 +98,17 @@ LIMITATIONS
       of "DateTime"/"DateTime64" in a non-UTC zone needs a host that can
       really convert to that zone: "POSIX::tzset" (not available on Windows)
       and a C library that applies the zone. The driver checks this by
-      converting a known winter and a known summer instant; a zone is used
-      only if the clock moves. Named zones such as "America/Chicago" need
-      the system zoneinfo database, and POSIX TZ rule strings (for example
-      "CST6CDT,M3.2.0,M11.1.0") are accepted as zone names but are ignored
-      by some C libraries (Windows, Haiku). When any of these is missing,
-      the statement is re-run as "tsv" (or "json"), where the server formats
-      the values, so results stay correct at the cost of one extra round
-      trip.
+      converting a known winter and a known summer instant and comparing the
+      result against both UTC "(0, 0)" and the host's fallback offsets for
+      an unrecognized zone (probed once via "No/Such_Zone"). Named zones
+      such as "America/Chicago" need the system zoneinfo database, and POSIX
+      TZ rule strings (for example "CST6CDT,M3.2.0,M11.1.0") are ignored by
+      some C libraries (Windows, Haiku, and Android Bionic, where
+      unrecognized zones fall back to the device's non-UTC local timezone
+      rather than UTC). When a zone cannot be distinguished from UTC or the
+      host fallback pair, RowBinary declines and the statement is re-run as
+      "tsv" (or "json"), where the server formats the values, so results
+      stay correct at the cost of one extra round trip.
 
   *   "execute_array" chunks are durable as soon as each request succeeds.
 

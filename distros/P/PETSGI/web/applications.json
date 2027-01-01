@@ -45,9 +45,9 @@
       "id": "c64/meatloaf",
       "machine": "Commodore 64",
       "interface": "Meatloaf · IEC",
-      "status": "Experimental · HTTP/PRG tests only",
+      "status": "Experimental · Stock VICE BASIC tested; physical S3 pending",
       "tag": "Commodore 64 / Meatloaf",
-      "description": "Native C64 BASIC 2, 40 columns, $0801. Hardware and emulator interoperability not yet verified.",
+      "description": "Native BASIC 2 on C64 or C128 GO64, 40 columns, $0801. Santa and Guestbook use native IEC reads and bounded sequential writes. Physical S3 acceptance pending.",
       "guide": "iec",
       "device": "meatloaf"
     },
@@ -65,11 +65,31 @@
       "id": "c128/meatloaf",
       "machine": "Commodore 128",
       "interface": "Meatloaf · IEC",
-      "status": "Experimental · HTTP/PRG tests only",
+      "status": "Experimental · Stock VICE BASIC tested; physical S3 pending",
       "tag": "Commodore 128 / Meatloaf",
-      "description": "Native C128 BASIC 7 in 40-column mode, $1C01; not C64 compatibility mode. Hardware and emulator interoperability not yet verified.",
+      "description": "Use native C128 mode. The Perl128 menu supports 40 and 80 columns. Santa and Guestbook support both displays, local search and an optional 1764 cache across LOADs. Perl128 remains independent.",
       "guide": "iec",
       "device": "meatloaf"
+    },
+    {
+      "id": "uci/c64u",
+      "machine": "Commodore 64 Ultimate",
+      "interface": "Ultimate Command Interface · TCP",
+      "status": "Experimental · Physical tests pending",
+      "tag": "C64U / built-in network",
+      "description": "Use the computer’s own Wi-Fi or Ethernet. Start either 40-column client and press U for C64U.",
+      "guide": "ultimate",
+      "device": "ultimate"
+    },
+    {
+      "id": "uci/c64",
+      "machine": "Commodore 64 + Ultimate-II+",
+      "interface": "Ultimate Command Interface · TCP",
+      "status": "Experimental · Physical tests pending",
+      "tag": "C64 / Ultimate-II+",
+      "description": "Connect the cartridge to Ethernet and start the same 40-column menu on an original C64. Press C for the cartridge.",
+      "guide": "ultimate",
+      "device": "ultimate"
     }
   ],
   "apps": [
@@ -276,7 +296,8 @@
       "title": "Live Server Status",
       "description": "Fresh UTC server timestamp and target information.",
       "cgi": "x16/meatloaf/status.cgi",
-      "bootstrap": "PETSGI-MEATLOAF-STATUS.bas"
+      "bootstrap": "PETSGI-MEATLOAF-STATUS.bas",
+      "shortcode": "X16STATUS"
     },
     {
       "platform": "x16/meatloaf",
@@ -284,7 +305,8 @@
       "title": "IEC Read/Write Probe",
       "description": "Load a PRG and test a fixed SEQ marker; no data is persisted.",
       "cgi": "x16/meatloaf/diagnostics.cgi",
-      "bootstrap": "PETSGI-MEATLOAF-DIAGNOSTICS.bas"
+      "bootstrap": "PETSGI-MEATLOAF-DIAGNOSTICS.bas",
+      "shortcode": "X16PETSGIDIAG"
     },
     {
       "platform": "vic20/meatloaf",
@@ -319,28 +341,32 @@
       "id": "hello",
       "title": "Hello World",
       "description": "Minimal generated BASIC, with native screen dimensions.",
-      "cgi": "c64/meatloaf/hello.cgi"
+      "cgi": "c64/meatloaf/hello.cgi",
+      "shortcode": "C64HELLO"
     },
     {
       "platform": "c64/meatloaf",
       "id": "conference",
       "title": "Conference Demo",
       "description": "Interactive menu explaining PETSGI, IEC and Perl.",
-      "cgi": "c64/meatloaf/conference.cgi"
+      "cgi": "c64/meatloaf/conference.cgi",
+      "shortcode": "C64CONF"
     },
     {
       "platform": "c64/meatloaf",
       "id": "status",
       "title": "Live Server Status",
       "description": "Fresh UTC server timestamp and target information.",
-      "cgi": "c64/meatloaf/status.cgi"
+      "cgi": "c64/meatloaf/status.cgi",
+      "shortcode": "C64STATUS"
     },
     {
       "platform": "c64/meatloaf",
       "id": "diagnostics",
       "title": "IEC Read/Write Probe",
       "description": "Load a PRG and test a fixed SEQ marker; no data is persisted.",
-      "cgi": "c64/meatloaf/diagnostics.cgi"
+      "cgi": "c64/meatloaf/diagnostics.cgi",
+      "shortcode": "C64PETSGIDIAG"
     },
     {
       "platform": "c64u/meatloaf",
@@ -372,31 +398,204 @@
     },
     {
       "platform": "c128/meatloaf",
+      "id": "perl128",
+      "title": "Perl128 0.03",
+      "description": "Run a Perl 5 subset on the C128. Get the native interpreter, perldoc, prove, p8vi, manuals, examples and tests.",
+      "cgi": "perl128.cgi",
+      "public_path": "/perl128.cgi",
+      "menu": "MENU.PRG"
+    },
+    {
+      "platform": "c128/meatloaf",
       "id": "hello",
       "title": "Hello World",
       "description": "Minimal generated BASIC, with native screen dimensions.",
-      "cgi": "c128/meatloaf/hello.cgi"
+      "cgi": "c128/meatloaf/hello.cgi",
+      "shortcode": "C128HELLO"
     },
     {
       "platform": "c128/meatloaf",
       "id": "conference",
       "title": "Conference Demo",
       "description": "Interactive menu explaining PETSGI, IEC and Perl.",
-      "cgi": "c128/meatloaf/conference.cgi"
+      "cgi": "c128/meatloaf/conference.cgi",
+      "shortcode": "C128CONF"
     },
     {
       "platform": "c128/meatloaf",
       "id": "status",
       "title": "Live Server Status",
       "description": "Fresh UTC server timestamp and target information.",
-      "cgi": "c128/meatloaf/status.cgi"
+      "cgi": "c128/meatloaf/status.cgi",
+      "shortcode": "C128STATUS"
     },
     {
       "platform": "c128/meatloaf",
       "id": "diagnostics",
       "title": "IEC Read/Write Probe",
-      "description": "Load a PRG and test a fixed SEQ marker; no data is persisted.",
-      "cgi": "c128/meatloaf/diagnostics.cgi"
+      "description": "Test IEC transfers, measure BASIC 7 memory and search, or compare read-only 1764 transfers with REUBENCH.PRG.",
+      "cgi": "c128/meatloaf/diagnostics.cgi",
+      "shortcode": "C128PETSGIDIAG"
+    },
+    {
+      "platform": "c64/meatloaf",
+      "id": "santa",
+      "title": "Santa's Good List",
+      "description": "Read and edit fictional letters, check twice, and view workshop readiness.",
+      "cgi": "c64/meatloaf/santa.cgi",
+      "view": "santa",
+      "shortcode": "C64SANTA"
+    },
+    {
+      "platform": "c64/meatloaf",
+      "id": "guestbook",
+      "title": "Christmas Guestbook",
+      "description": "Read and sign a shared guestbook with automatic client attribution.",
+      "cgi": "c64/meatloaf/guestbook.cgi",
+      "view": "guestbook",
+      "shortcode": "C64GUESTBOOK"
+    },
+    {
+      "platform": "c128/meatloaf",
+      "id": "santa",
+      "title": "Santa's Good List",
+      "description": "Native BASIC 7: cached 40/80-column list and preview, local find, edit letters, check twice, workshop.",
+      "cgi": "c128/meatloaf/santa.cgi",
+      "view": "santa",
+      "shortcode": "C128SANTA"
+    },
+    {
+      "platform": "c128/meatloaf",
+      "id": "guestbook",
+      "title": "Christmas Guestbook",
+      "description": "Native BASIC 7: cached 40/80-column list, local find and preview, sign with client attribution.",
+      "cgi": "c128/meatloaf/guestbook.cgi",
+      "view": "guestbook",
+      "shortcode": "C128GUESTBOOK"
+    },
+    {
+      "platform": "uci/c64u",
+      "id": "hello",
+      "title": "Hello World",
+      "description": "Fetch a greeting to check the connection.",
+      "cgi": "c64u/ultimate/hello.cgi",
+      "prg": "ultimate/HELLO.PRG",
+      "zip": "ultimate/PETSGI-0.008-Ultimate.zip",
+      "menu_key": 1
+    },
+    {
+      "platform": "uci/c64u",
+      "id": "status",
+      "title": "Live Server Status",
+      "description": "Read the time from the server and check the selected client.",
+      "cgi": "c64u/ultimate/status.cgi",
+      "prg": "ultimate/STATUS.PRG",
+      "zip": "ultimate/PETSGI-0.008-Ultimate.zip",
+      "menu_key": 2
+    },
+    {
+      "platform": "uci/c64u",
+      "id": "conference",
+      "title": "Conference",
+      "description": "Page through the demonstration. Try the optional REU cache after the first run.",
+      "cgi": "c64u/ultimate/conference.cgi",
+      "prg": "ultimate/CONFERENCE.PRG",
+      "zip": "ultimate/PETSGI-0.008-Ultimate.zip",
+      "menu_key": 3
+    },
+    {
+      "platform": "uci/c64u",
+      "id": "santa",
+      "title": "Santa’s Good List",
+      "description": "Read, add or edit a fictional letter. Check it twice and visit the workshop.",
+      "cgi": "c64u/ultimate/santa.cgi",
+      "prg": "ultimate/SANTA.PRG",
+      "zip": "ultimate/PETSGI-0.008-Ultimate.zip",
+      "menu_key": 4,
+      "view": "santa"
+    },
+    {
+      "platform": "uci/c64u",
+      "id": "guestbook",
+      "title": "Christmas Guestbook",
+      "description": "Read the shared greetings or sign with a public nickname.",
+      "cgi": "c64u/ultimate/guestbook.cgi",
+      "prg": "ultimate/GUESTBOOK.PRG",
+      "zip": "ultimate/PETSGI-0.008-Ultimate.zip",
+      "menu_key": 5,
+      "view": "guestbook"
+    },
+    {
+      "platform": "uci/c64u",
+      "id": "diagnostics",
+      "title": "Network diagnostics",
+      "description": "Check the Command Interface and time TCP transfers.",
+      "cgi": "c64u/ultimate/diagnostics.cgi",
+      "prg": "ultimate/UCIDIAG.PRG",
+      "zip": "ultimate/PETSGI-0.008-Ultimate.zip",
+      "menu_key": 6
+    },
+    {
+      "platform": "uci/c64",
+      "id": "hello",
+      "title": "Hello World",
+      "description": "Fetch a greeting to check the connection.",
+      "cgi": "c64/ultimate/hello.cgi",
+      "prg": "ultimate/HELLO.PRG",
+      "zip": "ultimate/PETSGI-0.008-Ultimate.zip",
+      "menu_key": 1
+    },
+    {
+      "platform": "uci/c64",
+      "id": "status",
+      "title": "Live Server Status",
+      "description": "Read the time from the server and check the selected client.",
+      "cgi": "c64/ultimate/status.cgi",
+      "prg": "ultimate/STATUS.PRG",
+      "zip": "ultimate/PETSGI-0.008-Ultimate.zip",
+      "menu_key": 2
+    },
+    {
+      "platform": "uci/c64",
+      "id": "conference",
+      "title": "Conference",
+      "description": "Page through the demonstration. Try the optional REU cache after the first run.",
+      "cgi": "c64/ultimate/conference.cgi",
+      "prg": "ultimate/CONFERENCE.PRG",
+      "zip": "ultimate/PETSGI-0.008-Ultimate.zip",
+      "menu_key": 3
+    },
+    {
+      "platform": "uci/c64",
+      "id": "santa",
+      "title": "Santa’s Good List",
+      "description": "Read, add or edit a fictional letter. Check it twice and visit the workshop.",
+      "cgi": "c64/ultimate/santa.cgi",
+      "prg": "ultimate/SANTA.PRG",
+      "zip": "ultimate/PETSGI-0.008-Ultimate.zip",
+      "menu_key": 4,
+      "view": "santa"
+    },
+    {
+      "platform": "uci/c64",
+      "id": "guestbook",
+      "title": "Christmas Guestbook",
+      "description": "Read the shared greetings or sign with a public nickname.",
+      "cgi": "c64/ultimate/guestbook.cgi",
+      "prg": "ultimate/GUESTBOOK.PRG",
+      "zip": "ultimate/PETSGI-0.008-Ultimate.zip",
+      "menu_key": 5,
+      "view": "guestbook"
+    },
+    {
+      "platform": "uci/c64",
+      "id": "diagnostics",
+      "title": "Network diagnostics",
+      "description": "Check the Command Interface and time TCP transfers.",
+      "cgi": "c64/ultimate/diagnostics.cgi",
+      "prg": "ultimate/UCIDIAG.PRG",
+      "zip": "ultimate/PETSGI-0.008-Ultimate.zip",
+      "menu_key": 6
     }
   ],
   "legacy": [

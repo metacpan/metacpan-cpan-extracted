@@ -2,6 +2,8 @@ package WWW::MailboxOrg::Entity::Domain;
 
 # ABSTRACT: Domain entity object
 
+our $VERSION = '0.101';
+
 use Moo;
 
 has _client => (
@@ -59,7 +61,7 @@ WWW::MailboxOrg::Entity::Domain - Domain entity object
 
 =head1 VERSION
 
-version 0.100
+version 0.101
 
 =head2 domain
 
@@ -87,7 +89,7 @@ L<WWW::MailboxOrg>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-www-mailboxorg/issues>.
 
 =head2 IRC

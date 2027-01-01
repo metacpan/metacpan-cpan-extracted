@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Upsert;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 =pod
 
@@ -15,7 +15,7 @@ DBIx::QuickORM::Manual::Upsert - Writing rows by a unique key, by example.
 =head1 DESCRIPTION
 
 C<upsert()> inserts a row, or updates the stored row that has the same values
-for a unique key. C<upsert_many()> does the same for many rows.
+for a unique key. C<upsert_many()> writes many rows this way in one call.
 C<find_or_insert()> inserts a row, or returns the stored row unchanged.
 
 See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
@@ -44,7 +44,7 @@ The C<by> option lists the fields of the primary key or of one unique key. The d
 
 =item 2.
 
-C<upsert()> returns the stored row, and reads it back in void context too. The exception is an C<update> that sets a primary key field with C<sql()>. That is allowed only in void context or with C<< void => 1 >>. The row is then not read back, and row objects you already fetched from the table are no longer canonical.
+C<upsert()> returns the stored row, and reads it back in void context too. On MySQL and MariaDB, it does not read the row back in void context if C<by> is an integer primary key (L<DBIx::QuickORM::Manual::ReadBack/VOID INSERTS>).
 
 =item 3.
 
@@ -57,6 +57,8 @@ Nothing reports whether the row was inserted or updated.
 Use the C<update> option to choose what changes when a row with the C<by>
 values already exists. By default every given field changes, except the C<by>
 fields and the primary key.
+
+    use DBIx::QuickORM::Value qw/sql/;
 
     my $id = $orm->insert(posts => {user_id => $ann->field('id'), title => 'Hello'})->field('id');
 
@@ -83,13 +85,13 @@ In C<sql()>, qualify a field with the table name to read the stored value. Postg
 
 The C<update> option cannot change a C<by> field, since the row is read back by those values.
 
+=item 3.
+
+If C<update> sets a primary key field with C<sql()>, the ORM cannot read the row back. It allows that only in void context or with C<< void => 1 >>. Row objects that you already fetched from the table are then no longer canonical.
+
 =back
 
 =head1 FIND OR INSERT
-
-C<find_or_insert()> keeps the stored row as it is. C<upsert()> with
-C<< update => [] >> also leaves it unchanged, and writes with one C<INSERT>
-where the database allows it.
 
     # the stored row keeps the name Ann C
     my $found = $orm->find_or_insert(users => {email => 'ann@example.com', name => 'Someone'}, by => ['email']);
@@ -97,13 +99,32 @@ where the database allows it.
     # the same result
     my $kept = $orm->upsert(users => {email => 'ann@example.com', name => 'Someone'}, by => ['email'], update => []);
 
+Both calls insert a new row, or return the stored row unchanged. The faster
+one depends on your rows:
+
+=over 4
+
+=item * Most of the rows exist already
+
+Use C<find_or_insert()>. It reads the row first, so a stored row takes one statement. A new row takes four or five, because the ORM then inserts it in a transaction.
+
+=item * Most of the rows are new
+
+On PostgreSQL 9.5 and later, SQLite, and DuckDB, use C<upsert()> with C<< update => [] >>. It sends the C<INSERT> first, so a new row takes one statement, and a stored row takes two. The same is true of the C<MERGE> on SQL Server, unless you give a value for an identity field. On other databases, C<upsert()> opens a transaction for every row. It then saves at most one statement compared with C<find_or_insert()>, and on some databases it takes more.
+
+=back
+
 B<NOTES:>
 
 =over 4
 
 =item 1.
 
-Another session can delete the stored row after C<< update => [] >> leaves it unchanged and before C<upsert()> reads it back. On PostgreSQL, SQLite and DuckDB, C<upsert()> then croaks, and nothing was written to the table. On PostgreSQL and SQLite, a C<BEFORE INSERT> trigger runs even though the insert is skipped, so it may have written to other tables. Pass C<< retry => $count >> to send the C<INSERT> again, up to C<$count> more times. For more details see L<DBIx::QuickORM/upsert>.
+On PostgreSQL 9.5 and later, MySQL, MariaDB, and DuckDB, and on SQLite tables with C<AUTOINCREMENT>, an C<upsert()> that finds a stored row uses up a generated key if it sends the C<INSERT> first (L</HOW EACH DATABASE RUNS AN UPSERT>). Some numbers are then missing from the keys of the new rows. C<find_or_insert()> uses up a key only when it sends an C<INSERT>.
+
+=item 2.
+
+If another session may insert or delete the row at the same time, see L</CONCURRENT UPSERTS> and L</WHEN THE STORED ROW DISAPPEARS>.
 
 =back
 
@@ -150,16 +171,46 @@ With C<< count => 1 >> or C<< void => 1 >>, or in void context, no rows are retu
 
 =back
 
-=head1 HOW EACH DATABASE RUNS AN UPSERT
+=head1 CONCURRENT UPSERTS
 
-On PostgreSQL 9.5 and later, SQLite 3.24 and later, and DuckDB, C<upsert()> sends
-C<INSERT ... ON CONFLICT>. On MySQL and MariaDB it sends
-C<INSERT ... ON DUPLICATE KEY UPDATE>. Elsewhere it reads the row first, then
-updates or inserts it in a transaction. The read locks the row with
-C<SELECT ... FOR UPDATE>, or on SQL Server with a table hint. On DuckDB,
-SQLite, Firebird, and Exasol the read takes no lock. If another session
-inserts the row first, the insert fails, and the row is read again, then
-updated or returned as it is. The result is the same either way.
+Another session may insert the same row at the same time. At C<read committed>,
+C<upsert()>, C<upsert_many()>, and C<find_or_insert()> then find that row, and
+update it or return it. C<read committed> is the ORM's default level on every
+database that has isolation levels.
+
+At a stricter level, your transaction does not see a row that another session
+inserted after the transaction began, so the call may die. At such a level, use
+C<upsert()> or C<upsert_many()>, and let C<txn()> run the block again:
+
+    my $fay = $orm->txn(
+        isolation => 'repeatable read',
+        retry     => 3,
+        sub { $orm->upsert(users => {email => 'fay@example.com', name => 'Fay'}, by => ['email']) },
+    );
+
+The C<retry> option of C<txn()> runs the block again after a serialization
+failure, but not after a unique key error. So whether it helps depends on the
+call and the database:
+
+=over 4
+
+=item * C<find_or_insert()>
+
+The error is the unique key error, so C<retry> does not help. Use C<upsert()> with C<< update => [] >> instead.
+
+=item * C<upsert()> and C<upsert_many()> on PostgreSQL 9.5 and later, MariaDB, and SQL Server
+
+The error is a serialization failure, so C<retry> works. On MariaDB it is error 1020, and you get it only when the C<innodb_snapshot_isolation> setting is on, as it is by default from 11.6.2. On SQL Server you can get the failure at C<snapshot>.
+
+=item * C<upsert()> and C<upsert_many()> on MySQL, and on MariaDB with that setting off
+
+They work without a retry. They read the row back with C<SELECT ... FOR UPDATE>, which sees the new row.
+
+=item * C<upsert()> and C<upsert_many()> on PostgreSQL before 9.5, on Oracle at C<serializable>, and on Firebird at C<repeatable read>
+
+The error is the unique key error, so C<retry> does not help. Run these calls at C<read committed>.
+
+=back
 
 B<NOTES:>
 
@@ -167,39 +218,120 @@ B<NOTES:>
 
 =item 1.
 
-C<ON DUPLICATE KEY UPDATE> fires on a conflict with any unique key. So on MySQL and MariaDB, C<upsert()> reads the row first, then updates or inserts it, whenever a unique key other than C<by>, the primary key included, could also match a stored row. A key cannot match when one of its fields is given as undef, is generated by the ORM, or is a left-out C<AUTO_INCREMENT> field. If that other key then conflicts, C<upsert()> croaks with a unique violation and changes no other row.
+On SQL Server, two sessions that insert new rows at the same time can deadlock, even if their keys differ. This can happen with C<upsert_many()>, or with several C<upsert()> calls in one transaction, and not with a single C<upsert()> on its own. One session then dies with a serialization failure. Put the calls in a C<txn()> with C<retry>.
 
 =item 2.
 
-DuckDB raises a foreign key error for C<ON CONFLICT DO UPDATE> on a table that is referenced by a foreign key in another table, even when no key field changes. So on DuckDB, an upsert into such a table that changes fields reads the row first, then updates or inserts it. DuckDB also refuses C<UPDATE ... RETURNING> on such a table, so the updated row is read back with a second query.
+On SQL Server at C<serializable>, C<upsert()> and C<upsert_many()> work. They lock the key's range, so the other session's insert waits for your transaction.
 
 =item 3.
 
-On MySQL and MariaDB, C<< update => [] >> behaves like a plain C<INSERT> on a data error. It is never written as C<INSERT IGNORE>, which turns data errors into warnings.
+Firebird at C<serializable> reserves each table that your transaction reads (C<snapshot_table_stability>). After the first read of the table, the other session's insert waits, and the upsert works. A row that was committed after your transaction began but before that read stays hidden, and the upsert dies with the unique key error.
 
 =item 4.
 
-In a C<REPEATABLE READ> transaction, a C<SERIALIZABLE> one on PostgreSQL or Oracle, or a C<SNAPSHOT> one on SQL Server, a row that another session inserted after the transaction began can be hidden from C<upsert()>, C<upsert_many()>, and C<find_or_insert()>. The call may then die with one of these errors:
-
-=over 4
-
-=item * A serialization failure, on PostgreSQL 9.5 and later. On SQL Server at C<SNAPSHOT>, C<upsert()> and C<upsert_many()> die with this error when reading the row again after the failed insert.
-
-=item * Error 1020 at C<REPEATABLE READ>, on MariaDB when the C<innodb_snapshot_isolation> setting is on, which it is by default from 11.6.2.
-
-=item * The unique key error from the insert. You get this error on Oracle at C<SERIALIZABLE> and on Firebird at C<REPEATABLE READ>. On SQL Server at C<SNAPSHOT>, you get it only from C<find_or_insert()>.
-
-=back
-
-On MySQL and Percona, C<upsert()> and C<upsert_many()> find the row and update it, since they read it back with C<SELECT ... FOR UPDATE>. On SQL Server at C<SERIALIZABLE>, the locked read also locks the key's range. The other session's insert waits for the transaction, and the upsert writes the row as usual. Once the transaction has read the table, Firebird at C<SERIALIZABLE> behaves the same way, since C<snapshot_table_stability> reserves the tables the transaction reads. A row committed after the transaction began but before that first read stays hidden, and the insert dies with the unique key error.
-
-On Oracle at C<SERIALIZABLE>, if another session changed the row after the transaction began, the read cannot lock it. The call dies with a serialization failure, ORA-08177.
-
-C<< txn(retry => $n) >> runs the block again after a serialization failure or error 1020. It does not retry the unique key error. If other sessions may insert the same rows at the same time, run the upserts at C<READ COMMITTED>, the ORM's default isolation level on every database that has levels.
+On Oracle at C<serializable>, if another session changed the stored row after your transaction began, the upsert cannot lock it. It dies with a serialization failure, ORA-08177, so C<retry> works.
 
 =item 5.
 
-On Exasol, if two sessions upsert the same row at once, one of them can die with a transaction collision. That is a serialization failure, so C<< txn(retry => $n) >> runs the block again.
+On Exasol, every transaction is serializable. Two sessions can upsert the same row at once, and one waits for the other. But if your transaction reads the table before the upsert, it can die with a transaction collision. That is a serialization failure, so C<retry> works. Use a high number, such as C<< retry => 40 >>, because a transaction can collide many times in a row. C<find_or_insert()> also reads the table first.
+
+=item 6.
+
+On SQLite with a WAL journal, the call dies if your transaction read the database before the other session wrote to it. The error says that the database is locked, and C<retry> works.
+
+=back
+
+=head1 WHEN THE STORED ROW DISAPPEARS
+
+With C<< update => [] >>, C<upsert()> leaves a stored row unchanged. The same is
+true if you do not pass C<update>, and every field you give is a C<by> field or
+a primary key field. If another session then deletes the row before C<upsert()>
+reads it, the call croaks, and nothing was written to the table. Pass C<retry> to
+C<upsert()> to send the C<INSERT> again, here up to two more times:
+
+    my $row = $orm->upsert(
+        users  => {email => 'ann@example.com', name => 'Ann'},
+        by     => ['email'],
+        update => [],
+        retry  => 2,
+    );
+
+If the row is still missing after the last try, C<upsert()> croaks.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The call can croak like this only on PostgreSQL, SQLite, DuckDB, and SQL Server. On other databases, C<retry> has no effect.
+
+=item 2.
+
+On PostgreSQL and SQLite, a C<BEFORE INSERT> row trigger fires on every try, even when the C<INSERT> skips the row. The trigger may then write to other tables, although the call croaks. Each try may also use up a sequence value, such as the next key of a C<SERIAL> column.
+
+=item 3.
+
+On PostgreSQL and SQLite, C<upsert()> also croaks if a trigger skips the insert, such as a SQLite trigger that calls C<RAISE(IGNORE)>. The ORM cannot tell this apart from a deleted row. With C<retry>, the trigger runs again on every try.
+
+=item 4.
+
+When a conflict changes fields, as it does by default, C<retry> does not apply. If a trigger skips the insert of a new row, C<upsert()> croaks. If the row already exists, the trigger skips the update too, and C<upsert()> returns the stored row unchanged.
+
+=back
+
+=head1 HOW EACH DATABASE RUNS AN UPSERT
+
+=over 4
+
+=item * PostgreSQL 9.5 and later, SQLite, and DuckDB - C<upsert()> sends C<INSERT ... ON CONFLICT>.
+
+=item * MySQL and MariaDB - C<upsert()> sends C<INSERT ... ON DUPLICATE KEY UPDATE>.
+
+=item * SQL Server and Exasol - C<upsert()> sends C<MERGE>.
+
+=item * Every other database, and older PostgreSQL - C<upsert()> opens a transaction, reads the row, then updates or inserts it.
+
+=back
+
+The result is the same on every database. When C<upsert()> reads the row first,
+it locks the row with C<SELECT ... FOR UPDATE>, or on SQL Server with a table
+hint. On DuckDB, SQLite, and Firebird the read takes no lock. If another
+session inserts the row first, the insert fails, and the row is read again, then
+updated or returned as it is.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<ON DUPLICATE KEY UPDATE> fires on a conflict with any unique key. So on MySQL and MariaDB, C<upsert()> reads the row first, then updates or inserts it, whenever a unique key other than C<by>, the primary key included, could also match a stored row. A key cannot match when one of its fields is given as undef, is generated by the ORM, or is a left-out C<AUTO_INCREMENT> field. C<upsert()> also reads the row first when the table has a unique index over a column prefix, such as C<UNIQUE (url(100))>, or over an expression. If that other key then conflicts, C<upsert()> croaks with a unique violation and changes no other row.
+
+=item 2.
+
+DuckDB can raise a foreign key error for C<ON CONFLICT DO UPDATE> on a table that is referenced by a foreign key, in another table or in the table itself. It can raise the error even when no key field changes. So on DuckDB, an upsert into such a table that changes fields reads the row first, then updates or inserts it. DuckDB also refuses C<UPDATE ... RETURNING> on such a table, so the updated row is read back with a second query.
+
+=item 3.
+
+On a view, C<upsert()> reads the row first on every database.
+
+=item 4.
+
+On SQL Server, C<upsert()> also reads the row first if the table has an enabled trigger, or if you give a value for an identity field, such as C<id>. SQL Server refuses that value in a C<MERGE>.
+
+=item 5.
+
+On SQL Server and Exasol, C<upsert()> reads the row first if a value to insert is C<sql()>. C<upsert_many()> then writes all rows one at a time. C<sql()> in C<update> does not change how the row is written.
+
+=item 6.
+
+SQL Server compares text without regard to case by default. C<upsert_many()> dies there if the C<by> values of two rows differ only in case.
+
+=item 7.
+
+On MySQL and MariaDB, C<< update => [] >> behaves like a plain C<INSERT> on a data error. It is never written as C<INSERT IGNORE>, which turns data errors into warnings.
 
 =back
 
@@ -210,10 +342,10 @@ found by its C<by> values (L<DBIx::QuickORM::Manual::ReadBack/UPSERT()>).
 
     my $row = $orm->upsert(users => {email => 'eve@example.com', name => 'Eve'}, by => ['email'], read_back => 'txn');
 
-If the row was written but the read-back finds no row by the C<by> values,
-such as when a trigger changes a C<by> field, the row comes back with
-C<was_deleted()> true. It holds the values you gave. C<upsert_many()> does
-the same for each such row.
+The read-back may find no row by the C<by> values, for example because a
+trigger changed a C<by> field. You then get a row that holds the values you
+gave, and C<was_deleted()> on it returns true. C<upsert_many()> returns such a
+row for each row that it cannot read back.
 
 =head1 SOURCE
 

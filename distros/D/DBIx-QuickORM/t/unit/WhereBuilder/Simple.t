@@ -6,9 +6,9 @@ use DBIx::QuickORM::Dialect::MariaDB;
 use DBIx::QuickORM::Dialect::MySQL;
 use DBIx::QuickORM::Dialect::PostgreSQL;
 use DBIx::QuickORM::Dialect::SQLite;
+use DBIx::QuickORM::SQLBuilder::SQLAbstract;
 use DBIx::QuickORM::Value qw/sql raw/;
 use DBIx::QuickORM::WhereBuilder::Simple;
-use DBIx::QuickORM::WhereBuilder::SQLAbstract;
 
 my $B = 'DBIx::QuickORM::WhereBuilder::Simple';
 
@@ -41,7 +41,7 @@ subtest accepts => sub {
 subtest equivalent_to_sql_abstract => sub {
     my @keys   = ('id', 'name', 'users.email', 'x9');
     my @values = (1,    0, '', 'bob', '3.5', undef);
-    my $SA     = 'DBIx::QuickORM::WhereBuilder::SQLAbstract';
+    my $SA     = sub { my ($sql, @binds) = DBIx::QuickORM::SQLBuilder::SQLAbstract->new->sqla($_[0])->where($_[1]); [$sql =~ s/^ WHERE //r, \@binds] };
 
     my @shapes = ({});
     for my $n (1 .. @keys) {
@@ -57,7 +57,7 @@ subtest equivalent_to_sql_abstract => sub {
         for my $where (@shapes) {
             my $shape = join ', ' => map { "$_ => " . ($where->{$_} // 'undef') } sort keys %$where;
             ok($B->can_build_where($where), "Simple takes {$shape}");
-            is([$B->build_where($where, undef, $dialect)], [$SA->build_where($where, undef, $dialect)], "$dialect: {$shape} matches SQL::Abstract");
+            is([$B->build_where($where, undef, $dialect)], $SA->($dialect, $where), "$dialect: {$shape} matches SQL::Abstract");
         }
     }
 };

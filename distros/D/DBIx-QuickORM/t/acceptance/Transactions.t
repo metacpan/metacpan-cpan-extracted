@@ -119,6 +119,26 @@ do_for_all_dbs {
         ok($canon->($kept), "and so does the root commit");
     };
 
+    subtest read_in_an_inner_savepoint => sub {
+        skip_all "the backend has no savepoints" unless $savepoints;
+
+        my $outer = $orm->txn;
+        my $old   = $orm->insert(t => {id => 22, name => 'old'});
+
+        my $sp  = $orm->txn;
+        my $new = $orm->update_row('t', $old, {name => 'new'});
+
+        my $inner = $orm->txn;
+        ref_is($orm->handle('t')->where({id => 22})->only, $new, "An inner savepoint reads the row its parent updated");
+        $inner->rollback;
+        ok(!$canon->($old), "Rolling the inner savepoint back does not make the data from before the update canon");
+        is($orm->find(t => 22), {id => 22, name => 'new'}, "and find gives the row as the database has it");
+
+        $sp->rollback;
+        ok($canon->($old), "Rolling the update back does");
+        $outer->rollback;
+    };
+
     subtest no_savepoints => sub {
         skip_all "the backend has savepoints" if $savepoints;
 
@@ -201,7 +221,8 @@ do_for_all_dbs {
             my $sql = 0;
             my @warnings;
             local $SIG{__WARN__} = sub { push @warnings => @_ };
-            my $mock   = mock 'DBI::db' => (before => [do => sub { $sql++ }, prepare => sub { $sql++ }]);
+            my $mock = mock 'DBI::db';
+            $mock->before($_ => sub { $sql++ }) for qw/do prepare prepare_cached/;    # before() takes one method per call
             my $commit = (dies { $txn->commit }) // '';
             undef $txn;
 
@@ -215,6 +236,42 @@ do_for_all_dbs {
         is($name_of->(50), 'parent', "with its write");
         $txn->commit;
         is($name_of->(50), 'parent', "and commits");
+    };
+
+    subtest forked_child_leaves_a_block => sub {
+        my $parent = $$;
+        my $id     = 51;
+        for my $how ('dies', 'returns', 'dies with a retriable error') {
+            my ($sql, $runs, $mock, @warnings) = (0, 0);
+            my $status;
+            my $ok = eval {
+                my $block = sub {
+                    $runs++;
+                    $orm->insert(t => {id => $id, name => 'parent'});
+                    my $pid = fork // die "Could not fork: $!";
+                    if ($pid) {
+                        waitpid($pid, 0);
+                        return $status = $?;
+                    }
+                    $SIG{__WARN__} = sub { push @warnings => @_ };
+                    $mock = mock 'DBI::db';
+                    $mock->before($_ => sub { $sql++ }) for qw/do prepare prepare_cached/;
+                    die "the child failed\n"                                                                    if $how eq 'dies';
+                    die DBIx::QuickORM::Exception::DB->new(kind => 'deadlock', message => "the child failed\n") if $how ne 'returns';
+                };
+                $orm->txn(retry => 1, $block);
+                1;
+            };
+            my $err = $@;
+            unless ($$ == $parent) {
+                my $want = $how eq 'returns' ? qr/^Cannot commit the transaction opened at .* from process $$, because process $parent opened it/ : qr/^the child failed$/;
+                POSIX::_exit(!$ok && $err =~ $want && !$sql && $runs == 1 && !@warnings ? 0 : 1);
+            }
+            is($status,         0,        "A forked child that $how in a txn() block gets the error, sends no SQL, and does not run the block again");
+            is($name_of->($id), 'parent', "so the parent's transaction commits");
+            is($ok,             1,        "without an error");
+            $id++;
+        }
     };
 
     subtest canon_boundary => sub {
@@ -396,7 +453,7 @@ do_for_all_dbs {
             my ($o, @args) = @_;
             my @sql;
             my $h = $o->connection->dbh;
-            local $h->{Callbacks} = {prepare => sub { push @sql => $_[1]; return }};
+            local $h->{Callbacks} = {prepare_cached => sub { push @sql => $_[1]; return }};
             $o->txn(sub { 1 }, @args);
             pop @sql;    # COMMIT
             return \@sql;
@@ -429,9 +486,12 @@ do_for_all_dbs {
 
         my @rc  = $family eq 'PostgreSQL' ? ('BEGIN ISOLATION LEVEL READ COMMITTED') : ('SET TRANSACTION ISOLATION LEVEL READ COMMITTED', 'BEGIN');
         my @ser = $family eq 'PostgreSQL' ? ('BEGIN ISOLATION LEVEL SERIALIZABLE')   : ('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE',   'BEGIN');
+        # The MySQL family's sessions get the ORM's level on connecting, so only a level named in the call is stated.
+        my $default = sub { $family eq 'PostgreSQL' ? [@_] : ['BEGIN'] };
         if ($family ne 'PostgreSQL') {
             my $single = DBIx::QuickORM->new(dbh => $db->connect);
-            is($begins->($single), [@rc], "The MySQL family sends the level and BEGIN in two calls");
+            is($begins->($single),                                ['BEGIN'], "The MySQL family sends BEGIN alone at the session's level");
+            is($begins->($single, isolation => 'read committed'), [@rc],     "and sends a level that the call names in a statement of its own, the ORM's level too");
             my $mock = mock ref($conn->dialect) => (override => [begin_sql => sub { ('SET TRANSACTION ISOLATION LEVEL BOGUS', 'BEGIN') }]);
             ok(
                 dies {
@@ -463,11 +523,11 @@ do_for_all_dbs {
             undef $mock;
             is(scalar $dbh->selectrow_array('SELECT 42'), 42, "The next statement is in sync");
         }
-        is($begins->($orm),                              \@rc,  "Every root transaction states read committed by default");
+        is($begins->($orm),                              $default->(@rc), "A root transaction runs at read committed by default");
         is($begins->($orm, isolation => 'Serializable'), \@ser, "A level given in any case is stated instead");
 
         my $strict = DBIx::QuickORM->new(dbh => $db->connect, isolation => 'serializable');
-        is($begins->($strict), \@ser, "An ORM default is stated for every root transaction");
+        is($begins->($strict), $default->(@ser), "An ORM default is used for every root transaction");
         is($begins->($strict, isolation => 'read committed'), \@rc,      "unless the call names a level");
         is($begins->($strict, isolation => 'server'),         ['BEGIN'], "or 'server'");
 
@@ -564,10 +624,8 @@ do_for_all_dbs {
         is($tries, 3, "after the last retry");
 
         {
-            my $do    = \&DBIx::QuickORM::Connection::do;
             my $begun = 0;
-            no warnings 'redefine';
-            local *DBIx::QuickORM::Connection::do = sub { $fail->('deadlock') if $_[1] =~ m/^BEGIN/ && !$begun++; goto &$do };
+            my $mock  = mock 'DBIx::QuickORM::Dialect' => (around => [begin_root => sub { my $orig = shift; $fail->('deadlock') unless $begun++; $orig->(@_) }]);
             $tries = 0;
             is($orm->txn(sub { ++$tries }, retry => 1), 1, "A retriable error opening the transaction is retried too");
             is($begun,                                  2, "with a new BEGIN");
@@ -773,6 +831,19 @@ do_for_all_dbs {
         });
         undef $race;
         is($name_of->(209), 'goes on', "and the transaction goes on and commits");
+    };
+
+    subtest two_orms_on_one_handle => sub {
+        my %orm = (first => $orm, second => DBIx::QuickORM->new(dbh => $dbh, row_class => undef));
+        for my $which (qw/first second first/) {
+            my $err = dies {
+                $orm{$which}->txn(sub {
+                    eval { $orm{$which}->insert(t => {id => 200, name => 'dup'}) };
+                    1;
+                });
+            };
+            like($err, qr/^The transaction opened at \Q$FILE\E line \d+ was rolled back instead of committed/, "The $which ORM notices a failed statement");
+        }
     };
 
     subtest retry_real_conflict => sub {

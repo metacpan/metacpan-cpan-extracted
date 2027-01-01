@@ -22,7 +22,7 @@ use File::Temp;
 
 use Role::Tiny;
 
-our $VERSION = '2.6.7';
+our $VERSION = '2.6.8';
 
 ########################################################################
 sub cmd_import {

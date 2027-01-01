@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::MoneyTypes;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 1;
 
@@ -110,7 +110,20 @@ number of the smallest unit, such as cents.
 
     1;
 
-Example of using it:
+This example uses a table that is not in the documentation schemas:
+
+=for highlighter language=sql
+
+    CREATE TABLE invoices (
+        id       integer          PRIMARY KEY,
+        total    decimal(19,4)
+    );
+
+On SQLite and DuckDB, use the column type C<text> for C<total>. There,
+C<My::Type::Money> croaks for a decimal column
+(L</"AMOUNTS READ FROM THE DATABASE">).
+
+=for highlighter language=perl
 
     my $orm = DBIx::QuickORM->new(
         credentials => {

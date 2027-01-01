@@ -38,6 +38,7 @@ subtest source => sub {
     my $records = $two->field_records;
     ref_is($records->{'boss.name'}, $map->table_ref('people')->{fields}->{name}, "field_records by component.field");
     ref_is($records->{qorm_1_2},    $records->{'boss.name'},                     "and by label");
+    is($two->_row_names->{qorm_1_2}, 'boss.name', "_row_names maps a label to the key used in the fetched rows");
 };
 
 subtest select_fields => sub {
@@ -46,24 +47,22 @@ subtest select_fields => sub {
     is($all->select_fields(['pets.name']),      {qorm_2_0 => 'pets.name', qorm_0_1 => 'p.id', qorm_1_1 => 'boss.id'},                       "a component without a primary key adds none");
     is($two->select_fields({n => 'boss.name'}), {n => 'boss.name'},                                                                         "Computed fields as they are");
 
-    like(dies { $two->select_fields(['name']) },      qr/^A join names fields as component\.field, and 'name' is not a field of a component/, "A plain name croaks");
+    like(dies { $two->select_fields(['name']) },      qr/^A join names fields as component\.field, and 'name' is not a field of a component\. The components: p, boss at/, "A plain name croaks");
     like(dies { $two->select_fields({n => 'name'}) }, qr/'name' is not a field of a component/,                                           "in computed fields too");
     like(dies { $two->select_fields(['x.name']) },    qr/'x\.name' is not a field of a component/,                                        "and so does an unknown component");
 };
 
 subtest croaks => sub {
-    like(dies { $two->extend(inner => 'people', as => 'boss', link => {id => 'boss_id'}) }, qr/^The join already has a component named 'boss'/, "A taken name croaks");
-    like(dies { $two->extend(inner => 'people', as => 'x', from => 'y', link => {}) },      qr/^The join has no component named 'y'/,           "An unknown from croaks");
-    like(dies { $two->extend(inner => 'people', as => 'x', from => 'x', link => {}) },      qr/^The join has no component named 'x'/,           "A from naming the component itself croaks");
-    like(dies { $two->extend(right => 'people') },                                          qr/^A join is 'inner' or 'left'/,                   "Only inner and left joins");
-    like(dies { $two->component_table('nope') },                                            qr/^The join has no component named 'nope'/,        "component_table croaks for an unknown name");
-    like(dies { $two->results($orm, [], 1, row_class => 'DBIx::QuickORM::Row') },           qr/^A join handle's row_class can only be undef/,   "results croaks for a row class");
+    like(dies { $two->extend(inner => 'people', as => 'boss', link => {id => 'boss_id'}) }, qr/^The join already has a component named 'boss'\. Give this one another name with 'as'/, "A taken name croaks");
+    like(dies { $two->extend(inner => 'nope', link => {}) }, qr/^The table 'nope' is not in the database map/, "An unknown table croaks");
+    like(dies { $two->component_table('nope') },                                            qr/^The join has no component named 'nope'\. Its components: p, boss at/,                  "component_table croaks for an unknown name");
+    like(dies { $two->results($orm, [], 1, row_class => 'DBIx::QuickORM::Row') },           qr/^A join handle's row_class can only be undef/,                                          "results croaks for a row class");
 };
 
 subtest results => sub {
     my $raw = [
-        {qorm_0_1 => 1, qorm_0_2 => 'al', qorm_1_1 => undef, qorm_1_2 => undef, qorm_2_0 => 'rex', qorm_2_1 => 1},
-        {qorm_0_1 => 1, qorm_0_2 => 'al', qorm_1_1 => undef, qorm_1_2 => undef, qorm_2_0 => 'tom', qorm_2_1 => 1},
+        {'p.id' => 1, 'p.name' => 'al', 'boss.id' => undef, 'boss.name' => undef, 'pets.name' => 'rex', 'pets.owner_id' => 1},
+        {'p.id' => 1, 'p.name' => 'al', 'boss.id' => undef, 'boss.name' => undef, 'pets.name' => 'tom', 'pets.owner_id' => 1},
     ];
     my ($rows, $build) = $all->results($orm, $raw, 1);
     my ($one,  $two)   = map { $build->($_) } @$rows;
@@ -77,7 +76,8 @@ subtest results => sub {
     is($one->data->{'pets.name'}, 'rex',                          "data is keyed component.field");
 
     my ($raw_rows, $raw_build) = $all->results($orm, $raw, 1, row_class => undef);
-    is($raw_build->($raw_rows->[0]), $one->data, "row_class undef builds each row's data");
+    is($raw_build, undef, "row_class undef builds nothing");
+    ref_is($raw_rows->[0], $raw->[0], "each row is its data as fetched");
 
     $orm->clear_cache;
     my ($kept, $kept_build) = $all->results($orm, $raw, 0);

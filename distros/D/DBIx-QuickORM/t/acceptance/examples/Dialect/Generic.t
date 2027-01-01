@@ -40,6 +40,34 @@ use DBIx::QuickORM::Test qw/do_for_all_dbs/;
     my $user_dates = DBIx::QuickORM::Dialect::Generic->new(datetime => 'DateTime::Format::Pg');
     my ($parser, $formatter) = $user_dates->datetime_format;    # ('DateTime::Format::Pg', 'DateTime::Format::Pg')
     is([$parser, $formatter], ['DateTime::Format::Pg', 'DateTime::Format::Pg'], "datetime_format");
+
+    my $limits = $db2->supports_limit;                          # 1
+    is($limits, 1, "supports_limit");
+
+    {
+        my $nested = $db2->supports_savepoints;                 # 0
+        is($nested, 0, "supports_savepoints");
+    }
+
+    {
+        my @sql = $db2->release_savepoint_sql('one');           # ()
+        is(\@sql, [], "release_savepoint_sql");
+    }
+
+    my $insert = $db2->supports_returning_insert;               # 1
+    my $update = $db2->supports_returning_update;               # 0
+    is([$insert, $update], [1, 0], "supports_returning_insert and supports_returning_update");
+
+    {
+        my $plain = DBIx::QuickORM::Dialect::Generic->new(returning => 1);
+        my $sql   = $plain->returning_write_sql('insert', 'INSERT INTO "tags" ("name")', ' VALUES (?)', ['id']);
+        # 'INSERT INTO "tags" ("name") VALUES (?) RETURNING "id"'
+
+        is($sql, 'INSERT INTO "tags" ("name") VALUES (?) RETURNING "id"', "returning_write_sql without a sub");
+    }
+
+    my $ok = eval { $db2->create_table_sql(users => {}); 1 };    # croaks with the reason
+    like([$ok, $@], [undef, qr/cannot create tables or views/], "create_table_sql croaks");
 }
 
 do_for_all_dbs {
@@ -72,6 +100,21 @@ do_for_all_dbs {
     my $tables = $dialect->scan($dbh);
     my $pk     = $tables->{users}->{pk};    # ['id']
     is($pk, ['id'], "scan");
+
+    my $schema = $dialect->namespace($dbh);    # 'public' on PostgreSQL
+    is($schema, 'public', "namespace");
+
+    my $key = $dialect->scan_cache_key($dbh, $dialect->namespace($dbh));
+    like($key, qr/^\QDBIx::QuickORM::Dialect::Generic\E\0.*\0public\z/s, "scan_cache_key");
+
+    $orm->insert(users => {name => 'Bob'});
+    my $sth = $dbh->prepare(q{UPDATE users SET name = 'Cid'});
+    $sth->execute;
+    my $count = $dialect->write_count($sth);    # 2, if the table has two users
+    is($count, 2, "write_count");
+
+    my $id = $dialect->last_insert_id($dbh, 'users', 'id');    # the key of the row inserted last
+    is($id, 2, "last_insert_id");
 };
 
 done_testing;

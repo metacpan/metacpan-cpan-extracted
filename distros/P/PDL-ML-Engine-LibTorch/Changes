@@ -2,6 +2,11 @@ Revision history for PDL-ML-Engine-LibTorch
 
 {{$NEXT}}
 
+0.019  2026-12-31
+    - Implement mini-batching for batch_size in PDL::ML::Engine::LibTorch::Trainer::fit() and croak on unimplemented lora_rank.
+    - Allow cross-device checkpoint loading via load($path, device => 'cpu') and new(device => 'cpu')->load_checkpoint($path).
+    - Call check_badflag() before rejecting BAD inputs in PDL::ML::Engine::LibTorch::Trainer.
+
 0.018  2026-12-30
     - Add set_lr($lr) to PDL::ML::Engine::LibTorch::AdamW (Perl, XS, and C++ bridge) for in-place LR scheduling without resetting moment buffers.
     - Add PDL::ML::Engine::LibTorch::Trainer implementing both Test::PDL::ML::is_trainer_compliant and is_estimator_compliant, with device selection (cpu/cuda/mps), fail-closed BAD input guards, self-contained JSON checkpoints, and PDL::ML::Tune cross_validate support (t/trainer.t).

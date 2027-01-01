@@ -2,12 +2,16 @@ package DBIx::QuickORM::Process::InstallAccessors;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak/;
 use mro ();
 
 use DBIx::QuickORM::Util qw/croak_at rethrow_at/;
+
+# Names an accessor, so that stack traces and debug mode show it. Without Sub::Util, as before Perl 5.22, they show
+# __ANON__ instead.
+my $NAME = eval { require Sub::Util; \&Sub::Util::set_subname } || sub { $_[1] };
 
 use Object::HashBase qw{
     <map
@@ -19,6 +23,7 @@ use Object::HashBase qw{
     +explicit
     +fk_names
     +planned
+    +reverse_links
 };
 
 =pod
@@ -47,9 +52,9 @@ Returns the finished L<DBIx::QuickORM::Map>.
 
 Returns the classes to install accessors on, as
 C<< {$class => {table => $table, generate => $bool}} >>. With a true
-C<generate>, the class gets an accessor for each field and single-field
-foreign key of its table, and for each single-field foreign key of any table
-that points at it.
+C<generate>, the class gets an accessor for each field and each single-field
+foreign key of its table. It also gets an accessor for each single-field
+foreign key that references its table.
 
 =item \%tables = $install->absent
 
@@ -113,16 +118,14 @@ sub install {
         next unless $spec->{generate};
 
         $self->_field_names($spec->{table});
-        $self->_link_names(grep { !$self->{+EXPLICIT}->{$_->[3]} } $self->_forward_links($spec->{table}));
+        $self->_link_names(grep { !$self->{+EXPLICIT}->{$_->[3]} && $self->{+MAP}->table_ref($_->[1]) } $self->_forward_links($spec->{table}));
         $self->_link_names(grep { !$self->{+EXPLICIT}->{$_->[3]} } $self->_reverse_links($spec->{table}));
     }
-
-    delete @$self{CLASS(), TAKEN(), RENAMED(), EXPLICIT(), FK_NAMES(), PLANNED()};
 
     no strict 'refs';
     for my $plan (@plans) {
         my ($class, $planned) = @$plan;
-        *{"${class}::$_->[0]"} = $_->[1] for grep { !$class->can($_->[0]) } @$planned;
+        *{"${class}::$_->[0]"} = $NAME->("${class}::$_->[0]", $_->[1]) for grep { !$class->can($_->[0]) } @$planned;
     }
 
     return;
@@ -166,25 +169,16 @@ sub _explicit_fks {
 sub _entry_field {
     my $self = shift;
     my ($table, $entry, $field, $name) = @_;
-    my $map = $self->{+MAP};
-    my $t   = $map->table_ref($table);
+    $self->_entry_croak(fk_accessors => $table, $entry, "names the field '$field', which the table does not have") unless $self->{+MAP}->table_ref($table)->{fields}->{$field};
 
-    $self->_entry_croak(fk_accessors => $table, $entry, "names the field '$field', which the table does not have") unless $t->{fields}->{$field};
-
-    my @found;
-    for my $other (sort keys %{$t->{fk} // {}}) {
-        push @found => map { [$other, $_] } grep { join("\0" => keys %$_) eq $field } @{$t->{fk}->{$other}};
-    }
+    my @found = $self->_without_partitions(grep { exists $_->[2]->{$field} } $self->_forward_links($table));
     $self->_entry_croak(fk_accessors => $table, $entry, "names the field '$field', which is not a single-field foreign key") unless @found;
     $self->_entry_croak(fk_accessors => $table, $entry, "names the field '$field', which has more than one foreign key. Choose one with {name => [\$table, link => \\%link]}") if @found > 1;
 
-    my ($other, $link) = @{$found[0]};
-    $name //= $self->_forward_name($field);
-    return ($name, $other, {%$link}) if $self->_absent($table, $entry, $other);
-    return ($name, $other, {%$link}, $self->_link_id($table, $other, $link));
+    my ($default, $other, $link, $id) = @{$found[0]};
+    $self->_absent($table, $entry, $other);
+    return ($name // $default, $other, $link, $id);
 }
-
-my %LINK_ARGS = (link => 1);
 
 # [$table, link => \%link]: the foreign key between the two tables that %link names, in either direction.
 sub _entry_link {
@@ -194,7 +188,7 @@ sub _entry_link {
 
     $self->_entry_croak(fk_accessors => $table, $entry, "must be an arrayref of [\$table, link => \\%link]") unless ref($spec) eq 'ARRAY' && @$spec % 2 && defined($spec->[0]) && !ref($spec->[0]);
     my ($other, %args) = @$spec;
-    my @bad = sort grep { !$LINK_ARGS{$_} } keys %args;
+    my @bad = sort grep { $_ ne 'link' } keys %args;
     $self->_entry_croak(fk_accessors => $table, $entry, "has the unknown key(s) " . join(', ' => @bad) . ". Only 'link' is supported") if @bad;
     my $link = $args{link};
     $self->_entry_croak(fk_accessors => $table, $entry, "needs 'link', a hashref of {this table's field => the other table's field}") unless ref($link) eq 'HASH' && %$link && !grep { !defined($_) || ref($_) } values %$link;
@@ -273,15 +267,14 @@ sub _field_names {
 }
 
 # The single-field foreign keys of the table, as [$name, $other_table, \%link, $link_id] with %link given as
-# {row field => other table's field}. A key to a table outside the map is left out.
+# {row field => other table's field}. The other table may be outside the map.
 sub _forward_links {
     my $self    = shift;
     my ($table) = @_;
-    my $map     = $self->{+MAP};
-    my $fks     = $map->table_ref($table)->{fk} // {};
+    my $fks     = $self->{+MAP}->table_ref($table)->{fk} // {};
 
     my @links;
-    for my $other (sort grep { $map->table_ref($_) } keys %$fks) {
+    for my $other (sort keys %$fks) {
         for my $link (grep { keys(%$_) == 1 } @{$fks->{$other}}) {
             my ($field) = keys %$link;
             push @links => [$self->_forward_name($field), $other, {%$link}, $self->_link_id($table, $other, $link)];
@@ -290,20 +283,27 @@ sub _forward_links {
     return @links;
 }
 
-# The single-field foreign keys of any table that point at the table, in the same form.
+# The single-field foreign keys of any table that point at the table, in the same form. The first call collects them for
+# every table, because looking through all tables for each table is slow when there are hundreds.
 sub _reverse_links {
-    my $self    = shift;
+    my $self = shift;
     my ($table) = @_;
-    my $map     = $self->{+MAP};
 
-    my @links;
-    for my $other (sort keys %{$map->tables}) {
-        for my $link (grep { keys(%$_) == 1 } @{($map->table_ref($other)->{fk} // {})->{$table} // []}) {
-            my ($field) = keys %$link;
-            push @links => ["${other}_via_" . $self->_strip_suffix($field), $other, {$link->{$field} => $field}, $self->_link_id($other, $table, $link)];
+    my $links = $self->{+REVERSE_LINKS} //= do {
+        my $map = $self->{+MAP};
+        my %to;
+        for my $other (sort keys %{$map->tables}) {
+            my $fks = $map->table_ref($other)->{fk} // {};
+            for my $target (keys %$fks) {
+                for my $link (grep { keys(%$_) == 1 } @{$fks->{$target}}) {
+                    my ($field) = keys %$link;
+                    push @{$to{$target}} => ["${other}_via_" . $self->_strip_suffix($field), $other, {$link->{$field} => $field}, $self->_link_id($other, $target, $link)];
+                }
+            }
         }
-    }
-    return @links;
+        \%to;
+    };
+    return @{$links->{$table} // []};
 }
 
 sub _strip_suffix { $_[1] =~ s/(?<=.)_(?:id|uuid)\z//r }
@@ -315,6 +315,15 @@ sub _forward_name {
     return $name eq $field ? "${field}_row" : $name;
 }
 
+# PostgreSQL copies a foreign key to a partitioned table for each of its partitions, so the copies give way to the key
+# itself.
+sub _without_partitions {
+    my $self  = shift;
+    my @links = @_;
+    my @whole = grep { !($self->{+MAP}->table_ref($_->[1]) // {})->{partition} } @links;
+    return @whole ? @whole : @links;
+}
+
 # A name that two links would get goes to neither.
 sub _link_names {
     my $self  = shift;
@@ -323,8 +332,9 @@ sub _link_names {
     my %by_name;
     push @{$by_name{$_->[0]}} => $_ for @links;
     for my $name (sort keys %by_name) {
-        next if @{$by_name{$name}} > 1;
-        my (undef, $other, $link) = @{$by_name{$name}->[0]};
+        my @named = $self->_without_partitions(@{$by_name{$name}});
+        next if @named > 1;
+        my (undef, $other, $link) = @{$named[0]};
         $self->_add($name, $self->_fk_accessor($name, $other, $link));
     }
 }
@@ -351,6 +361,7 @@ sub _field_accessor {
 
     return sub {
         my $row = shift;
+        local $@;    # a caller may still be reading $@ from an earlier failure
         my $out;
 
         unless (@_) {
@@ -362,25 +373,22 @@ sub _field_accessor {
         croak_at([caller], "Odd number of arguments to $name")                              if @_ % 2;
         my %args = @_;
         my @bad  = sort grep { !$FIELD_ARGS{$_} } keys %args;
-        croak_at([caller], "Unknown argument(s) to $name: " . join(', ' => @bad)) if @bad;
+        croak_at([caller], "Unknown argument(s) to $name: " . join(', ' => @bad) . ". It takes: " . join(', ' => sort keys %FIELD_ARGS)) if @bad;
 
         my ($set, $cas) = (exists($args{set}), exists($args{cas}));
         croak_at([caller], "$name takes 'set' or 'cas', not both")                    if $set               && $cas;
         croak_at([caller], "$name takes 'raw' only to read, not with 'set' or 'cas'") if exists($args{raw}) && ($set || $cas);
 
-        if ($set) {
-            eval { $out = $row->update({$field => $args{set}}); 1 } or rethrow_at([caller], $name, $@);
-            return $out ? 1 : 0;
-        }
+        croak_at([caller], "$name cannot compare: '$field' was not fetched with the row. Read it first with $name, or select it with fields()") if $cas && !exists $row->row_data->{$field};
 
-        if ($cas) {
-            croak_at([caller], "$name cannot compare: '$field' was not fetched with the row") unless exists $row->row_data->{$field};
-            eval { $out = $row->cas_update({$field => $args{cas}}); 1 } or rethrow_at([caller], $name, $@);
-            return $out ? 1 : 0;
-        }
-
-        my $method = $args{raw} ? 'raw_field' : 'field';
-        eval { $out = $row->$method($field); 1 } or rethrow_at([caller], $name, $@);
+        my $ok = eval {
+            if    ($set)       { $out = $row->update({$field => $args{set}}) ? 1 : 0 }
+            elsif ($cas)       { $out = $row->cas_update({$field => $args{cas}}) ? 1 : 0 }
+            elsif ($args{raw}) { $out = $row->raw_field($field) }
+            else               { $out = $row->field($field) }
+            1;
+        };
+        rethrow_at([caller], $name, $@) unless $ok;
         return $out;
     };
 }
@@ -393,21 +401,31 @@ sub _fk_accessor {
     my ($accessor, $other, $link) = @_;
     my $name   = "$accessor()";
     my @fields = sort keys %$link;
+    my $id     = DBIx::QuickORM->_plan_id($other, $link);
 
     return sub {
         my $row = shift;
+        local $@;    # a caller may still be reading $@ from an earlier failure
         croak_at([caller], "$name takes no arguments") if @_;
 
-        my ($h, @values, $out, $lacks);
-        eval { $lacks = $row->orm->_lacks_elective($other); 1 } or rethrow_at([caller], $name, $@);
+        my $orm = $row->orm;
+        my ($out, $lacks);
+        my $ok = eval {
+            # Building a follow_fk() handle takes longer than finding the row in the row cache, so a link to a primary
+            # key reads the row by that key. A class with its own follow_fk() still gets that called.
+            if (my $key = $row->can('follow_fk') == \&DBIx::QuickORM::Role::Row::follow_fk && $orm->_link_key($row, $id)) {
+                $out = $orm->_row($other, $orm->connection->_row_by_pk($other, $key)) unless grep { !defined } values %$key;
+            }
+            elsif (!($lacks = $orm->_lacks_elective($other))) {
+                # raw_fields() loads link fields that the row did not fetch, so later calls find them in the row.
+                $row->raw_fields(@fields);
+                $out = $row->follow_fk($other, link => $link);
+                $out = $out->only if ($out->state // '') eq 'single';
+            }
+            1;
+        };
+        rethrow_at([caller], $name, $@) unless $ok;
         croak_at([caller], "Elective table '$other' is not present on this database, so method $name cannot be used") if $lacks;
-
-        # raw_fields() loads link fields the row did not fetch, so their values are known below.
-        eval { @values = $row->raw_fields(@fields); $h = $row->follow_fk($other, link => $link); 1 } or rethrow_at([caller], $name, $@);
-        return $h unless ($h->state // '') eq 'single';
-        return undef if grep { !defined } @values;
-
-        eval { $out = $h->only; 1 } or rethrow_at([caller], $name, $@);
         return $out;
     };
 }

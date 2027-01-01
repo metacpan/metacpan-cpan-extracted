@@ -96,7 +96,7 @@ do_for_pg {
                     # no type: the JSON text in and out
                     prefs => undef,
 
-                    # no class: stays DateTime, with a format hint that drops fractional seconds
+                    # no class: stays DateTime. A DateTime is written without its fractional seconds
                     created => {
                         format => sub {
                             my ($text) = @_;
@@ -142,7 +142,7 @@ do_for_pg {
         my $orm = DBIx::QuickORM->new(
             credentials  => \%credentials,
             type_options => {
-                DateTime => {format => sub { $_[0] =~ s/\.\d+//r }},    # drops fractional seconds on every DateTime field
+                DateTime => {format => sub { $_[0] =~ s/\.\d+//r }},    # write no fractional seconds, on every DateTime field
             },
         );
 
@@ -190,6 +190,8 @@ do_for_pg {
 
     # TIME ZONES
     {
+        use DateTime;
+
         my $ny = DBIx::QuickORM->new(
             credentials => \%credentials,
             time_zone   => 'America/New_York',    # or tz => ...

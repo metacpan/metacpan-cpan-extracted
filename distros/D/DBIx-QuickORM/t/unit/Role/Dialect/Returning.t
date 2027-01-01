@@ -45,7 +45,7 @@ package RetT::ORM {
 
 package main;
 
-subtest no_fields_to_read_back => sub {
+subtest only_a_numbered_field => sub {
     # A keyless table whose only field a SQLite trigger numbers after the insert, too late for RETURNING.
     require DBI;
     my $orm  = RetT::ORM->new(connect => sub { DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1, AutoCommit => 1, PrintError => 0}) }, build_schema => 1);
@@ -53,9 +53,10 @@ subtest no_fields_to_read_back => sub {
     ok(lives { $conn->insert(tickets => {ord => undef}, read_back => 'full') }, "The insert runs") or note $@;
     is($conn->dbh->selectall_arrayref('SELECT ord FROM tickets'), [[1]], "and the trigger numbered the row");
 
-    is($conn->insert_many(tickets => [{ord => undef}, {ord => undef}], read_back => 'full'), [undef, undef],       "insert_many() sends no RETURNING, and gives undef for each row, as insert() does");
-    is($orm->handle('tickets')->insert_many([{ord => undef}], read_back => 'full'),          [undef],              "and so does insert_many() on a handle");
-    is($conn->dbh->selectall_arrayref('SELECT ord FROM tickets ORDER BY ord'),               [[1], [2], [3], [4]], "and the trigger numbered the rows");
+    is($conn->insert_many(tickets => [{ord => undef}, {ord => undef}], read_back => 'full'),       [{}, {}],             "The rows do not hold the NULL that the trigger replaced");
+    is($orm->handle('tickets')->insert_many([{ord => undef}], read_back => 'full')->[0]->row_data, {},                   "nor does a row from a handle");
+    is($conn->dbh->selectall_arrayref('SELECT ord FROM tickets ORDER BY ord'),                     [[1], [2], [3], [4]], "and the trigger numbered the rows");
+    is($conn->insert(tickets => {ord => 9}, read_back => 'full'),                                  {ord => 9},           "A given number is in the row at once");
 };
 
 # The upsert reads back its 'by' field even when the trigger numbers it, so it sends no bare RETURNING or SELECT.

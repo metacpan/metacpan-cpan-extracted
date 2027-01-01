@@ -8,7 +8,7 @@ use Scalar::Util qw(blessed);
 use PDL::Lite;
 use PDL::ML::Engine::LibTorch ();
 
-our $VERSION = '0.018';
+our $VERSION = '0.019';
 
 # Canonical PDL-ordered dtype enum: all ints below all floats (requires LibTorch >= 2.1 for fp8_e4m3).
 my %PDL_TO_CODE = (

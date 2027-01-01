@@ -13,9 +13,9 @@ with 'CPAN::Maker::Role::ModuleUtils';
 
 CLI::Simple->import(qw(:roles .roles/*/role.yml));
 
-our $VERSION   = '2.6.7';
-our $GIT_SHA   = '025c635c580d82aae70b9b32d64024338677be8a';
-our $GIT_DIRTY = '2.0.0-46-g025c635c580d82aae70b9b32d64024338677be8a';
+our $VERSION   = '2.6.8';
+our $GIT_SHA   = 'b2a3581e9cdb67303154f8c0ef401cd8f0f01cba';
+our $GIT_DIRTY = '2.0.0-54-gb2a3581e9cdb67303154f8c0ef401cd8f0f01cba';
 
 with 'CPAN::Maker::Bootstrapper::Role::Init';
 
@@ -848,12 +848,14 @@ Files not matching one of the recognized categories are not imported.
 
 =head2 Excluding Import Paths
 
-Use C<--exclude> to omit directories beneath an import root.
+Use C<--exclude> to omit directories beneath an import root. F<local/> and
+F<blib/> are always excluded, because they have files that were installed or
+built.
 
 The option may be supplied more than once:
 
   cmb --import . 
-      --exclude local 
+      --exclude examples
       --exclude Foo-Bar-1.2.3
 
 Each exclusion is interpreted relative to the import root and excludes
@@ -861,13 +863,13 @@ that directory and everything beneath it.
 
 For example:
 
-  --exclude local
+  --exclude examples
 
 excludes:
 
-  local/
-  local/lib/
-  local/bin/
+  examples/
+  examples/lib/
+  examples/bin/
 
 but does not exclude an unrelated directory with the same name outside
 the import root.
@@ -951,17 +953,41 @@ For example, this is not allowed:
 
 when F<converted/> would be created beneath the import root.
 
-The bootstrapper also refuses to use the import root itself as the
-installation directory.
-
-These checks prevent the generated project from becoming part of the
+This check prevents the generated project from becoming part of the
 source tree while that source tree is being scanned and imported.
 
 C<--force> does not override this safety check.
 
+You can use the import root itself as the installation directory. See
+L</Converting a Directory>.
+
 The check applies only when installing the generated project into a
 directory. C<--project-tarball> does not create an installation
 directory and therefore does not require this restriction.
+
+=head2 Converting a Directory
+
+To turn a directory that has your modules into a project, import it into
+itself:
+
+  cd My-App
+  cmb --import . --installdir .
+
+Use C<--dry-run> first to see what would happen to each file.
+
+Once the new project has been built, each module and Perl script that was
+imported is replaced by its F<.in> file:
+
+  lib/My/App.pm is now lib/My/App.pm.in
+
+Edit the F<.in> files from then on. C<make> creates the others from them.
+Modules that were not in F<lib/>, and Perl scripts that were not in F<bin/>,
+are moved there. Use C<--exclude> for directories where they should stay,
+such as F<examples/>.
+
+All other files stay where they are. If the build fails, nothing is changed.
+As always, a file that is already there is not replaced unless you use
+C<--force>.
 
 =head2 Import Build Policy
 
@@ -974,6 +1000,8 @@ The initial import build enforces the following settings:
   SYNTAX_CHECKING=off
   LINT=off
   SKIP_TESTS=1
+
+Use C<--syntax> to check the syntax of the files.
 
 Dependency scanning remains enabled during the initial import build.
 
@@ -1494,7 +1522,9 @@ Bumps the patch, minor, or major version number in C<VERSION>.
 =item C<make clean>
 
 Removes build artifacts registered for cleaning. Does not affect
-F<buildspec.yml>, F<VERSION>, or any C<*.in> source files.
+F<buildspec.yml>, F<VERSION>, or any C<*.in> source files. A writable
+F<.pm> file that has no F<.pm.in> file is not removed, because it may be
+yours.
 
 If your project needs a project-specific clean recipe, use the
 C<clean-local> target with a double-colon.
@@ -1671,7 +1701,11 @@ B<After>
 
 If you want to generate F<README.md> from a custom source, create a
 F<README.md.in> file. That file will be filtered through
-F<md-utils.pl> (from L<Markdown::Render>) to produce a C<.md> file.
+F<markdown-render> (from L<Markdown::Render>) to produce a C<.md> file.
+
+If you create a project in a directory that already has a F<README.md>, or
+import a project that has one, it becomes F<README.md.in>. Edit that file
+from then on, because F<README.md> is created from it.
 
 =head1 COMMANDS
 
@@ -1881,7 +1915,7 @@ Filters C<source-file> to STDOUT, substituting C<@TOKEN@> placeholders
 with values drawn from the environment (or from a C<--vars-file>). This
 is the mechanism the generated F<Makefile> uses to turn F<.pm.in> and
 F<.pl.in> sources into their built C<.pm>/C<.pl> counterparts -- for
-example filling C<2.6.7> from the F<VERSION> file or
+example filling C<2.6.8> from the F<VERSION> file or
 C<@BUILD_DATE@> at build time.
 
 A placeholder is required to have a value only when it appears in live
@@ -1954,8 +1988,20 @@ configuration.
 
 =item C<--force|-f>
 
-Overwrite an existing project. Without this flag, the command dies if a
-C<Makefile> already exists in the target directory.
+Replace files that are already in the installation directory.
+
+Without this option, the bootstrapper never replaces a file that differs
+from the one in the new project. It shows the files that it would replace,
+including your modules, and stops without changing anything. A F<.pm> file
+that has no F<.pm.in> file counts too, because C<make> would replace it.
+
+With this option, it shows the files and replaces them once the new project
+has been built. If the build fails, nothing is changed.
+
+Lines are added to an existing F<.gitignore>, with or without this option.
+Your F<README.md> is kept too. See L</README.md>.
+
+To refresh the build system of a project, use C<make update> instead.
 
 =item C<--github-user|-g> USER
 
@@ -2055,6 +2101,13 @@ C<--module> option for details.
 =back
 
 When specifying a stub you cannot use the C<--import> option.
+
+=item C<--syntax>, C<--no-syntax>
+
+Check the syntax of your modules and scripts during the first build of a new
+project. This is off by default when you import files, because the modules
+that they need may not be installed. After that, C<make> checks them unless
+you use C<SYNTAX_CHECKING=off>.
 
 =item C<--username|-u> NAME
 
@@ -2484,6 +2537,11 @@ prerequisites require regeneration, so any edit you make directly to a
 generated F<.pm> would be silently lost on the next C<make>.  The
 C<chmod -w> is there to stop you from making that mistake. Edit the
 F<.pm.in> source, not the generated F<.pm>.
+
+The build stops if there is a F<.pm> file in F<lib/> that has no F<.pm.in>
+file, because it would be added to the distribution. If you wrote it, rename
+it to F<.pm.in>. If you removed the F<.pm.in> file, remove the F<.pm> file
+too, or run C<make clean>.
 
 =head2 How the Makefile Works
 
@@ -3789,7 +3847,7 @@ are managed separately and are not part of the distribution metadata.
 
 =head1 VERSION
 
-This documentation refers to version 2.6.7
+This documentation refers to version 2.6.8
 
 =head1 AUTHOR
 

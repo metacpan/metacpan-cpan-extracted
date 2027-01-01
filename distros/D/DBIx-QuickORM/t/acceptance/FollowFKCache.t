@@ -86,10 +86,25 @@ do_for_all_dbs {
         is($n,       1,     "A link to a parent that does not exist queries");
         is($missing, undef, "and finds nothing");
 
+    };
+
+    subtest null_link => sub {
         my $orphan = $orm->find(posts => 2);
-        ($n, my $none) = $selects->(sub { $orphan->follow_fk('users', link => {user_id => 'id'})->only });
-        is($n,    1,     "A NULL link queries, as it did");
-        is($none, undef, "and finds nothing");
+        my $h      = $orphan->follow_fk('users', link => {user_id => 'id'});
+        is($h->state, 'single', "A NULL link gives the same handle");
+
+        my ($n, @found) = $selects->(sub { ($h->only, $h->one, $h->first, $h->all, $h->iter->next, $h->ignore_cache->only, $h->data_only->all) });
+        is([$n, grep { defined } @found], [0], "that finds nothing and sends no query");
+        ($n, @found) = $selects->(sub { $orphan->follow_fk('users', link => {email => 'email'})->all });
+        is([$n, @found], [0], "nor for a link to a unique key");
+        ($n, @found) = $selects->(sub { $orm->follow_fk(notes => {id => 9, pa => 1, pb => undef}, 'pairs')->all });
+        is([$n, @found], [0], "nor when one field of a key is NULL");
+        ($n, @found) = $selects->(sub { $orm->follow_fk(users => {id => undef}, 'posts', link => {id => 'user_id'})->all });
+        is([$n, @found], [0], "nor for a link to many rows, although a post has no user");
+
+        ($n, @found) = $selects->(sub { ($h->count, $h->and({name => 'u1'})->all) });
+        is([$n, @found],              [2, 0], "count() and a changed handle query, and find nothing");
+        is($h->update({name => 'x'}), 0,      "and a write through the handle changes nothing");
     };
 
     subtest cache_off => sub {

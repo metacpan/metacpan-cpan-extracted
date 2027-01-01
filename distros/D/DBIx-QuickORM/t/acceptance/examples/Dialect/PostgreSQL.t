@@ -34,17 +34,36 @@ do_for_pg {
         is($native, $dbh->{pg_server_version} >= 90500 ? 1 : 0, "ON CONFLICT from 9.5");
     }
 
+    # lock_select_sql
+    {
+        my $sql = $dialect->lock_select_sql(posts => 'SELECT "id" FROM "posts" WHERE "views" > ?');
+        # 'SELECT "id" FROM "posts" WHERE "views" > ? FOR UPDATE'
+
+        is($sql, 'SELECT "id" FROM "posts" WHERE "views" > ? FOR UPDATE', "the lock");
+    }
+
+    # insert_id_after_no_row_sql
+    {
+        my ($key) = $dbh->selectrow_array(q{INSERT INTO users (name) VALUES ('Cid') RETURNING id});
+
+        my ($sql, @binds) = $dialect->insert_id_after_no_row_sql('users', 'id');
+        my ($id) = $dbh->selectrow_array($sql, undef, @binds);    # the last key generated in this session
+
+        is($id, $key, "the key of the last insert");
+        $dbh->do('DELETE FROM users');
+    }
+
     # bind_limit
     {
-        my $max = $dialect->bind_limit;                                                # 65535
+        my $max = $dialect->bind_limit;                           # 65535
 
         is($max, 65535, "the bind limit");
     }
 
     # supports_isolation, supports_async
     {
-        my $levels = $dialect->supports_isolation;                                     # 1
-        my $async  = $dialect->supports_async;                                         # 1
+        my $levels = $dialect->supports_isolation;                # 1
+        my $async  = $dialect->supports_async;                    # 1
 
         is($levels, 1, "isolation levels");
         is($async,  1, "async queries");
@@ -52,7 +71,7 @@ do_for_pg {
 
     # session_isolation_level
     {
-        my $start = $dialect->session_isolation_level;                                 # undef
+        my $start = $dialect->session_isolation_level;            # undef
 
         is($start, undef, "the ORM always sets the session's level");
     }

@@ -105,6 +105,8 @@ subtest burst_size_limit => sub {
     is($w->fits_in_burst('x' x $max), $max + 8, 'the largest burst fits, frame included');
     is($w->fits_in_burst('x' x ($max + 1)), undef, 'one byte more does not');
     is($w->write_burst('x' x ($max + 1)), undef, 'and is not written');
+    is($w->write_burst('x' x $max), 1, 'the largest one is written');
+    is([$r->get_line_burst_or_data], [burst => 'x' x $max], 'and arrives as a burst');
 };
 
 done_testing;

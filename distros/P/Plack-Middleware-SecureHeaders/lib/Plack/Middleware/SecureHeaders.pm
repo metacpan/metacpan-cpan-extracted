@@ -6,7 +6,7 @@ use parent qw( Plack::Middleware );
 use List::Util qw( pairgrep );
 use Plack::Util;
 
-our $VERSION = "v0.11.1";
+our $VERSION = "v0.11.2";
 
 use HTTP::SecureHeaders;
 use Plack::Util::Accessor qw(

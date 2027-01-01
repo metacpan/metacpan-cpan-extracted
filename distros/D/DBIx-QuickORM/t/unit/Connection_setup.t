@@ -7,7 +7,7 @@ use DBIx::QuickORM::Test;
 
 # Statements a new connection sends once the database's scan is cached: the dialect choice and version, the
 # session settings, and the namespace with the scan cache key.
-my %SETUP = (PostgreSQL => 2, MariaDB => 3, MySQL => 3, DuckDB => 3, SQLite => 2);
+my %SETUP = (PostgreSQL => 2, MariaDB => 3, MySQL => 3, DuckDB => 3, SQLite => 1);
 
 do_for_all_dbs {
     my ($db, $set) = @_;

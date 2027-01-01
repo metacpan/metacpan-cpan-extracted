@@ -2,7 +2,7 @@ package DBIx::QuickORM::Process::TypeMapper;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak/;
 
@@ -12,6 +12,7 @@ use Object::HashBase qw{
     <column_types
     +info
     +rules
+    +takers
 };
 
 =pod
@@ -112,16 +113,31 @@ sub _rules {
     my @fits;
     for my $entry (@{$info->{db_types} // []}) {
         my ($name, $size) = $self->_split($entry);
-        push @fits => [$dialect->affinity($name), $size];
-        my $common = $self->{+INFO}->{common_map}->{lc $name} // next;
-        push @fits => [$dialect->affinity($common), ($dialect->base_type($common))[1]] unless defined $size;
+        my $common = defined($size) ? undef : $self->{+INFO}->{common_map}->{lc $name};
+        push @fits => [$dialect->affinity($name), $size, $name, $common];
+        push @fits => [$dialect->affinity($common), ($dialect->base_type($common))[1], $common] if defined $common;
     }
 
-    return {class => $class, claims => {map { lc($_) => 1 } @claims}, fits => \@fits, patterns => $info->{patterns} // []};
+    # The column types that schema building writes for the type's common names, in the form that _takers() compares.
+    my %writes;
+    for my $name (@{$info->{common_names} // []}) {
+        my $common = $self->{+INFO}->{common_map}->{$name} // next;
+        $writes{join '.' => grep { defined } $dialect->base_type($common)} = 1;
+    }
+
+    return {class => $class, claims => {map { lc($_) => 1 } @claims}, writes => \%writes, fits => \@fits, patterns => $info->{patterns} // []};
 }
 
 # Splits 'varchar.36' into a name and a size.
 sub _split { $_[1] =~ m/^(.*)\.(\d+)\z/s ? ($1, $2) : ($_[1], undef) }
+
+# The category that the dialect lists for the first of these column types that has one, or undef.
+sub _category {
+    my $self    = shift;
+    my $dialect = $self->{+DIALECT};
+    my ($first) = map { ($dialect->type_facts(($dialect->base_type($_))[0]) // {})->{category} // () } grep { defined } @_;
+    return $first;
+}
 
 =pod
 
@@ -146,6 +162,13 @@ common name, the dialect's column type for it also counts, such as C<text> for
 C<decimal> on SQLite. If both have a size, the sizes must be equal. If the type
 has no C<db_types>, a matching name is enough.
 
+=item *
+
+One of the type's C<patterns> matches the field's name, and the field's column
+type is the one that the dialect uses for one of the type's C<common_names>.
+The UUID type takes a C<HASHTYPE(16 BYTE)> field named C<uuid> on Exasol for
+this reason.
+
 =back
 
 B<Arguments:>
@@ -158,7 +181,7 @@ $name - Required: The field name.
 
 =item 2.
 
-\%field - Required: The field's record in the database map (L<DBIx::QuickORM::Map>).
+\%field - Required: The field's record (L<DBIx::QuickORM::Map/FIELD RECORDS>).
 
 =back
 
@@ -170,6 +193,10 @@ B<NOTES:>
 
 An array field gets no type.
 
+=item 2.
+
+Text, dates, JSON, UUIDs, and enums all have the affinity C<string>. A plain text column can hold any of them. For any other column type with this affinity that the dialect lists, the entry in C<db_types> must have the same C<category> (L<DBIx::QuickORM::Dialect>). L<DBIx::QuickORM::Dialect::Generic> lists no column types.
+
 =back
 
 =back
@@ -179,8 +206,24 @@ An array field gets no type.
 sub orm_type_for {
     my $self = shift;
     my ($name, $field) = @_;
+
+    # Only the patterns depend on the field's name, so the rest is worked out once for each column type.
+    my $kind = join "\0" => map { $field->{$_} // '' } qw/db_type type affinity size time/;
+    for my $taker (@{$self->{+TAKERS}->{$kind} //= $self->_takers($field)}) {
+        my ($class, $patterns) = @$taker;
+        return $class if !$patterns || grep { $name =~ $_ } @$patterns;
+    }
+    return undef;
+}
+
+# The classes that can take a field with the column type of this one, as [$class, \@patterns] in the order to try them.
+# A class that claims the column type has no patterns, because it takes the field whatever its name is.
+sub _takers {
+    my $self = shift;
+    my ($field) = @_;
+
     my $db_type = $field->{db_type} // $field->{type} // '';
-    return undef if $db_type =~ m/\[\d*\]\z/;
+    return [] if $db_type =~ m/\[\d*\]\z/;
 
     # A claim names the column type itself, or the type that it is another name for. The size comes from db_type, since
     # MySQL leaves the size of an integer out of the field's record.
@@ -190,18 +233,24 @@ sub orm_type_for {
     my @names = ($type, $facts->{alias_of} // ());
     push @names => map { "$_.$size" } @names if defined $size;
 
+    my $category = $field->{time} ? 'time' : $self->_category($type);
+    my @takers;
     for my $rules (@{$self->{+RULES}}) {
-        return $rules->{class} if grep                                                                            { $rules->{claims}->{$_} } @names;
-        return $rules->{class} if $self->_fits($rules, $field->{affinity} // '', $field->{size} // $size) && grep { $name =~ $_ } @{$rules->{patterns}};
+        return [@takers, [$rules->{class}]] if grep { $rules->{claims}->{$_} } @names;
+        next unless @{$rules->{patterns}};
+        push @takers => [$rules->{class}, $rules->{patterns}] if (grep { $rules->{writes}->{$_} } @names) || $self->_fits($rules, $field->{affinity} // '', $field->{size} // $size, $category);
     }
-    return undef;
+    return \@takers;
 }
 
+# Dates, JSON, enums and more have the affinity 'string', as text has. A text column can hold any of them, but a column
+# of one of those types holds only its own sort of data. Only affinity and size count for a type that is not listed.
 sub _fits {
     my $self = shift;
-    my ($rules, $affinity, $size) = @_;
+    my ($rules, $affinity, $size, $category) = @_;
     return 1 unless @{$rules->{fits}};
-    return scalar grep { $_->[0] eq $affinity && (!$size || !$_->[1] || $size == $_->[1]) } @{$rules->{fits}};
+    my $any = $affinity ne 'string' || ($category // 'string') eq 'string';
+    return scalar grep { $_->[0] eq $affinity && (!$size || !$_->[1] || $size == $_->[1]) && ($any || ($self->_category(@$_[2, 3]) // $category) eq $category) } @{$rules->{fits}};
 }
 
 =pod
@@ -209,6 +258,8 @@ sub _fits {
 =over 4
 
 =item $db_type = $mapper->db_type_for(\%column)
+
+=item $db_type = $mapper->db_type_for(\%column, $what)
 
 Returns the column type to write for a column. The first of these that is set for
 this database is used:
@@ -247,6 +298,10 @@ B<Arguments:>
 
 \%column - Required: A hashref with the column's C<name>, and a C<type> or a C<db_type>. C<type> is a loaded type class. C<db_type> is a column type, or a hashref of dialect keys to column types.
 
+=item 2.
+
+$what - Optional: The text that identifies the column in an error, such as C<The column 'id' of the table 'users'>. The default has only the column's C<name>.
+
 =back
 
 B<NOTES:>
@@ -268,15 +323,15 @@ If the entry for a common name in C<column_types> is undef, that name is skipped
 =cut
 
 sub db_type_for {
-    my $self     = shift;
-    my ($column) = @_;
-    my $dialect  = $self->{+DIALECT};
-    my $given    = $dialect->pick_value($column->{db_type});
+    my $self = shift;
+    my ($column, $what) = @_;
+    my $dialect = $self->{+DIALECT};
+    my $given   = $dialect->pick_value($column->{db_type});
     return $given if defined $given;
 
-    my $what = "The column '$column->{name}' has no type for " . $dialect->name;
+    $what = ($what // "The column '$column->{name}'") . " has no type for " . $dialect->name;
     my $type = $column->{type} or croak "$what. Give it a 'db_type'";
-    croak "$what, and $type does not use the role DBIx::QuickORM::Role::Type. Give the column a 'db_type'" unless $type->can('type_info');
+    croak "$what, and $type does not compose DBIx::QuickORM::Role::Type. Give the column a 'db_type'" unless $type->can('type_info');
     my $info = $type->type_info;
 
     my ($mine, $common) = ($self->{+COLUMN_TYPES}, $self->{+INFO}->{common_map} // {});

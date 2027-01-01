@@ -1,5 +1,5 @@
 package Finance::Tax::Aruba::StayTax;
-our $VERSION = '0.017';
+our $VERSION = '0.018';
 use Moose;
 use namespace::autoclean;
 
@@ -64,7 +64,7 @@ Finance::Tax::Aruba::StayTax - Special tax on stay (bijzondere belasting verblij
 
 =head1 VERSION
 
-version 0.017
+version 0.018
 
 =head1 SYNOPSIS
 

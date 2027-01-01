@@ -6,7 +6,7 @@ use Praxo::Json ();
 use Praxo::Contract04::StrictJson ();
 use Praxo::Contract04::ConfigSchema ();
 
-our $VERSION = '0.22.0';
+our $VERSION = '0.23.1';
 use constant SUPPORTED_CONTRACT => '0.4.0';
 use constant LEGACY_CONTRACT => '0.3.0';
 use constant MAX_INPUT_BYTES => Praxo::Contract04::StrictJson::MAX_BYTES;

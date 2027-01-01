@@ -25,7 +25,7 @@ fresh application from unit 8. Generate it from the source tree:
 
     perl client/pet40/petdisk-max/guestbook-bootstrap.pl > GUESTBOOK-START.PRG
 
-The direct native CGI is http://89.40.31.51/cgi-bin/pet40/petdisk-max/guestbook.cgi.
+The direct native CGI is http://petsgi.org/pet/guestbook.
 The guide at http://89.40.31.51/pet40/petdisk-max/ lists all configurations.
 For physical PETdisk MAX, set your real Wi-Fi credentials; do not share them.
 The firmware-backed Linux VICE test passed; physical sequential writes and the

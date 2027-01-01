@@ -89,10 +89,17 @@ my $X = double(1, 2, 3, 4);
 my $y = 2.0 * $X + 1.0;
 
 subtest 'is_trainer_compliant harness' => sub {
+    my $ok = eval {
+        is_trainer_compliant('Local::LinearTrainer', X => $X, y => $y);
+        1;
+    };
+    ok(!$ok && $@ =~ /X_test\s+option\s+is\s+required/x, 'omitting X_test croaks');
+
     is_trainer_compliant(
         'Local::LinearTrainer',
         X        => $X,
         y        => $y,
+        X_test   => double(5, 6),
         steps    => 10,
         seed_opt => 'seed',
     );

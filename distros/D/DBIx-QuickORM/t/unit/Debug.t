@@ -2,18 +2,42 @@
 use Test2::V0;
 
 use DBIx::QuickORM::Debug;
+use DBIx::QuickORM::LookupTable::Identity;
+
+{
+
+    package DBIx::QuickORM::TestEntry;    # stands for the ORM's own code
+    sub save  { my ($class, $debug) = @_; return $class->_save($debug) }
+    sub _save { $_[1]->caller }
+    sub txn   { $_[1]->() }
+
+    package My::RowCache;
+    our @ISA = ('DBIx::QuickORM::LookupTable::Identity');
+    sub store { $_[1]->caller }
+}
+
+my $FILE = __FILE__;
+my $none = do { package DBIx::QuickORM::TestEntry; DBIx::QuickORM::Debug->new->caller };
 
 my $one = ['main', 'one.pl', 1, 'DBIx::QuickORM::find'];
 my $two = ['main', 'two.pl', 2, 'DBIx::QuickORM::clear_cache'];
 
 subtest caller => sub {
     my $debug = DBIx::QuickORM::Debug->new;
-    is($debug->caller, undef, "No call in progress at first");
-    {
-        local $debug->{caller} = $one;
-        is($debug->caller, $one, "The slot is set with local");
-    }
-    is($debug->caller, undef, "and clears with its scope");
+    my $save  = 'DBIx::QuickORM::TestEntry::save';
+
+    is(DBIx::QuickORM::TestEntry->save($debug), ['main', $FILE, __LINE__, $save], "The call from outside the library is found below the library's own");
+
+    my $line;
+    my $got = DBIx::QuickORM::TestEntry->txn(sub {
+        $line = __LINE__ + 1;
+        eval { DBIx::QuickORM::TestEntry->save($debug) }
+    });
+    is($got, ['main', $FILE, $line, $save], "In a block that the library runs, the call in the block is found, not the one that runs it");
+
+    $got = DBIx::QuickORM::TestEntry->txn(sub { My::RowCache->store($debug) });
+    is($got->[0], 'main', "A lookup table class of the user's own counts as the library's code");
+    is($none,     undef,  "Without a call from outside there is no frame");
 };
 
 subtest notes => sub {
@@ -24,7 +48,7 @@ subtest notes => sub {
     is($debug->deleted_by($data), undef, "nor a deleting call");
 
     $debug->note_decanon(replaced => $data);
-    is($debug->decanon($data), ['replaced', undef], "A note without a call in progress has no frame");
+    is($debug->decanon($data), ['replaced', ['main', $FILE, __LINE__ - 1, 'DBIx::QuickORM::Debug::note_decanon']], "A note holds the call that led to it");
     {
         local $debug->{caller} = $one;
         $debug->note_decanon(cache_cleared => $data);
@@ -36,7 +60,7 @@ subtest notes => sub {
     is($data,                     {id => 1},               "Nothing is stored in the hash");
 
     $debug->note_deleted($data);
-    is($debug->deleted_by($data), undef, "A later delete with no call in progress replaces the older frame");
+    is($debug->deleted_by($data)->[2], __LINE__ - 1, "A later delete replaces the older frame");
 
     is(DBIx::QuickORM::Debug->new->decanon($data), undef, "Notes belong to their Debug object");
 };
@@ -53,7 +77,7 @@ subtest clears => sub {
     is($debug->last_clear('posts'), $one, "and leaves the others");
 
     $debug->note_clear('posts');
-    is($debug->last_clear('posts'), undef, "A table clear with no call in progress still wins");
+    is($debug->last_clear('posts')->[2], __LINE__ - 1, "A later clear of that table replaces the frame");
 
     { local $debug->{caller} = $one; $debug->note_clear }
     is($debug->last_clear('users'), $one, "Clearing everything resets the table records");
@@ -62,8 +86,8 @@ subtest clears => sub {
 subtest with_caller => sub {
     my $debug = DBIx::QuickORM::Debug->new;
     my @got   = $debug->with_caller(['A', 'a.pl', 1, 'x'], sub { ($debug->caller->[0], wantarray ? 'list' : 'scalar') });
-    is(\@got,          ['A', 'list'], "with_caller sets the slot for the code, which runs in the caller's context");
-    is($debug->caller, undef,         "and clears it after");
+    is(\@got,               ['A', 'list'], "with_caller gives the frame to the code, which runs in the caller's context");
+    is($debug->caller->[0], 'main',        "and takes it back after");
 
     my $inner;
     $debug->with_caller(
@@ -72,7 +96,7 @@ subtest with_caller => sub {
             $debug->with_caller(['Inner', 'i.pl', 2, 'y'], sub { $inner = $debug->caller->[0] });
         }
     );
-    is($inner, 'Outer', "the outermost frame wins");
+    is($inner, 'Outer', "the outermost given frame wins");
 
     like(
         dies {

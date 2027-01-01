@@ -20,7 +20,7 @@ use WWW::MailboxOrg::API::Utils;
 use WWW::MailboxOrg::API::System;
 use namespace::clean;
 
-our $VERSION = '0.100';
+our $VERSION = '0.101';
 
 has user => (
     is       => 'ro',
@@ -91,7 +91,8 @@ sub logout {
 }
 
 sub DEMOLISH {
-    my ($self) = @_;
+    my ($self, $in_global_destruction) = @_;
+    return if $in_global_destruction;
     $self->logout if $self->token;
 }
 
@@ -195,7 +196,7 @@ WWW::MailboxOrg - Perl client for Mailbox.org API
 
 =head1 VERSION
 
-version 0.100
+version 0.101
 
 =head1 SYNOPSIS
 
@@ -239,15 +240,17 @@ Defaults to C<https://api.mailbox.org/v1>.
 
     $api->login;
 
-Authenticate with username/password and store session token.
-Called automatically when needed, but can be called explicitly.
+Authenticate with username/password and store the session token.
+Must be called before any other API call, unless a L</token> is already set.
+Croaks when the API returns no session.
 
 =head2 logout
 
     $api->logout;
 
 End the current session.
-Called automatically on object destruction if a token is set.
+Called on object destruction if a token is set, except during global
+destruction, when the HTTP backend is already gone.
 
 =head2 base
 
@@ -308,31 +311,31 @@ Returns L<WWW::MailboxOrg::API::System> for system info (hello, test).
 =head1 ENVIRONMENT
 
 All environment variables are namespaced with the C<WWW_MAILBOXORG_> prefix,
-reflecting the module namespace. A value passed explicitly to L</new> always
+reflecting the module namespace. A value passed explicitly to C<new> always
 takes precedence over the corresponding environment variable.
 
 =head2 WWW_MAILBOXORG_USER
 
-Default for L</user> when not passed to L</new>.
+Default for L</user> when not passed to C<new>.
 
 =head2 WWW_MAILBOXORG_PASSWORD
 
-Default for L</password> when not passed to L</new>.
+Default for L</password> when not passed to C<new>.
 
 =head2 WWW_MAILBOXORG_BASE_URL
 
-Default for L</base_url> when not passed to L</new>.
+Default for L</base_url> when not passed to C<new>.
 
 =head2 WWW_MAILBOXORG_TOKEN
 
-Pre-set session L</token> when not passed to L</new>. Lets you reuse an
+Pre-set session L</token> when not passed to C<new>. Lets you reuse an
 existing session instead of calling L</login>.
 
 =head1 SEE ALSO
 
 L<https://api.mailbox.org/v1/doc/methods/index.html> - Mailbox.org API docs
 
-L<bin/mborg> - Command-line interface
+L<mborg> - Command-line interface
 
 =cut
 
@@ -340,7 +343,7 @@ L<bin/mborg> - Command-line interface
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-www-mailboxorg/issues>.
 
 =head2 IRC

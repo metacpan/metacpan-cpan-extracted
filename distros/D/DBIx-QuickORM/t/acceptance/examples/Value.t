@@ -21,7 +21,7 @@ do_for_pg {
     my $ann = $orm->insert(
         users => {
             name    => 'Ann',
-            created => sql('now()'),
+            created => sql('CURRENT_TIMESTAMP'),
             prefs   => raw('{"theme":"dark"}'),
         },
     );

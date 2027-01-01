@@ -2,8 +2,9 @@ package DBIx::QuickORM::SQLBuilder::SQLAbstract;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
+use Carp qw/croak/;
 use Scalar::Util qw/blessed/;
 use SQL::Abstract 2.000003;
 
@@ -28,7 +29,7 @@ This is the default SQL builder. Handles use it unless you pass another
 builder to the ORM as C<sql_builder>. It subclasses
 L<DBIx::QuickORM::SQLBuilder>, which writes most of each statement and
 renders the C<WHERE> through the request's where builders. This class
-renders C<having> and C<order_by> through L<SQL::Abstract> 2.x.
+writes C<having> and C<order_by> as L<SQL::Abstract> 2.x does.
 
 =head1 SYNOPSIS
 
@@ -61,7 +62,7 @@ B<NOTES:>
 
 =item 1.
 
-C<having> uses the C<where> syntax. C<order_by> uses the order syntax of L<SQL::Abstract>.
+C<having> uses the C<where> syntax. C<order_by> uses the order syntax of L<SQL::Abstract>, and also takes C<sql()> markers.
 
 =back
 
@@ -86,7 +87,7 @@ L<SQL::Abstract>. See L<DBIx::QuickORM::SQLBuilder/SUBCLASSING>.
 
 =item ($sql, @binds) = $builder->order_by_sql($dialect, $order)
 
-Returns the C<ORDER BY> clause for C<$order>, written by L<SQL::Abstract>. See
+Returns the C<ORDER BY> clause for C<$order>, as L<SQL::Abstract> writes it. See
 L<DBIx::QuickORM::SQLBuilder/SUBCLASSING>.
 
 =back
@@ -106,9 +107,86 @@ sub having_sql {
 sub order_by_sql {
     my $self = shift;
     my ($dialect, $order) = @_;
-    my ($sql,     @binds) = $self->sqla($dialect)->where(undef, $order);
+
+    # A subclass may have its own sqla() or convert_where(), so only this class skips them.
+    my $plain = ref($self) eq __PACKAGE__ ? $self->_plain_order($dialect, $order) : undef;
+    return $plain if defined $plain;
+
+    # The other markers would be bound, and every row sorts the same by a bound value.
+    my @parts = map  { ref($_) eq 'HASH' ? values(%$_) : $_ } ref($order) eq 'ARRAY' ? @$order : $order;
+    my ($bad) = grep { is_marker($_) && $_->kind ne 'sql' } map { ref($_) eq 'ARRAY' ? @$_ : $_ } @parts;
+    croak "order_by() takes field names and sql(), but was given " . $bad->kind . "()" if $bad;
+
+    my ($sql, @binds) = $self->sqla($dialect)->where(undef, $self->convert_where($order));
     $sql =~ s/^ //;
     return ($sql, @binds);
+}
+
+# _plain_order() and _plain_where() write the most common orders and conditions, exactly as SQL::Abstract does, which
+# takes about ten times as long. An order may hold field names, {-asc => $name}, and {-desc => $name}. Returns undef for
+# any other order.
+my %DIRECTION = (-asc => ' ASC', -desc => ' DESC');
+
+sub _plain_order {
+    my $self = shift;
+    my ($dialect, $order) = @_;
+    return undef unless $order;    # SQL::Abstract writes no order for '0'
+
+    my @sql;
+    for my $part (ref($order) eq 'ARRAY' ? @$order : $order) {
+        my ($name, $dir) = ref($part) eq 'HASH' && keys(%$part) == 1 ? (values(%$part), $DIRECTION{(keys %$part)[0]}) : ($part, '');
+        return undef unless defined($dir) && defined($name) && !ref($name) && $name =~ m/^\w+(?:\.\w+)?\z/;
+        push @sql => $self->_name($dialect, $name) . $dir;
+    }
+
+    return @sql ? 'ORDER BY ' . join(', ' => @sql) : undef;
+}
+
+my %COMPARE = map { $_ => 1 } qw/= != <> < <= > >=/;
+
+# A condition may map field names to a plain value, undef, one comparison with a plain value, or a list of plain values.
+# It may also be such conditions joined by and(). WhereBuilder::SQLAbstract calls this. Returns the SQL and an arrayref
+# of binds, or nothing for any other condition.
+sub _plain_where {
+    my $self = shift;
+    my ($dialect, $where, $arrays_as) = @_;
+    my ($sql, @binds) = $self->_plain_clause($dialect, $where, $self->_arrays_as($arrays_as) eq 'in') or return;
+    return ("( $sql )", \@binds);
+}
+
+# The same without the outer parentheses, and with the binds as a list.
+sub _plain_clause {
+    my $self = shift;
+    my ($dialect, $where, $in) = @_;
+    return unless ref($where) eq 'HASH' && %$where;
+
+    my (@sql, @binds);
+    my $sides = keys(%$where) == 1 && ref($where->{-and}) eq 'ARRAY' ? $where->{-and} : [];
+    for my $side (@$sides) {
+        my ($sql, @more) = $self->_plain_clause($dialect, $side, $in) or return;
+        push @sql   => $sql;
+        push @binds => @more;
+    }
+
+    for my $key (@$sides ? () : sort keys %$where) {
+        return unless $key =~ m/^\w+(?:\.\w+)?\z/;
+        my ($name, $value) = ($self->_name($dialect, $key), $where->{$key});
+        if (!defined $value) {
+            push @sql => "$name IS NULL";
+            next;
+        }
+
+        my $type = ref($value);
+        my ($op, @values) = $type eq 'HASH' ? %$value : ('=', $type eq 'ARRAY' && $in ? @$value : $value);
+        return if grep { !defined($_) || ref($_) } @values;
+        return if $type eq 'ARRAY' && @values && $values[0] =~ m/^-(?:and|or)$/i;    # not a value for SQL::Abstract
+        return unless ($type eq 'ARRAY' || @values == 1) && $COMPARE{$op};
+
+        push @sql   => @values > 1 ? "$name IN ( " . join(', ' => ('?') x @values) . ' )' : @values ? "$name $op ?" : '0=1';
+        push @binds => map { [$key => $_] } @values;
+    }
+
+    return (@sql == 1 ? $sql[0] : '( ' . join(' AND ' => @sql) . ' )', @binds);
 }
 
 =pod
@@ -120,7 +198,7 @@ sub order_by_sql {
 =item $sqla = $builder->sqla($dialect, arrays_as => 'or')
 
 Returns the L<SQL::Abstract> object for the quote character of the dialect and
-the C<arrays_as> setting. It is made on first use.
+the C<arrays_as> setting.
 
 B<Arguments:>
 
@@ -232,6 +310,10 @@ If a marker holds undef, it becomes a plain undef, which is written as C<IS NULL
 
 If a field's value is C<\1> or C<\0>, it becomes 1 or 0, a boolean, where L<SQL::Abstract> would write it as SQL. Under an operator, for example C<< {n => {'>' => \'2'}} >>, it stays literal SQL.
 
+=item 4.
+
+A list that holds only the text C<-and> or C<-or>, as in C<< {name => ['-or']} >>, looks for that text. L<SQL::Abstract> alone would read it as an operator without values, and every row would match.
+
 =back
 
 =back
@@ -259,7 +341,13 @@ sub _convert_where {
         return \[$where->value, map { [undef, $_] } @{$where->binds}];
     }
 
-    return [map { $self->_convert_where($_, $ops) } @$where] if $type eq 'ARRAY';
+    if ($type eq 'ARRAY') {
+        # SQL::Abstract reads -and or -or at the start of a list as an operator. A list of nothing else would be no
+        # condition, and every row would match. The text can only be a value there, so it goes in twice: SQL::Abstract
+        # takes the first as the operator, and under -in both are values.
+        return [@$where, @$where] if @$where == 1 && ($where->[0] // '') =~ m/^-(?:and|or)$/i;
+        return [map { $self->_convert_where($_, $ops) } @$where];
+    }
     return $where unless $type eq 'HASH';
 
     my %out;
@@ -271,6 +359,8 @@ sub _convert_where {
             my $sub = $self->_subquery($value, !$in && $key !~ m/^-?(?:not[_ ])?in\z/i);
             $out{$key} = $in ? {-in => $sub} : $sub;
         }
+        # The list under -value is one value, such as an array of PostgreSQL
+        elsif ($key eq '-value' && ref($value) eq 'ARRAY') { $out{$key} = $value }
         elsif ($ops || $key =~ m/^-/) {
             $out{$key} = $self->_convert_where($value, $ops);
         }

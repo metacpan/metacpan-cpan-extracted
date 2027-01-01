@@ -32,9 +32,43 @@ use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
         is(\@row, ["{\"name\":\"Zo\x{eb}\"}"], "the JSON bytes decode in place");
     }
 
+    # lock_select_sql
+    {
+        my $sql = $mysql->lock_select_sql(posts => 'SELECT `id` FROM `posts` WHERE `views` > ?');
+        # 'SELECT `id` FROM `posts` WHERE `views` > ? FOR UPDATE'
+
+        is($sql, 'SELECT `id` FROM `posts` WHERE `views` > ? FOR UPDATE', "the lock");
+    }
+
+    # session_isolation_level
+    {
+        my $start = $mysql->session_isolation_level;    # undef
+
+        is($start, undef, "the level of a new session is not known");
+    }
+
+    # text_to_db
+    {
+        my $dialect = DBIx::QuickORM::Dialect::MySQL->new(dbd_mysql => 1);    # as for a DBD::mysql handle
+
+        my @binds = ("caf\xE9");
+        $dialect->text_to_db(@binds);                                         # with DBD::mysql, its internal bytes are now UTF-8
+
+        ok(utf8::is_utf8($binds[0]), "the text is upgraded");
+        is(\@binds, ["caf\xE9"], "and still the same text");
+    }
+
+    # bind_attrs
+    {
+        my $blob = $mysql->bind_attrs({affinity => 'binary'});                # {TYPE => SQL_BLOB}
+        my $text = $mysql->bind_attrs({affinity => 'string'});                # undef
+
+        is([$blob, $text], [{TYPE => DBI::SQL_BLOB()}, undef], "only a binary field has attributes");
+    }
+
     # supports_returning_*
     {
-        my $returning = $mysql->supports_returning_insert;    # 0
+        my $returning = $mysql->supports_returning_insert;                    # 0
 
         is([map { $mysql->$_ } qw/supports_returning_insert supports_returning_update supports_returning_delete/], [0, 0, 0], "no RETURNING");
         is($returning,                                                                                             0,         "none for INSERT");
@@ -42,10 +76,17 @@ use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
 
     # supports_isolation, supports_async
     {
-        my $levels = $mysql->supports_isolation;              # 1
-        my $async  = $mysql->supports_async;                  # 1
+        my $levels = $mysql->supports_isolation;                              # 1
+        my $async  = $mysql->supports_async;                                  # 1
 
         is([$levels, $async], [1, 1], "both true");
+    }
+
+    # restates_isolation
+    {
+        my $always = $mysql->restates_isolation;                              # 0
+
+        is($always, 0, "the level is stated only when the txn() call names it");
     }
 
     # session_isolation_sql
@@ -70,9 +111,9 @@ use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
         is($max, 65535, "the bind limit");
     }
 
-    # byte_limit, with the facts a connection to a server with a 64 MB packet gives
+    # byte_limit, as connecting to a server with a 64 MB packet sets it
     {
-        my $dialect = DBIx::QuickORM::Dialect::MySQL->new(DBIx::QuickORM::Dialect::MySQL->_facts('8.4.0', 64 * 1024 * 1024));
+        my $dialect = DBIx::QuickORM::Dialect::MySQL->new(byte_limit => 32 * 1024 * 1024);
 
         my $bytes = $dialect->byte_limit;         # 33554432 with a 64 MB packet
         my $none  = $mysql->byte_limit;           # undef
@@ -127,6 +168,13 @@ use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
         is(\@none, [],                       "no enum type is created");
         is($type,  q{ENUM('draft', 'live')}, "the column is an inline ENUM");
         is($check, undef,                    "with no check");
+    }
+
+    # fk_action_sql
+    {
+        my $ok = eval { $mysql->fk_action_sql('set default'); 1 };               # croaks
+
+        ok(!$ok, "no SET DEFAULT");
     }
 
     # db_type_keys

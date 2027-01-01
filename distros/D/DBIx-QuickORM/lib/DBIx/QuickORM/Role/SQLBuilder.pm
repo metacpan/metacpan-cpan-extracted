@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role::SQLBuilder;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Role::Tiny;
 
@@ -89,7 +89,7 @@ A builder should render the C<WHERE> through the request's C<where_builders> (L<
 
 =item 6.
 
-The ORM writes the SQL for some operations itself and does not call the builder, such as C<insert()>, C<insert_many()>, and C<find()> on the ORM, and C<update()>, C<delete()>, and C<refresh()> on a row.
+The ORM writes the SQL for some operations itself and does not call the builder. Examples are C<insert()>, C<insert_many()>, and C<find()> on the ORM, and C<update()>, C<delete()>, and C<refresh()> on a row.
 
 =item 7.
 
@@ -173,11 +173,11 @@ B<NOTES:>
 
 =item 1.
 
-A field name anywhere may be qualified as C<name.field>.
+Any field name in the request may be qualified, as C<name.field>.
 
 =item 2.
 
-The handle has checked that C<$FUNC> in C<[$FUNC, $field]> is a word.
+The builder may write C<$FUNC> of C<[$FUNC, $field]> into the SQL as given, because the handle has already checked that it is a word.
 
 =back
 

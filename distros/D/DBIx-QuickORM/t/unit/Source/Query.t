@@ -13,8 +13,8 @@ is($q->select_fields,        undef, "and selects every column");
 is($q->select_fields(['a']), ['a'], "or what the handle gives");
 is($q->field_records,        {},    "It has no field records");
 
-is([$q->query_sql],       ['SELECT a FROM t WHERE b = ?',              [[undef, 1]]], "query_sql is the query, its binds untyped");
-is([$q->from_sql(undef)], ['(SELECT a FROM t WHERE b = ?) qorm_query', [[undef, 1]]], "from_sql wraps it as a subquery");
+is([$q->query_sql],       ['SELECT a FROM t WHERE b = ?',                [[undef, 1]]], "query_sql is the query, its binds untyped");
+is([$q->from_sql(undef)], ["(SELECT a FROM t WHERE b = ?\n) qorm_query", [[undef, 1]]], "from_sql wraps it as a subquery, with a newline that ends a trailing -- comment");
 
 is(DBIx::QuickORM::Source::Query->new(sql => 'SELECT 1')->binds, [], "binds default to none");
 
@@ -30,8 +30,7 @@ subtest results => sub {
     is(($q->results($orm, $raw, 1, row_class => undef))[1], undef, "or the handle's, here undef: no build, the row data is handed out");
 };
 
-like(dies { DBIx::QuickORM::Source::Query->new(sql => ' ') },                    qr/^A query source needs its SQL as a string/, "Blank SQL croaks");
-like(dies { DBIx::QuickORM::Source::Query->new(sql => \'x') },                   qr/^A query source needs its SQL as a string/, "and so does a reference");
-like(dies { DBIx::QuickORM::Source::Query->new(sql => 'SELECT 1', binds => 1) }, qr/^'binds' must be an arrayref/,              "binds must be an arrayref");
+like(dies { DBIx::QuickORM::Source::Query->new(sql => ' ') },  qr/^A query source needs its SQL as a string/, "Blank SQL croaks");
+like(dies { DBIx::QuickORM::Source::Query->new(sql => \'x') }, qr/^A query source needs its SQL as a string/, "and so does a reference");
 
 done_testing;

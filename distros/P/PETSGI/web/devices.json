@@ -80,7 +80,7 @@
       ]
     ],
     "commands": "LOAD\"ML:X16HELLO\",10\nRUN",
-    "setup": "Use native Meatloaf in X16 For All Time (device 10 by default), or a compatible physical IEC device with its actual unit. The four registered X16 shortcodes belong to the reference service; use direct URLs for your own CGI. Other IEC profiles use unit 8 in examples; see each machine guide.",
+    "setup": "Use native Meatloaf in X16 For All Time (device 10 by default), or a compatible physical IEC device with its actual unit. The C64, C128 and X16 shortcodes load the PETSGI reference applications. Use direct URLs for your own CGI. Other IEC profiles use unit 8 in examples; see each machine guide.",
     "evidence": "The R49 native Meatloaf compatibility device ran X16 LOAD/RUN and Santa/Guestbook forms using isolated SQLite copies. The author also verified the standalone Hello over HTTPS on independent shared hosting. VIC-20, C64, C64 Ultimate and native 40-column C128 endpoints have server/PRG tests only. The emulator is not the ESP32 firmware runtime; physical firmware interoperability remains unverified.",
     "links": [
       [
@@ -157,5 +157,76 @@
     "download": "x16-serial-hello-world",
     "download_name": "Standalone Serialcard Hello World CGI",
     "demo": "cgi-bin/x16/serialcard/hello-world.cgi"
+  },
+  {
+    "id": "ultimate",
+    "title": "Ultimate Command Interface",
+    "interface": "C64U and C64 + Ultimate-II+ · Native TCP",
+    "summary": "A local C64 program opens a TCP connection through the computer or cartridge. Try the shared Guestbook, Santa’s Good List and four other applications.",
+    "wiki": "Ultimate-Command-Interface",
+    "why": "UCI lets the C64 use the Ultimate network stack. PETSGI-UCI.PRG runs BASIC pages from the CGI in memory. PETSGI.PRG displays data and submits forms. You can use the built-in network without a second computer, an IEC network device or a firmware change.",
+    "flow": "C64 client → UCI network target $03 → TCP port 80 → Perl CGI",
+    "operations": [
+      [
+        "Run a BASIC page with PETSGI-UCI.PRG",
+        "HTTP GET",
+        "A validated BASIC V2 program for the resident loader"
+      ],
+      [
+        "Hello, Status and Conference",
+        "HTTP GET",
+        "A greeting, a server timestamp or a page of the demo"
+      ],
+      [
+        "Browse Santa or Guestbook",
+        "HTTP GET",
+        "A list or selected entry"
+      ],
+      [
+        "Confirm a change",
+        "HTTP POST",
+        "A result for the submission"
+      ],
+      [
+        "Check an uncertain save",
+        "HTTP GET",
+        "The receipt for the original submission"
+      ],
+      [
+        "Diagnostics",
+        "TCP transfer tests, plus an optional HTTP target comparison",
+        "Connection and timing information"
+      ]
+    ],
+    "commands": "LOAD\"PETSGI\",8\nRUN",
+    "setup": "Enable Command Interface in the Memory settings. Run PETSGI.PRG from the file browser, or mount PETSGI.d64 as drive 8 and enter the lines below. Choose U for the Commodore 64 Ultimate or C for an original C64 with an Ultimate-II+.",
+    "evidence": "The two hardware profiles need separate physical tests. A VICE test can exercise client code but cannot confirm that a particular Ultimate firmware connects to the server. Only enter fictional public information over plain HTTP.",
+    "links": [
+      [
+        "Commodore 64 Ultimate manuals and firmware versions",
+        "https://commodore.net/downloads/"
+      ],
+      [
+        "Ultimate-II+ quick guide",
+        "https://1541u-documentation.readthedocs.io/en/latest/quick_guide.html"
+      ],
+      [
+        "Ultimate-II+ firmware versions",
+        "https://ultimate64.com/Firmware"
+      ],
+      [
+        "Command Interface registers",
+        "https://1541u-documentation.readthedocs.io/en/latest/uci/core_uci_architecture.html"
+      ],
+      [
+        "Network target $03",
+        "https://1541u-documentation.readthedocs.io/en/latest/uci/network_target.html"
+      ],
+      [
+        "HTTP target $06 for the optional comparison",
+        "https://1541u-documentation.readthedocs.io/en/latest/uci/http_target.html"
+      ]
+    ],
+    "demo": "cgi-bin/c64u/ultimate/hello.cgi"
   }
 ]

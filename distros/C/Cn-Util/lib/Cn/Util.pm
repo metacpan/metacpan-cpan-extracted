@@ -10,7 +10,7 @@ use Devel::Confess;
 
 package Cn::Util;
 require 5.010001;
-our $VERSION = 0.0245;
+our $VERSION = 0.0246;
 require Exporter;
 our @ISA = ('Exporter');
 our @EXPORT_OK = qw(dir execute file2string format_commas json_file_to_ref random_key random_value ref_to_json_file st structure);
@@ -428,7 +428,7 @@ sub _dir_parallel {
 	# every call, measured.  A guess that is short against the ~10 ms a job
 	# takes; the listing it was timed on is in the table above.
 	$pm->set_waitpid_blocking_sleep(0.002);
-	$pm->run_on_finish(sub {
+	my $finished = sub {
 		my ($pid, $exit, undef, $signal) = @_;
 		delete $running{$pid};
 		my $file = "$tmp/$pid";
@@ -440,7 +440,8 @@ sub _dir_parallel {
 		}
 		push @errors, $data->{error} if defined $data->{error};
 		$emit->($_) for @{ $data->{paths} };
-	});
+	};
+	$pm->run_on_finish($finished);
 	my $run = sub {
 		for my $job (@jobs) {
 			if (my $pid = $pm->start) {
@@ -456,6 +457,22 @@ sub _dir_parallel {
 			POSIX::_exit($code);
 		}
 		$pm->wait_all_children;
+		# waitpid with WNOHANG can say -1, "no such child", of a worker that is
+		# still running, and Parallel::ForkManager then warns that the worker
+		# "disappeared" and forgets it: up to 0.0245 its files were missing from
+		# the listing, with no error.  On Windows a worker posts a message to
+		# this thread as it starts, and win32_msgwait() in perl's win32/win32.c
+		# took a message that arrived as the timeout ran out for a failure.
+		# Perls 5.24.4, 5.26.3 and 5.28.3 do that; 5.30.3 asks again.  Without
+		# WNOHANG it waits for the worker, whatever messages come.
+		for my $pid (keys %running) {
+			if (waitpid($pid, 0) == $pid) {
+				$finished->($pid, $? >> 8, undef, $? & 127);
+				next;
+			}
+			delete $running{$pid};
+			push @errors, "dir: worker $pid vanished, and its exit status with it";
+		}
 	};
 	_with_own_children(sub {
 		return if eval { $run->(); 1 };

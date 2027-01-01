@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::OrmClasses;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 =pod
 
@@ -14,9 +14,12 @@ DBIx::QuickORM::Manual::OrmClasses - An ORM defined in Perl packages, by example
 
 =head1 DESCRIPTION
 
-An ORM class holds the arguments you would otherwise pass to C<new()>, in an
-C<orm> block. You adjust tables inside that block, or in table classes of
-their own.
+An ORM class is a package that holds the options you would otherwise pass to
+C<new()>, so that your programs pass only the connection. Use one when several
+programs work with the same database, or to create the tables from Perl.
+
+The options are in an C<orm> block. The settings of a table are in that block
+too, or in a table class of its own.
 
 See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
 documentation uses.
@@ -52,11 +55,11 @@ B<NOTES:>
 
 =item 1.
 
-The ORM gets its fields from the database scan. A C<schema> block declares columns only to create a new database.
+The ORM gets its fields from the database scan. A C<schema> block describes the tables for schema building. On a database that already exists, the ORM uses only the C<type> of each column in that block.
 
 =item 2.
 
-The C<orm> block takes these keywords: C<row_class>, C<autotype>, C<append_autotype>, C<auto_omit>, C<retain_cache>, C<read_back>, C<tables>, and C<override(%args)> for any other C<new()> argument except the connection arguments.
+The C<orm> block has keywords for some settings of an ORM, such as C<row_class> and C<read_back>, and C<table> and C<view> for the settings of one table. For any other argument of C<new()>, except the connection, use C<override>. L<DBIx::QuickORM::DSL/"ORM KEYWORDS"> lists the keywords.
 
 =item 3.
 
@@ -68,7 +71,7 @@ If a table is not named anywhere, the ORM uses it as scanned.
 
 =item 5.
 
-L<DBIx::QuickORM::Manual::ScanOverrides> shows every keyword next to its C<new()> argument.
+L<DBIx::QuickORM::Manual::ScanOverrides> shows the keywords for types, keys, row classes, and omitted fields, next to their C<new()> arguments.
 
 =item 6.
 
@@ -146,12 +149,30 @@ A package cannot import both C<:table> and C<:view>. A package that imports C<:o
 
     my $other = My::App->new(
         credentials => \%credentials,
-        omit        => {users => ['prefs', 'email']},    # replaces My::App::Users' omit, for this ORM only
+        omit        => {users => ['prefs', 'email']},    # for this ORM only, in place of the omit in My::App::Users
     );
 
-Settings apply from lowest to highest precedence: the keywords in the C<orm>
-block, C<override> in the C<orm> block, the tables (inline or in classes),
-and the arguments to C<new()>.
+If a setting is in several places, the ORM uses the first of these:
+
+=over 4
+
+=item 1.
+
+The arguments of C<new()>.
+
+=item 2.
+
+The settings of the table, in the C<orm> block or in a table class.
+
+=item 3.
+
+C<override> in the C<orm> block.
+
+=item 4.
+
+The other keywords in the C<orm> block.
+
+=back
 
 B<NOTES:>
 
@@ -168,6 +189,14 @@ C<omit> and C<default_fields> count as one setting, so a higher entry for either
 =item 3.
 
 C<types> merges per field, C<fks> per target table, and C<column_types> per common name.
+
+=item 4.
+
+A plain C<read_back> mode sets only the default mode, and C<row_class> sets only the default row class. The modes and row classes set for single tables stay in place.
+
+=item 5.
+
+C<time_zone> and its alias C<tz> count as one setting.
 
 =back
 
@@ -199,8 +228,8 @@ Tables given in the C<orm> block are used either way.
 =head1 SCHEMA BUILDING
 
 A table's sub may also hold its schema, so one module can create the whole
-database. L<DBIx::QuickORM::Manual::DocSchema> is such a module, and
-L<DBIx::QuickORM::Manual::SchemaBuilding> covers the keywords.
+database. L<DBIx::QuickORM::Manual::DocSchema> shows such a module. For the
+keywords, see L<DBIx::QuickORM::Manual::SchemaBuilding>.
 
 =cut
 

@@ -27,7 +27,8 @@ is_deeply([ map { decode('yaml', "---\nt: $_\n")->{t} } "caf\xc3\xa9", "\x{263a}
 {
 	unicode_mode(1);
 	is_deeply([ map { decode('yaml', "---\nt: $_\n")->{t} } "caf\xc3\xa9", "caf\x{e9}", decode('utf8', "caf\xc3\xa9") ], [ ("caf\x{e9}") x 3 ], '  ...bytes or text in character mode');
-	like(encode('yaml', { t => "caf\x{e9}" }), qr/caf\xc3\xa9/, '  ...and gives UTF-8 there too');
+	my $text = join '|', map { encode('yaml', { t => $_ }) } "caf\x{e9}", "caf\x{263a}";
+	ok($text =~ /caf\x{e9}\W.*caf\x{263a}/s && encode('http', encode('yaml', "\x{e9}")) =~ /%C3%A9/, '  ...and it gives text there, that other schemes take as UTF-8') or diag($text);
 	unicode_mode(0);
 }
 my $two = "---\na: 1\n---\nb: 2\n";

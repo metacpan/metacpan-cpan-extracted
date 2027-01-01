@@ -1,0 +1,257 @@
+=head1 NAME
+
+PETSGI::Manual::Ultimate - native TCP clients for the C64 Ultimate and Ultimate-II+
+
+=head1 START HERE
+
+Two programs share native UCI TCP on the Commodore 64 Ultimate and a C64
+with an Ultimate-II+ cartridge. Enable Command Interface in Memory settings
+and check the machine has an IP address. Start at 1 MHz.
+
+=over 4
+
+=item L<PETSGI-UCI.PRG|https://petsgi.org/downloads/ultimate/PETSGI-UCI.PRG>
+
+Use this loader for executable CGI-generated BASIC pages. It loads each
+program directly into RAM. It needs no local file after startup.
+
+=item L<PETSGI.PRG|https://petsgi.org/downloads/ultimate/PETSGI.PRG>
+
+Use the local six-app client for writes, diagnostics and optional REU caching.
+
+=back
+
+=head1 INSTALL WITHOUT USB
+
+Put your PC and Ultimate on the same trusted LAN. Open the C64U menu
+with Commodore + RESTORE, or press the cartridge's middle button. Use
+F2 to configure the device. Enable FTP File Service under Network Services
+& Timezone or Network Settings. Save changes and note the IP address.
+
+From Windows Command Prompt replace the example address with your own.
+If a Network Password is set, add C<--user petsgi> to each FTP command and
+enter the password at the prompt. FTP sends credentials in clear text.
+
+    set "ULT=192.168.1.64"
+    curl.exe -fsS -o PETSGI-UCI.PRG https://petsgi.org/downloads/ultimate/PETSGI-UCI.PRG
+    curl.exe -fsS --disable-epsv -T PETSGI-UCI.PRG ftp://%ULT%/Temp/PETSGI-UCI.PRG
+    curl.exe -fsS --disable-epsv -o CHECK.PRG ftp://%ULT%/Temp/PETSGI-UCI.PRG
+    fc.exe /b PETSGI-UCI.PRG CHECK.PRG
+
+Expect identical files. Select Temp, the file and Run in the Ultimate
+Disk File Browser. Disable FTP after use. Temp is volatile. For persistence
+use F</Flash/> in both commands only if the volume is listed, writable,
+has free space and the destination filename is available. Verify after
+power cycling. The alternative on a mounted D64 at drive 8 is
+
+    LOAD"PETSGI-UCI",8
+    RUN
+
+=head1 BASIC PAGES IN RAM
+
+Select B<U> for C64U or B<C> for the cartridge at startup. Expect
+PETSGI PROGRAMS. Press B<1> for Hello and B<B> for the menu. Try B<2>,
+wait a few seconds and press B<R> for a new UTC time. In Conference (B<3>),
+use B<N>, B<N>, B<P> to reach the second slide again. The latest Santa
+letter (B<4>) and Guestbook entry (B<5>) are read-only. Press B<Q> to
+restore BASIC memory and return to READY. Verify with C<PRINT 2+2>.
+
+To try a different endpoint, press B<L> at startup or B<U> in the
+downloaded menu. Enter C<PETSGI.ORG/UCI/C64U/PRG?P=2> or
+C<PETSGI.ORG/UCI/C64/PRG?P=2>. The URL is folded to lowercase and may
+contain up to 96 characters. Use C<http://host[:port]/path[?p=0..7]>.
+The scheme is optional. The path must serve this page format. Plain HTTP
+does not authenticate the host. Use only trusted servers and networks.
+
+The two F<ultimate/prg.cgi> endpoints receive C<?p=0> for the menu,
+C<1> for Hello, C<2> for UTC, C<3> through C<5> for slides, C<6> for
+Santa and C<7> for Guestbook. A bare browser visit shows setup instructions.
+C<PETSGI::App::UltimatePRG> generates actual tokenized C64 BASIC V2.
+A page depends on a running loader and cannot be launched independently.
+
+The startup stub relocates the loader from $0900 to $4000. Each GET must
+return HTTP 200 with a single Content-Length, application/octet-stream
+and a complete PRG of at most 4096 bytes including its $0801 address.
+F<profile.c> checks all links, line numbers, terminators and a closed
+grammar before replacing any BASIC text. Each page prints literal rows,
+reads K$ and dispatches keys through IF/THEN SYS. A final GOTO loops to
+the GET. Slots at 16384 + 3 * N accept N from 0 through 7 for pages,
+8 for quit and 9 for URL entry. Other operations and machine code are
+rejected. Database strings are filtered before tokenization.
+
+F<gate.s> saves zero page around the C client. BASIC's memory limit is
+$4000 while a page runs. The loader installs text at $0801, sets VARTAB
+after the final link and uses the stock BASIC V2 RUN and NEWSTT routines.
+A failed transfer leaves the prior text in memory. B<R> retries and B<B>
+returns to the reference server. B<Q> clears the page and restores the
+original memory ceiling. No staging disk is used.
+
+=head1 LOCAL DATA CLIENT
+
+Download L<PETSGI.PRG|https://petsgi.org/downloads/ultimate/PETSGI.PRG>,
+connect your Ultimate to the network, and enable B<Command Interface>
+under Memory in the Ultimate configuration. Use Ethernet or Wi-Fi on the
+Commodore 64 Ultimate, or Ethernet on an original C64 with Ultimate-II+.
+Wait for an IP address. The SoftIEC drive setting is independent.
+
+Run the PRG from a USB stick in the Ultimate file browser. To use the
+L<disk image|https://petsgi.org/downloads/ultimate/PETSGI.d64>, mount it
+as drive 8 and enter
+
+    LOAD"PETSGI",8
+    RUN
+
+Change 8 if necessary. Only the initial disk load uses the drive number.
+This is a local BASIC SYS launcher with a 6510 client and an assembly
+register driver. It runs at normal speed, uses a 40-column display and
+needs no Meatloaf, companion PC, firmware patch or expansion RAM.
+
+The machine description is a hint. If prompted choose B<U> for C64
+Ultimate or B<C> for C64 with Ultimate-II+. Check the label in the top
+bar. Change it from the menu before signing. Each CGI fixes the platform
+and interface used for the Guestbook label. The label records the selected
+route and makes no claim to authenticate the hardware.
+
+=head1 HARDWARE CHECKS
+
+Use B<6> then B<T> first. Record the IP locally, firmware build, PAL/NTSC,
+network type and three tick counts. A successful exchange returns Hello,
+then the client verifies all bytes in a 257-byte response and a 4096-byte
+response. Byte zero is zero and byte I<i> is I<i> modulo 256. B<R> reconnects.
+If no interface appears, check its configuration, standard I/O mapping
+and other enabled cartridges. Check DHCP, DNS and port 80 before testing writes.
+
+=over 4
+
+=item B<1> and B<2> - Hello and Status
+
+Verify the machine name and greeting. Refresh the UTC clock with B<R>.
+B<B> returns to the menu. B<Q> quits from the main menu.
+
+=item B<3> - Conference
+
+Read the three pages using B<N>, B<N>, B<P>. Compare a normal return
+with the optional cache. B<R> clears that cache and reloads the current page.
+
+=item B<4> - Santa
+
+Select a letter with the cursor and RETURN. B<A> adds one from the list.
+Use fictional data only. Enter a name and up to two toys, 22 characters
+each, and confirm with B<Y>. Use B<C> and B<Y> twice on the saved letter
+to perform two checks. Edit with B<E>, then verify both checks reset.
+B<W> opens the workshop from the list.
+
+=item B<5> - Guestbook
+
+Read a postcard, go back and press B<A> to sign. Supply a nickname and
+one or two lines, each up to 24 characters. Press RETURN after every field.
+Letters, digits, spaces, periods, apostrophes and dashes are accepted.
+DEL erases a character, HOME clears the field and RUN/STOP cancels.
+Confirm once with B<Y>. Reopen to verify one record and its platform label.
+
+=back
+
+Both applications use public lists over unauthenticated HTTP.
+Never send personal information or credentials. After a lost reply,
+RETURN checks only the receipt. Look in the L<Guestbook|https://petsgi.org/cgi-bin/web/guestbook.cgi>
+or L<Santa list|https://petsgi.org/cgi-bin/web/santa.cgi> before considering
+a fresh submission. For a 409 conflict reopen the current record.
+
+=head1 OPTIONAL TESTS
+
+B<K> then B<Y> at the menu permits the Conference cache to overwrite
+B<8 KiB of REU bank 0, $C000 through $DFFF>. Use disposable memory only.
+B<K> turns it off without restoring the old contents. The client checks
+the cache after opt-in and falls back to TCP on failure. Current-session
+page lengths and checksums remain in C64 RAM. Only Conference is cached.
+This feature is independent of the C128 cache.
+
+B<H> then B<Y> in Diagnostics requests one small Hello GET through the
+optional firmware HTTP target. Compare its tick count to the Hello row
+from B<T> on the same network. Skip it if unavailable. Older firmware
+has problems with interrupted HTTP responses, including the HEAD issue
+described in L<upstream report 1134|https://github.com/GideonZ/1541ultimate/issues/1134>.
+No client probe sends HEAD. All ordinary reads and writes use TCP.
+
+=head1 REFERENCE SERVER AND WIRE FORMAT
+
+The directories F<cgi-bin/c64/ultimate/> and F<cgi-bin/c64u/ultimate/>
+each contain hello.cgi, status.cgi, conference.cgi, diagnostics.cgi,
+santa.cgi and guestbook.cgi. The reference deployment maps the short URL
+C</uci/c64u/hello> to F<cgi-bin/c64u/ultimate/hello.cgi>, and similarly for
+the other machine and resources. Append C<?p=1> to inspect page one.
+A browser requesting HTML at the bare endpoint receives instructions.
+Each driver supplies fixed identifiers to C<PETSGI::App::Ultimate>, which
+uses C<PETSGI::Binding::Ultimate> through the existing CGI adapter.
+
+    curl -fsS -H 'Accept: text/plain' 'http://petsgi.org/uci/c64u/hello?p=1'
+    curl -fsS 'http://petsgi.org/uci/c64/diagnostics?p=257' | wc -c
+
+The client requires HTTP/1.0 or HTTP/1.1, a numeric Content-Length and
+an uncompressed body. Do not redirect the machine endpoints. A normal
+response has at most 768 bytes of printable ASCII fields separated by
+pipes, with one LF per row. The display client validates boundaries and
+never executes received bytes. The binary diagnostics accept sizes 2 to
+4096. Untrusted remote BASIC chaining is deliberately excluded from
+this public client.
+
+A C<TEXT> header carries the title and current and last page numbers.
+A C<LIST> header carries the page numbers and total. Request C<?p=d123>
+for record 123 or C<?p=workshop> for Santa totals. C<?p=nonce> issues a
+fresh 24-hex-digit form token. POST a single C<text/plain> body of at most
+160 bytes to the bare application URL using the existing SIGN, SAVE or
+CHECK field order. A committed action returns C<SAVED> and its numeric
+ID. Only GET C<?p=r> followed by that complete token to check a receipt.
+No GET or HEAD mutates the database. Identical retries at the server
+share a receipt and stale revisions are rejected.
+
+The stock network target uses UCI $03. The driver sends partial writes
+to completion, reads up to 512 bytes per command, distinguishes an idle
+socket from EOF and bounds the FIFO, header, body and wait loops.
+See F<client/ultimate/README-net.md> for error cases and register details.
+
+=head1 BUILD, TEST AND DEPLOY
+
+In a checkout with Python 3.9+, cc65 and VICE c1541 installed, choose a
+new directory outside the source tree. The client ZIP also supports the
+first build step. Run VICE integration tests from the full PETSGI source.
+
+    python3 client/ultimate/build.py /tmp/petsgi-008
+    python3 client/ultimate/vice.py /tmp/petsgi-008
+    python3 client/ultimate/test-profile.py
+    python3 client/ultimate/build.py /tmp/petsgi-loader
+    python3 -B client/ultimate/vice-loader.py /tmp/petsgi-loader
+    prove -l t/126-ultimate.t t/127-ultimate-prg.t
+
+Set C<VICE_ROM_PATH> to the VICE data search path for a licensed C64 ROM set.
+The Linux integration fixture uses x64sc, xvfb-run, Perl CGI dependencies
+and private SQLite databases. The emulator starts the exact PRG, checks
+the missing-device screen, then a monitor fixture substitutes UCI commands
+in emulated RAM. A separate py65 test runs the compiled assembly against
+simulated register FIFOs. Install py65 in a test environment before running
+
+    python3 client/ultimate/test-net.py
+    python3 client/ultimate/bench.py
+
+The opt-in C<python3 client/ultimate/live.py> uses a host TCP socket for
+read-only tests against petsgi.org. Hardware acceptance remains separate.
+The loader test uses private CGI responses by default. Set C<UCI_LIVE=1>
+for read-only Internet GETs through a host socket. Use C<REALTIME=1> for
+normal-speed PRG tests. Use a fresh directory for each private run.
+See F<docs/ULTIMATE.md> for evidence.
+
+Deploy the Perl libraries, CGI directories and generated portal together.
+Review F<client/ultimate/apache.conf> and adjust its paths for the host
+before including it inside both Apache virtual hosts. The reference
+configuration uses the existing private Santa and Guestbook databases
+outside the document root. Point the client host at your server in
+F<net.c> before rebuilding for a private deployment. Change the machine
+guides and browser links accordingly. Use private databases for test writes.
+
+=head1 SEE ALSO
+
+L<Hardware guide|https://petsgi.org/uci/>,
+L<Ultimate Command Interface wiki|https://github.com/oodler577/p5-PETSGI/wiki/Ultimate-Command-Interface>,
+L<PETSGI::Manual::Deployment>, L<PETSGI::Manual::Meatloaf>.
+
+=cut

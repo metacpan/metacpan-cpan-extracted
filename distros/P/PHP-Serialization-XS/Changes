@@ -41,3 +41,7 @@ Revision history for Perl extension PHP::Serialization::XS.
 
 0.12  Fri Jul  4 13:38:37 EDT 2025
     - Remove an extra `.` in an XS ellipsis, as reported by SREZIC in RT #167875.
+
+0.13  Thu Dec 31 09:23:30 EST 2026
+    - Fix memory disclosure in error text, as reported by F1Security Team HLML (CVE-2026-161911).
+    - Update bundled phpserialize to enforce declared input boundaries and validate structural delimiters.

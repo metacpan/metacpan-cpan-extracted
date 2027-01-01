@@ -12,6 +12,7 @@ sub browser_request {
     my ($env)=@_;
     $env ||= \%ENV;
     return 0 unless ($env->{REQUEST_METHOD}//'') =~ /\A(?:GET|HEAD)\z/;
+    return 0 if length($env->{HTTP_RANGE}//'');
     return 0 if length($env->{QUERY_STRING}//'') || length($env->{HTTP_X_PETSGI_LOADER}//'');
     return 0 if length($env->{PATH_INFO}//'');
     for my $item (split /,/,lc($env->{HTTP_ACCEPT}//'')) {
@@ -56,9 +57,12 @@ sub browser_info {
     $host='' unless $host =~ /\A[A-Za-z0-9.-]+(?::[0-9]{1,5})?\z/;
     my $path=$ENV{SCRIPT_NAME}//'';
     $path='' unless $path =~ m{\A/[A-Za-z0-9_./-]+\z};
-    my $scheme=$info{platform} eq 'meatloaf' && ($ENV{HTTPS}//'') =~ /\A(?:on|1)\z/i ? 'https' : 'http';
+    my $short = !$standalone && $ENV{PETSGI_SHORT_URL};
+    # This environment is set by the administrator, never by a client header.
+    $path=$short if $short && $short =~ m{\A/(?:ml/[a-z0-9]+|x16|pet)/[a-z0-9-]+\z};
+    my $scheme=!$short && $info{platform} eq 'meatloaf' && ($ENV{HTTPS}//'') =~ /\A(?:on|1)\z/i ? 'https' : 'http';
     my $url=_escape("$scheme://$host$path");
-    my $base=$path;
+    my $base=$short ? '' : $path;
     $base =~ s{/cgi-bin/.*\z}{};
     $base='' unless $base =~ m{\A(?:/[A-Za-z0-9_-]+)*\z};
     $base=$standalone ? 'http://petsgi.org' : _escape($base);
@@ -146,8 +150,30 @@ RUN</pre>
         if ($info{disk_service}) {
             $instructions=qq{<p>Configure a dedicated approved file directory. Mount this URL as a directory with a trailing slash using your Meatloaf device. To check a known file, load its full URL. See the deployment guide.</p><pre>$url/</pre><p>Example direct file URL: <code>$url/HELLO.PRG</code>. Read-only by default.</p>};
         }
+        if ($info{native_forms}) {
+            $instructions .= q{<p>Use up/down and Return to open a record, N/P to turn pages, R to reload and Q to quit. A adds a letter or signs the guestbook. Santa also offers W for workshop statistics, E to edit and C to check. In forms, Return accepts, DEL erases, HOME clears and cursor-left cancels; Y confirms. On C128 use native mode with 40 or 80 columns. GO64 uses the C64 endpoint. Physical read/write acceptance is pending. Use fictional public data only.</p>};
+        }
+        if (($info{target_id}//'') eq 'c128' && $info{native_forms}) {
+            $instructions .= q{<p><strong>Native BASIC 7:</strong> cursor movement, preview, N/P within the two cached pages, and F (find name or nickname) do not require another HTTP request. R refreshes from the server; opening records, editing and submitting use the existing server routes. The 80-column display has separate list and detail windows. No REU is required.</p>};
+            $instructions .= qq{<h2>Optional 1764 cache (experimental)</h2>
+<p><a href="$url/CACHE.PRG">Download CACHE.PRG</a> or load it directly. Its 8502 code can restore a list after a BASIC LOAD in either display mode.</p>
+<p><strong>Y overwrites REU bank 0 at \$C000-\$FFFF (16 KiB).</strong> Press any other key to continue without caching in the REU. Only connect or remove hardware with power off.</p>
+<p>With three or more pages, press N, N, P, P. Press V to see hits and elapsed ticks including redraw. R reloads the current page from the server. Edits, checks and signing leave the cache session. <a href="$base/$guide/index.html#reu-cache">Timing instructions</a> &middot; <a href="https://github.com/oodler577/p5-PETSGI/wiki/C128-REU-Cache">Technical guide</a>.</p><pre>LOAD"@{[uc($url)]}/CACHE.PRG",$unit
+RUN</pre>};
+        }
         if ($info{diagnostics}) {
-            $instructions .= qq{<p>Read the fixed marker at <code>$url/PROBE.SEQ</code>. POST or PUT the exact marker <code>PETSGI-OK</code> (optional trailing CR); 200 means accepted, invalid bodies are rejected. Nothing is persisted. See the platform guide for test commands.</p>};
+            $instructions .= qq{<p>Read the fixed marker at <code>$url/PROBE.SEQ</code>. POST or PUT the exact marker <code>PETSGI-OK</code> (optional trailing CR); 200 means accepted, invalid bodies are rejected. Nothing is persisted. See the platform guide for test commands and exact-size PRGs.</p>};
+            if (($info{target_id}//'') eq 'c128') {
+                $instructions .= qq{<h2>Native BASIC 7 diagnostics</h2><p><a href="$url/BENCH.PRG">BENCH.PRG</a> measures BASIC program/variable free space and local search ticks. Use native 40/80 mode; FAST is used only in the 80-column benchmark, and SLOW is restored.</p><p><a href="$url/REU.PRG">REU.PRG</a> is an optional, read-only FETCH probe of the four expected 1764 banks. It asks before DMA, does not modify REU contents, and cannot certify capacity or writes. No firmware changes. <a href="$url/REUCACHE.PRG">REUCACHE.PRG</a> checks the seven cache headers without writing to the REU.</p>
+<p><a href="$url/REUBENCH.PRG">REUBENCH.PRG</a> compares multiple 192-byte reads with one 2,560-byte read. It asks before reading the REU and never writes to it. For an application timing including redraw, use <a href="$base/$guide/index.html#reu-cache">V in the optional cache client</a>. Compare with the real S3 separately.</p><pre>LOAD"@{[uc($url)]}/BENCH.PRG",$unit
+RUN
+LOAD"@{[uc($url)]}/REU.PRG",$unit
+RUN
+LOAD"@{[uc($url)]}/REUCACHE.PRG",$unit
+RUN
+LOAD"@{[uc($url)]}/REUBENCH.PRG",$unit
+RUN</pre>};
+            }
         }
     } else { die "unknown browser info platform\n" }
     my $selfhost='';

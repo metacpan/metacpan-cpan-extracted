@@ -2,7 +2,7 @@ package DBIx::QuickORM::AggregateRow;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak/;
 
@@ -26,11 +26,11 @@ DBIx::QuickORM::AggregateRow - A computed row whose fields keep their types and 
 
 =head1 DESCRIPTION
 
-An aggregate row is one row returned by a grouped or computed handle. Its fields
-are computed and belong to no table. An aggregate row has all the metadata needed
-for fields and foreign keys to work. In the hashref from C<TO_JSON()>, each
-typed value is converted by C<TO_JSON()> on its column's type, and each untyped
-value is as it was read.
+An aggregate row is one row returned by a handle with C<group_by()> or computed
+fields. C<field()> inflates its fields through their types, and C<follow_fk()>
+follows their foreign keys. C<TO_JSON()> converts the typed fields too
+(L<DBIx::QuickORM::Role::Row>). The row belongs to no table, so it cannot be
+written.
 
 =head1 SYNOPSIS
 
@@ -189,7 +189,10 @@ Croaks if the name is not a field of the row.
 
 =cut
 
-sub inflated_field { ($_[0]->inflated_fields($_[1]))[0] }
+sub inflated_field {
+    croak "inflated_field() takes one field name. Use inflated_fields() to read several fields" if @_ > 2;
+    return ($_[0]->inflated_fields($_[1]))[0];
+}
 
 =pod
 
@@ -210,17 +213,20 @@ and C<inflated_fields()> still return the inflated values.
 
 =cut
 
-my (%DIRECT, %ORIG);
+my %DIRECT;
 
+# Reads the field directly, since inflated_field() costs three times as much. A subclass that replaces a method the
+# direct read skips goes through inflated_field(), and so does a name that is no field, which croaks there.
 sub field {
     my $self = shift;
-    return $self->inflated_field(@_) if ref($_[0]) || !($DIRECT{ref $self} // $self->_direct_columns);
+    my $name = shift;
+    croak "field() takes one field name. Use fields() to read several fields" if @_;
 
-    my ($name) = @_;
-    local $_ = $name;    # _inflated_value() sees the field name in $_ on every path, and local keeps the caller's $_
-    my $column = $self->{+COLUMNS}->{$name} // croak "The aggregate row has no field '" . ($name // 'undef') . "'";
+    return $self->inflated_field($name) unless $DIRECT{ref $self} // $self->_direct_columns;
+
+    my $column = $self->{+COLUMNS}->{$name} // return $self->inflated_field($name);
     return $self->{+ROW_DATA}->{$name} unless $column->{orm_type};
-    return ($self->_inflated_value($name, $column))[0];
+    return $self->_inflated_value($name, $column);
 }
 
 sub inflated_fields {
@@ -344,19 +350,21 @@ Croaks if no foreign key matches, or if given both C<link> and C<via>.
 
 sub follow_fk {
     my $self = shift;
-    my ($other, %params) = @_;
+    my ($other, @args) = @_;
 
+    croak "Odd number of options to follow_fk()" if @args % 2;
+    my %params  = @args;
     my @unknown = sort grep { $_ ne 'link' && $_ ne 'via' } keys %params;
-    croak "Unknown argument(s) to follow_fk(): " . join(', ' => @unknown) if @unknown;
+    croak "Unknown argument(s) to follow_fk(): " . join(', ' => @unknown) . ". It takes: link, via" if @unknown;
     croak "follow_fk() needs the table to follow to" unless defined($other) && length($other);
     croak "Give 'link' or 'via', not both" if defined($params{link}) && defined($params{via});
+    croak "The table '$other' is not in the database map" . $self->{+ORM}->_absent_note($other) unless $self->{+ORM}->db_map->table_ref($other);
 
     my $columns = $self->{+COLUMNS};
     if (defined(my $via = $params{via})) {
         croak "'via' must be one {field => target_field}" unless ref($via) eq 'HASH' && keys(%$via) == 1;
         my ($column, $field) = %$via;
         croak "'via' names '$column', which is not a field of the aggregate row"            unless $columns->{$column};
-        croak "The table '$other' is not in the database map"                               unless $self->{+ORM}->db_map->table_ref($other);
         croak "'via' names '" . ($field // 'undef') . "', which is not a field of '$other'" unless defined($field) && $self->{+ORM}->db_map->field($other, $field);
         return $self->{+ORM}->_fk_handle($other, {$field => $self->{+ROW_DATA}->{$column}}, 1);
     }
@@ -366,16 +374,20 @@ sub follow_fk {
         map { [$column, values %$_] } @{(($columns->{$column}->{fk} // {})->{$other}) // []};
     } sort keys %$columns;
 
+    my $choices = sub {
+        $self->{+ORM}->_link_choices(map { +{@$_} } @links);
+    };
     my $link = $params{link};
     if (defined $link) {
         croak "'link' must be one {field => target_field}" unless ref($link) eq 'HASH' && keys(%$link) == 1;
         my ($column, $field) = %$link;
-        @links = grep { $_->[0] eq $column && $_->[1] eq $field } @links;
-        croak "The link ($column => $field) matches no foreign key from a field to '$other'" unless @links;
+        my @match = grep { $_->[0] eq $column && $_->[1] eq $field } @links;
+        croak "The link ($column => $field) matches no foreign key from a field to '$other'" . (@links ? ". Use " . $choices->() : '') unless @match;
+        @links = @match;
     }
 
-    croak "No field of the aggregate row has a foreign key to '$other'" unless @links;
-    croak "More than one field of the aggregate row has a foreign key to '$other'. Choose one with 'link'" if @links > 1;
+    croak "No field of the aggregate row has a foreign key to '$other'. Name the linked fields with via => {a field of the row => a field of '$other'}" unless @links;
+    croak "More than one field of the aggregate row has a foreign key to '$other'. Choose one with 'link': " . $choices->() if @links > 1;
 
     my ($column, $field) = @{$links[0]};
     return $self->{+ORM}->_fk_handle($other, {$field => $self->{+ROW_DATA}->{$column}}, 1);
@@ -383,14 +395,7 @@ sub follow_fk {
 
 sub _direct_columns {
     my $class = ref($_[0]) || $_[0];
-    return $DIRECT{$class} //= (grep { ($class->can($_) // 0) != $ORIG{$_} } qw/inflated_field inflated_fields _column row_data _inflated_value/) ? 0 : 1;
-}
-
-sub _bless_ok {
-    my $class = shift;
-    return 0 if ($class->can('new') // 0) != $ORIG{new} || ($class->can('init') // 0) != $ORIG{init};
-    my @hooks = ($class->_pre_init, $class->_post_init);
-    return @hooks ? 0 : 1;
+    return $DIRECT{$class} //= (grep { $class->can($_) != __PACKAGE__->can($_) } qw/inflated_field inflated_fields _column row_data _inflated_value/) ? 0 : 1;
 }
 
 sub _field_records { $_[0]->{+COLUMNS} }
@@ -398,15 +403,14 @@ sub _field_records { $_[0]->{+COLUMNS} }
 sub _column {
     my $self = shift;
     my ($name) = @_;
-    return $self->{+COLUMNS}->{$name} // croak "The aggregate row has no field '" . ($name // 'undef') . "'";
+    return $self->{+COLUMNS}->{$name} // $self->_no_field($name);
 }
 
-# %ORIG holds the read and construction methods as defined at load time. _direct_columns() and _bless_ok() compare a
-# subclass's methods against them to tell whether the subclass overrides any.
-%ORIG = (
-    (map { $_ => __PACKAGE__->can($_) } qw/inflated_field inflated_fields _column row_data new init/),
-    _inflated_value => DBIx::QuickORM::Role::Row->can('_inflated_value'),
-);
+sub _no_field {
+    my $self = shift;
+    my ($name) = @_;
+    croak "The aggregate row has no field '" . ($name // 'undef') . "'. Its fields: " . join(', ' => sort keys %{$self->{+COLUMNS}});
+}
 
 1;
 
@@ -426,35 +430,21 @@ handle. Set C<row_class()> on the handle to get another class.
 
 =head1 ROW METHODS NOT SUPPORTED
 
-These methods do not work on aggregate rows.
+An aggregate row is computed, not stored, so these methods croak:
 
 =over 4
 
-=item * C<< $row->update >>
+=item * C<update()>, C<cas_update()>, and C<delete()>
 
-=item * C<< $row->cas_update >>
+=item * C<refresh()>, C<load()>, and C<load_all()>
 
-=item * C<< $row->delete >>
+=item * C<insert()>, C<upsert()>, C<find_or_insert()>, and C<modify()>
 
-=item * C<< $row->refresh >>
+=item * C<insert_fk()> and C<insert_many_fk()>
 
-=item * C<< $row->is_canon >>
+=item * C<is_canon()> and C<canon_status()>
 
-=item * C<< $row->canon_status >>
-
-=item * C<< $row->insert >>
-
-=item * C<< $row->modify >>
-
-=item * C<< $row->insert_fk >>
-
-=item * C<< $row->insert_many_fk >>
-
-=item * C<< $row->load >>
-
-=item * C<< $row->load_all >>
-
-=item * C<< $row->set_row_data >>
+=item * C<set_row_data()>
 
 =back
 

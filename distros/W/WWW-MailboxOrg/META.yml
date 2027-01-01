@@ -4,11 +4,11 @@ author:
   - 'Torsten Raudssus <getty@cpan.org>'
 build_requires:
   Test::Exception: '0'
-  Test::More: '0'
+  Test::More: '0.96'
 configure_requires:
   ExtUtils::MakeMaker: '0'
 dynamic_config: 0
-generated_by: 'Dist::Zilla version 6.037, CPAN::Meta::Converter version 2.150010'
+generated_by: 'Dist::Zilla version 6.040, CPAN::Meta::Converter version 2.150010'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -17,111 +17,120 @@ name: WWW-MailboxOrg
 provides:
   WWW::MailboxOrg:
     file: lib/WWW/MailboxOrg.pm
-    version: '0.100'
+    version: '0.101'
   WWW::MailboxOrg::API::Account:
     file: lib/WWW/MailboxOrg/API/Account.pm
-    version: '0.100'
+    version: '0.101'
   WWW::MailboxOrg::API::Backup:
     file: lib/WWW/MailboxOrg/API/Backup.pm
-    version: '0.100'
+    version: '0.101'
   WWW::MailboxOrg::API::Base:
     file: lib/WWW/MailboxOrg/API/Base.pm
-    version: '0.100'
+    version: '0.101'
   WWW::MailboxOrg::API::Blacklist:
     file: lib/WWW/MailboxOrg/API/Blacklist.pm
-    version: '0.100'
+    version: '0.101'
   WWW::MailboxOrg::API::Domain:
     file: lib/WWW/MailboxOrg/API/Domain.pm
-    version: '0.100'
+    version: '0.101'
   WWW::MailboxOrg::API::Invoice:
     file: lib/WWW/MailboxOrg/API/Invoice.pm
-    version: '0.100'
+    version: '0.101'
   WWW::MailboxOrg::API::Mail:
     file: lib/WWW/MailboxOrg/API/Mail.pm
-    version: '0.100'
+    version: '0.101'
   WWW::MailboxOrg::API::Mailinglist:
     file: lib/WWW/MailboxOrg/API/Mailinglist.pm
-    version: '0.100'
+    version: '0.101'
   WWW::MailboxOrg::API::Passwordreset:
     file: lib/WWW/MailboxOrg/API/Passwordreset.pm
-    version: '0.100'
+    version: '0.101'
   WWW::MailboxOrg::API::Spamprotect:
     file: lib/WWW/MailboxOrg/API/Spamprotect.pm
-    version: '0.100'
+    version: '0.101'
   WWW::MailboxOrg::API::System:
     file: lib/WWW/MailboxOrg/API/System.pm
-    version: '0.100'
+    version: '0.101'
   WWW::MailboxOrg::API::Utils:
     file: lib/WWW/MailboxOrg/API/Utils.pm
-    version: '0.100'
+    version: '0.101'
   WWW::MailboxOrg::API::Validate:
     file: lib/WWW/MailboxOrg/API/Validate.pm
-    version: '0.100'
+    version: '0.101'
   WWW::MailboxOrg::API::Videochat:
     file: lib/WWW/MailboxOrg/API/Videochat.pm
-    version: '0.100'
+    version: '0.101'
   WWW::MailboxOrg::Entity::Account:
     file: lib/WWW/MailboxOrg/Entity/Account.pm
-    version: '0.100'
+    version: '0.101'
   WWW::MailboxOrg::Entity::Domain:
     file: lib/WWW/MailboxOrg/Entity/Domain.pm
-    version: '0.100'
+    version: '0.101'
   WWW::MailboxOrg::JSONRPCRequest:
     file: lib/WWW/MailboxOrg/JSONRPCRequest.pm
-    version: '0.100'
+    version: '0.101'
   WWW::MailboxOrg::JSONRPCResponse:
     file: lib/WWW/MailboxOrg/JSONRPCResponse.pm
-    version: '0.100'
+    version: '0.101'
   WWW::MailboxOrg::LWPIO:
     file: lib/WWW/MailboxOrg/LWPIO.pm
-    version: '0.100'
+    version: '0.101'
   WWW::MailboxOrg::Role::API:
     file: lib/WWW/MailboxOrg/Role/API.pm
-    version: '0.100'
+    version: '0.101'
   WWW::MailboxOrg::Role::HTTP:
     file: lib/WWW/MailboxOrg/Role/HTTP.pm
-    version: '0.100'
+    version: '0.101'
   WWW::MailboxOrg::Role::IO:
     file: lib/WWW/MailboxOrg/Role/IO.pm
-    version: '0.100'
+    version: '0.101'
   WWW::MailboxOrg::Role::RPC:
     file: lib/WWW/MailboxOrg/Role/RPC.pm
-    version: '0.100'
+    version: '0.101'
   WWW::MailboxOrg::Types:
     file: lib/WWW/MailboxOrg/Types.pm
-    version: '0.100'
+    version: '0.101'
 requires:
   Carp: '0'
   File::HomeDir: '0'
   Getopt::Long::Descriptive: '0'
-  JSON::MaybeXS: '0'
+  HTTP::Request: '0'
+  JSON::MaybeXS: '1.004000'
+  LWP::Protocol::https: '0'
+  LWP::UserAgent: '0'
   Log::Any: '0'
   Moo: '1.006'
-  MooX::Singleton: '0'
   Params::ValidationCompiler: '0'
   Path::Tiny: '0'
   Pod::Usage: '0'
   Type::Library: '1.012'
   Type::Utils: '1.012'
   Types::Standard: '1.012'
+  URI: '0'
+  namespace::clean: '0'
+  perl: '5.012'
 resources:
   IRC: irc://irc.perl.org/#perl-help
   IRC_user: Getty
   bugtracker: https://github.com/Getty/p5-www-mailboxorg/issues
   homepage: https://github.com/Getty/p5-www-mailboxorg
   repository: https://github.com/Getty/p5-www-mailboxorg.git
-version: '0.100'
+version: '0.101'
 x_Dist_Zilla:
   perl:
-    version: '5.036000'
+    version: '5.040001'
   plugins:
     -
       class: Dist::Zilla::Plugin::Git::GatherDir
       config:
         Dist::Zilla::Plugin::GatherDir:
           exclude_filename:
+            - .ack.md
+            - .karr
+            - .worktreeinclude
             - README.md
-          exclude_match: []
+          exclude_match:
+            - ^docs/superpowers/
           include_dotfiles: 1
           prefix: ''
           prune_directory: []
@@ -131,68 +140,76 @@ x_Dist_Zilla:
       name: '@Author::GETTY/Git::GatherDir'
       version: '2.052'
     -
+      class: Dist::Zilla::Plugin::GatherAgentContext
+      name: '@Author::GETTY/GatherAgentContext'
+      version: '0.003'
+    -
       class: Dist::Zilla::Plugin::ManifestSkip
       name: '@Author::GETTY/@Filter/ManifestSkip'
-      version: '6.037'
+      version: '6.040'
     -
       class: Dist::Zilla::Plugin::MetaYAML
       name: '@Author::GETTY/@Filter/MetaYAML'
-      version: '6.037'
-    -
-      class: Dist::Zilla::Plugin::License
-      name: '@Author::GETTY/@Filter/License'
-      version: '6.037'
+      version: '6.040'
     -
       class: Dist::Zilla::Plugin::Readme
       name: '@Author::GETTY/@Filter/Readme'
-      version: '6.037'
+      version: '6.040'
     -
       class: Dist::Zilla::Plugin::ExtraTests
       name: '@Author::GETTY/@Filter/ExtraTests'
-      version: '6.037'
+      version: '6.040'
     -
       class: Dist::Zilla::Plugin::ExecDir
       name: '@Author::GETTY/@Filter/ExecDir'
-      version: '6.037'
+      version: '6.040'
     -
       class: Dist::Zilla::Plugin::ShareDir
       name: '@Author::GETTY/@Filter/ShareDir'
-      version: '6.037'
+      version: '6.040'
     -
       class: Dist::Zilla::Plugin::MakeMaker
       config:
         Dist::Zilla::Role::TestRunner:
           default_jobs: 1
       name: '@Author::GETTY/@Filter/MakeMaker'
-      version: '6.037'
+      version: '6.040'
     -
       class: Dist::Zilla::Plugin::Manifest
       name: '@Author::GETTY/@Filter/Manifest'
-      version: '6.037'
+      version: '6.040'
     -
       class: Dist::Zilla::Plugin::TestRelease
       name: '@Author::GETTY/@Filter/TestRelease'
-      version: '6.037'
-    -
-      class: Dist::Zilla::Plugin::ConfirmRelease
-      name: '@Author::GETTY/@Filter/ConfirmRelease'
-      version: '6.037'
+      version: '6.040'
     -
       class: Dist::Zilla::Plugin::UploadToCPAN
       name: '@Author::GETTY/@Filter/UploadToCPAN'
-      version: '6.037'
+      version: '6.040'
+    -
+      class: Dist::Zilla::Plugin::Author::GETTY::InstallCheck
+      name: '@Author::GETTY/Author::GETTY::InstallCheck'
+      version: '0.332'
+    -
+      class: Dist::Zilla::Plugin::ConfirmRelease
+      name: '@Author::GETTY/ConfirmRelease'
+      version: '6.040'
+    -
+      class: Dist::Zilla::Plugin::LicenseFile
+      name: '@Author::GETTY/LicenseFile'
+      version: '0.003'
     -
       class: Dist::Zilla::Plugin::MetaConfig
       name: '@Author::GETTY/MetaConfig'
-      version: '6.037'
+      version: '6.040'
     -
       class: Dist::Zilla::Plugin::MetaJSON
       name: '@Author::GETTY/MetaJSON'
-      version: '6.037'
+      version: '6.040'
     -
       class: Dist::Zilla::Plugin::PodSyntaxTests
       name: '@Author::GETTY/PodSyntaxTests'
-      version: '6.037'
+      version: '6.040'
     -
       class: Dist::Zilla::Plugin::Test::ChangesHasContent
       name: '@Author::GETTY/Test::ChangesHasContent'
@@ -205,7 +222,7 @@ x_Dist_Zilla:
             -
               class: Dist::Zilla::Plugin::FinderCode
               name: '@Author::GETTY/MetaProvides::Package/AUTOVIV/:InstallModulesPM'
-              version: '6.037'
+              version: '6.040'
           include_underscores: 0
         Dist::Zilla::Role::MetaProvider::Provider:
           $Dist::Zilla::Role::MetaProvider::Provider::VERSION: '2.002004'
@@ -213,7 +230,7 @@ x_Dist_Zilla:
           inherit_version: 1
           meta_noindex: 1
         Dist::Zilla::Role::ModuleMetadata:
-          Module::Metadata: '1.000037'
+          Module::Metadata: '1.000038'
           version: '0.006'
       name: '@Author::GETTY/MetaProvides::Package'
       version: '2.004003'
@@ -224,7 +241,7 @@ x_Dist_Zilla:
     -
       class: Dist::Zilla::Plugin::MetaResources
       name: '@Author::GETTY/MetaResources'
-      version: '6.037'
+      version: '6.040'
     -
       class: Dist::Zilla::Plugin::InstallRelease
       name: '@Author::GETTY/InstallRelease'
@@ -237,10 +254,10 @@ x_Dist_Zilla:
       class: Dist::Zilla::Plugin::Git::CheckFor::CorrectBranch
       config:
         Dist::Zilla::Role::Git::Repo:
-          git_version: 2.39.5
+          git_version: 2.47.3
           repo_root: .
       name: '@Author::GETTY/Git::CheckFor::CorrectBranch'
-      version: '0.014'
+      version: '0.015'
     -
       class: Dist::Zilla::Plugin::Prereqs::FromCPANfile
       name: '@Author::GETTY/Prereqs::FromCPANfile'
@@ -258,75 +275,75 @@ x_Dist_Zilla:
             -
               class: Pod::Weaver::Plugin::EnsurePod5
               name: '@CorePrep/EnsurePod5'
-              version: '4.020'
+              version: '4.022'
             -
               class: Pod::Weaver::Plugin::H1Nester
               name: '@CorePrep/H1Nester'
-              version: '4.020'
+              version: '4.022'
             -
               class: Pod::Weaver::Plugin::SingleEncoding
               name: '@GETTY/SingleEncoding'
-              version: '4.020'
+              version: '4.022'
             -
               class: Pod::Weaver::Section::Name
               name: '@GETTY/Name'
-              version: '4.020'
+              version: '4.022'
             -
               class: Pod::Weaver::Section::Version
               name: '@GETTY/Version'
-              version: '4.020'
+              version: '4.022'
             -
               class: Pod::Weaver::Section::Region
               name: '@GETTY/Prelude'
-              version: '4.020'
+              version: '4.022'
             -
               class: Pod::Weaver::Section::Generic
               name: '@GETTY/Synopsis'
-              version: '4.020'
+              version: '4.022'
             -
               class: Pod::Weaver::Section::Generic
               name: '@GETTY/Description'
-              version: '4.020'
+              version: '4.022'
             -
               class: Pod::Weaver::Section::Generic
               name: '@GETTY/Overview'
-              version: '4.020'
+              version: '4.022'
             -
               class: Pod::Weaver::Section::Generic
               name: '@GETTY/Stability'
-              version: '4.020'
+              version: '4.022'
             -
               class: Pod::Weaver::Section::Leftovers
               name: '@GETTY/Leftovers'
-              version: '4.020'
+              version: '4.022'
             -
               class: Pod::Weaver::Section::Region
               name: '@GETTY/postlude'
-              version: '4.020'
+              version: '4.022'
             -
-              class: Pod::Weaver::Section::GenerateSection
+              class: Pod::Weaver::Section::Author::GETTY::Support
               name: '@GETTY/Support'
-              version: '4.020'
+              version: '0.332'
             -
               class: Pod::Weaver::Section::GenerateSection
               name: '@GETTY/Contributing'
-              version: '4.020'
+              version: '4.022'
             -
               class: Pod::Weaver::Section::Authors
               name: '@GETTY/Authors'
-              version: '4.020'
+              version: '4.022'
             -
-              class: Pod::Weaver::Section::Legal
+              class: Pod::Weaver::Section::Author::GETTY::Legal
               name: '@GETTY/Legal'
-              version: '4.020'
+              version: '0.332'
             -
               class: Pod::Weaver::Plugin::Transformer
               name: '@GETTY/List'
-              version: '4.020'
+              version: '4.022'
             -
               class: Pod::Weaver::Plugin::Transformer
               name: '@GETTY/GETTY'
-              version: '4.020'
+              version: '4.022'
       name: '@Author::GETTY/PodWeaver'
       version: '4.010'
     -
@@ -336,7 +353,7 @@ x_Dist_Zilla:
           phase: develop
           type: recommends
       name: '@Author::GETTY/@Git::VersionManager/pluginbundle version'
-      version: '6.037'
+      version: '6.040'
     -
       class: Dist::Zilla::Plugin::RewriteVersion::Transitional
       config:
@@ -375,7 +392,7 @@ x_Dist_Zilla:
           allow_dirty_match: []
           changelog: Changes
         Dist::Zilla::Role::Git::Repo:
-          git_version: 2.39.5
+          git_version: 2.47.3
           repo_root: .
         Dist::Zilla::Role::Git::StringFormatter:
           time_zone: local
@@ -388,11 +405,11 @@ x_Dist_Zilla:
           branch: ~
           changelog: Changes
           signed: 0
-          tag: '0.100'
+          tag: '0.101'
           tag_format: '%v'
           tag_message: v%V
         Dist::Zilla::Role::Git::Repo:
-          git_version: 2.39.5
+          git_version: 2.47.3
           repo_root: .
         Dist::Zilla::Role::Git::StringFormatter:
           time_zone: local
@@ -412,7 +429,7 @@ x_Dist_Zilla:
     -
       class: Dist::Zilla::Plugin::NextRelease
       name: '@Author::GETTY/@Git::VersionManager/NextRelease'
-      version: '6.037'
+      version: '6.040'
     -
       class: Dist::Zilla::Plugin::Git::Commit
       config:
@@ -426,10 +443,12 @@ x_Dist_Zilla:
             - Changes
             - Makefile.PL
           allow_dirty_match:
+            - (?^:^bin/)
             - (?^:^lib/.*\.pm$)
+            - (?^:^script/)
           changelog: Changes
         Dist::Zilla::Role::Git::Repo:
-          git_version: 2.39.5
+          git_version: 2.47.3
           repo_root: .
         Dist::Zilla::Role::Git::StringFormatter:
           time_zone: local
@@ -443,64 +462,64 @@ x_Dist_Zilla:
             - origin
           remotes_must_exist: 1
         Dist::Zilla::Role::Git::Repo:
-          git_version: 2.39.5
+          git_version: 2.47.3
           repo_root: .
       name: '@Author::GETTY/Git::Push'
       version: '2.052'
     -
-      class: Dist::Zilla::Plugin::GitHub::CreateRelease
-      name: '@Author::GETTY/GitHub::CreateRelease'
-      version: '0.0008'
+      class: Dist::Zilla::Plugin::Author::GETTY::GitHubRelease
+      name: '@Author::GETTY/Author::GETTY::GitHubRelease'
+      version: '0.332'
     -
       class: Dist::Zilla::Plugin::FinderCode
       name: ':InstallModules'
-      version: '6.037'
+      version: '6.040'
     -
       class: Dist::Zilla::Plugin::FinderCode
       name: ':IncModules'
-      version: '6.037'
+      version: '6.040'
     -
       class: Dist::Zilla::Plugin::FinderCode
       name: ':TestFiles'
-      version: '6.037'
+      version: '6.040'
     -
       class: Dist::Zilla::Plugin::FinderCode
       name: ':ExtraTestFiles'
-      version: '6.037'
+      version: '6.040'
     -
       class: Dist::Zilla::Plugin::FinderCode
       name: ':ExecFiles'
-      version: '6.037'
+      version: '6.040'
     -
       class: Dist::Zilla::Plugin::FinderCode
       name: ':PerlExecFiles'
-      version: '6.037'
+      version: '6.040'
     -
       class: Dist::Zilla::Plugin::FinderCode
       name: ':ShareFiles'
-      version: '6.037'
+      version: '6.040'
     -
       class: Dist::Zilla::Plugin::FinderCode
       name: ':MainModule'
-      version: '6.037'
+      version: '6.040'
     -
       class: Dist::Zilla::Plugin::FinderCode
       name: ':AllFiles'
-      version: '6.037'
+      version: '6.040'
     -
       class: Dist::Zilla::Plugin::FinderCode
       name: ':NoFiles'
-      version: '6.037'
+      version: '6.040'
     -
       class: Dist::Zilla::Plugin::FinderCode
       name: '@Author::GETTY/MetaProvides::Package/AUTOVIV/:InstallModulesPM'
-      version: '6.037'
+      version: '6.040'
   zilla:
     class: Dist::Zilla::Dist::Builder
     config:
       is_trial: 0
-    version: '6.037'
+    version: '6.040'
 x_authority: cpan:GETTY
-x_generated_by_perl: v5.36.0
-x_serialization_backend: 'YAML::Tiny version 1.74'
+x_generated_by_perl: v5.40.1
+x_serialization_backend: 'YAML::Tiny version 1.76'
 x_spdx_expression: 'Artistic-1.0-Perl OR GPL-1.0-or-later'

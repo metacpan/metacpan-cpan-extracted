@@ -3,8 +3,8 @@ package Praxo::Core;
 use strict;
 use warnings;
 
-our $VERSION = '0.22.0';
-our $SPEC_VERSION = '0.4.0';
+our $VERSION = '0.23.1';
+our $SPEC_VERSION = '0.5.0';
 
 sub version {
     return $VERSION;

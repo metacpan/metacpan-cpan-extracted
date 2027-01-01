@@ -1,4 +1,4 @@
-package App::fperlcritic::Isolated 0.005;
+package App::fperlcritic::Isolated 0.006;
 
 # ABSTRACT: Run MCE in a process group of its own
 
@@ -101,7 +101,7 @@ App::fperlcritic::Isolated - Run MCE in a process group of its own
 
 =head1 VERSION
 
-version 0.005
+version 0.006
 
 =head1 SYNOPSIS
 

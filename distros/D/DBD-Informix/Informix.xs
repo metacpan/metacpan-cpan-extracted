@@ -1,12 +1,14 @@
 /*
- * @(#)$Id: Informix.xs,v 2010.1 2010/08/31 21:25:14 jleffler Exp $
+ * File:        Informix.xs
+ * Description: XS definitions for DBD::Informix
  *
- * Copyright 1994-95 Tim Bunce
- * Copyright 1995-96 Alligator Descartes
- * Copyright 1996-99 Jonathan Leffler
- * Copyright 2000    Informix Software Inc
- * Copyright 2002-03 IBM
- * Copyright 2004-08 Jonathan Leffler
+ * Copyright 1994-1995 Tim Bunce
+ * Copyright 1995-1996 Alligator Descartes
+ * Copyright 1996-1999 Jonathan Leffler
+ * Copyright 2000      Informix Software Inc
+ * Copyright 2002-2003 IBM
+ * Copyright 2004-2008 Jonathan Leffler
+ * Copyright 2026      HCL Technologies Ltd.  All rights reserved.
  *
  * You may distribute under the terms of either the GNU General Public
  * License or the Artistic License, as specified in the Perl README file.
@@ -17,12 +19,6 @@
 #include "Informix.h"
 
 DBISTATE_DECLARE;
-
-/* Assume string concatenation is available */
-#ifndef lint
-/* Prevent over-aggressive optimizers from eliminating ID string */
-const char jlss_id_informix_xs[] = "@(#)$Id: Informix.xs,v 2010.1 2010/08/31 21:25:14 jleffler Exp $";
-#endif /* lint */
 
 MODULE = DBD::Informix PACKAGE = DBD::Informix
 

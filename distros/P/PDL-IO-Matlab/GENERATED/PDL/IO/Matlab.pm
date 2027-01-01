@@ -11,7 +11,7 @@ use PDL::Exporter;
 use DynaLoader;
 
 
-   our $VERSION = '0.009';
+   our $VERSION = '0.011';
    our @ISA = ( 'PDL::Exporter','DynaLoader' );
    push @PDL::Core::PP, __PACKAGE__;
    bootstrap PDL::IO::Matlab $VERSION;
@@ -35,7 +35,9 @@ This module provides routines to read and write pdls to and from
 data files in Matlab formats. The module uses the matio C library.
 Both functional and OO interface are provided.
 
-Only real, multi-dimensional arrays corresponding to PDL data types are supported.
+Real and complex, multi-dimensional arrays corresponding to PDL data types can be
+read and written. Structs, cell arrays and character arrays can be read, see
+L</Matlab and Perl values>.
 Compression for both reading and writing is supported.
 
 See the section L</CAVEATS> for important information on potential problems when using
@@ -68,7 +70,7 @@ use PDL::NiceSlice;
 use PDL::Options;
 use Data::Dumper;
 
-#line 86 "matlab.pd"
+#line 88 "matlab.pd"
 my %Format_list =  (
     MAT73 => 0,
     MAT5 => 1,
@@ -102,7 +104,7 @@ The functional interface.
 
 =for ref
 
-Return all arrays in C<$filename>
+Return all variables in C<$filename>
 
 =for usage
 
@@ -114,7 +116,8 @@ Return all arrays in C<$filename>
  # to 1-d arrays.
  @pdls = matlab_read($filename, { onedr => 0 } );
 
-Reads all data in the file C<$filename>.
+Reads all data in the file C<$filename>. See L</Matlab and Perl values> for
+what is returned.
 Formats 4, 5, and 7.3 are supported. Options
 are passed to L</B<new>>.
 
@@ -183,7 +186,7 @@ sub matlab_write {
     my $format = $strings[1] || 'MAT5';
     my $opth = { format => $format };
     foreach (keys %{$hashes[0]}) { $opth->{$_} = $hashes[0]->{$_} }
-#line 203 "matlab.pd"
+#line 206 "matlab.pd"
     my $mat = PDL::IO::Matlab->new($filename, '>', $opth);
     $mat->write(@refs) if @refs;
     $mat->close;
@@ -214,6 +217,58 @@ sub matlab_print_info {
     $mat->print_all_var_info(@_);
     $mat->close;
 }
+
+=head1 Matlab and Perl values
+
+=over
+
+=item numeric and logical arrays
+
+An ndarray. The name of the variable is in its header, see C<namekey> in
+L</B<new>>.
+
+Complex arrays give C<cfloat> for C<single>, otherwise C<cdouble>. This includes
+complex integers, which PDL does not have: 64-bit ones beyond 2**53 are rounded.
+
+=item char
+
+A string. If there is more than one row, a reference to an array of strings.
+
+=item 1x1 struct
+
+A reference to a hash with the fields.
+
+=item other struct arrays
+
+A reference to an array of hash references. The Matlab file does not distinguish
+a struct array with one element from a 1x1 struct, so that is a hash reference.
+
+=item cell array
+
+A reference to an array, also if there is only one element.
+
+=item sparse array
+
+A L<PDL::CCS::Nd> object, which is not an ndarray. This needs L<PDL::CCS> 1.24.1
+or later, which is not installed with this module. Without it, sparse arrays are
+treated like the unsupported types below.
+
+The object always has two dimensions, also for C<1xn> and C<nx1>, and has no header, so
+use the name that L</B<read_next>> returns in list context. C<< $s->decode >> gives
+an ndarray with all elements, C<< $s->whichND >> and C<< $s->whichVals >> only the
+elements that are not zero. The values are C<byte> for C<logical>, C<float> or C<cfloat>
+for C<single>, otherwise C<double> or C<cdouble>. As of version 1.24.1, matrix multiplication
+in L<PDL::CCS> ignores the imaginary part of complex values.
+
+=back
+
+C<1xn> and C<nx1> cell and struct arrays give a flat array. With more dimensions,
+or with C<< onedr => 0 >>, the arrays are nested: C<c{2,3}> in Matlab is
+C<< $c->[1][2] >>, like C<< $x->at(1,2) >> for an ndarray.
+
+Objects and function handles are not supported.
+Inside a struct or cell array they are replaced by C<undef> with a warning, otherwise
+an exception is thrown.
 
 =head1 METHODS
 
@@ -378,36 +433,84 @@ sub close {
    $self;
 }
 
+# Called by matvar_sparse_to_sv in matvar_to_sv.c. Returns an object, or a string
+# with the reason why there is none.
+my $ccs_error;
+sub _make_ccs {
+    my ($which, $vals, @dims) = @_;
+    local ($@, $SIG{__DIE__});
+    if (!defined $ccs_error) {
+        $ccs_error = '';
+        if (!eval { require PDL::CCS::Nd; PDL::CCS::Nd->VERSION('1.24.1'); 1 }) {
+            $ccs_error = 'Sparse Array: this needs PDL::CCS 1.24.1 or later';
+            $ccs_error .= ": $@" if $@ !~ m{^Can't locate PDL/CCS/Nd\.pm };
+        }
+    }
+    my $error = $ccs_error;
+    if (!$error) {
+        my $ccs = eval {
+            PDL::CCS::Nd->newFromWhich($which, $vals, missing => 0,
+                pdims => PDL->pdl(PDL::indx(), \@dims));
+        };
+        return $ccs if defined $ccs;
+        $error = "Sparse Array: $@";
+    }
+    $error =~ s/\s+\z//;
+    $error;
+}
+
 =head2 B<read_next>
 
 =head3 Usage
 
- my $x = $mat->read_next;
- print "End of file\n" unless ref($x);
+ my ($eof,$x) = $mat->read_next;
+ print "End of file\n" if $eof;
 
- my ($err,$x) = $mat->read_next;
- print "End of file\n" if $err;
+ my ($eof,$x,$name) = $mat->read_next;
 
-Read one pdl from file associated with object C<$mat>.
+Read the next variable from the file associated with object C<$mat>. See
+L</Matlab and Perl values> for what is returned. In scalar context, returns
+only the value, which is undefined at the end of the file. Throws an exception
+if the variable is of an unsupported type, or if libmatio reports an error reading it.
 
 =cut
 
 sub read_next {
     my $self = shift;
-    my ($pdl,$matlab_name) = _convert_next_matvar_to_pdl($self->get_handle,
-        $self->get_onedr);
-    my $err = ref($pdl) ? 0 : 1;
-    $pdl->hdr->{$self->get_namekey} = $matlab_name if defined $matlab_name;
-    return ($err,$pdl);
+    my ($name,$value) = _read_next($self->get_handle, $self->get_onedr);
+    my $eof = defined $name ? 0 : 1;
+    $value->hdr->{$self->get_namekey} = $name if UNIVERSAL::isa($value, 'PDL');
+    wantarray ? ($eof,$value,$name) : $value;
+}
+
+=head2 B<read>
+
+=head3 Usage
+
+ my $x = $mat->read('x');               # variable x
+ my $vc = $mat->read('sa','head','vc'); # sa.head.vc
+
+Read one variable, or one field of a struct, by name. Only the data
+asked for are loaded, which matters if the struct also contains large arrays.
+Every struct on the way must be 1x1. Throws an exception if there is no such
+variable or field. Does not affect what L</B<read_next>> reads next.
+
+=cut
+
+sub read {
+    my ($self,@path) = @_;
+    my $value = _read_path($self->get_handle, $self->get_onedr, @path);
+    $value->hdr->{$self->get_namekey} = $path[-1] if UNIVERSAL::isa($value, 'PDL');
+    $value;
 }
 
 =head2 B<read_all>
 
 =head3 Usage
 
- my @pdls = $mat->read_all;
+ my @values = $mat->read_all;
 
-Read all remaining pdls from file associated with object C<$mat>.
+Read all remaining variables from file associated with object C<$mat>.
 
 =cut
 
@@ -415,9 +518,9 @@ sub read_all {
     my $self = shift;
     my @res;
     while(1) {
-        my ($err,$pdl) = read_next($self);
-        last if $err;
-        push @res, $pdl;
+        my ($eof,$value) = $self->read_next; # throws an exception for errors
+        last if $eof;
+        push @res, $value;
     }
     @res;
 }
@@ -594,7 +697,7 @@ sub print_all_var_info {
     _extra_matio_print_all_var_info($handle,$printdata);
 }
 
-#line 660 "matlab.pd"
+#line 763 "matlab.pd"
     sub get_handle {
         my $self = shift;
        barf 'PDL::IO::Matlab::get_handle: handle not defined.' unless
@@ -731,7 +834,7 @@ PDL::IO::Matlab.
 get_handle set_handle get_mode set_mode get_filename set_filename get_format set_format get_varbasew set_varbasew get_onedw set_onedw get_onedr set_onedr get_namekey set_namekey get_wvarnum set_wvarnum get_compress set_compress
 =cut
 
-#line 664 "matlab.pd"
+#line 767 "matlab.pd"
 
 =head1 CAVEATS
 
@@ -816,7 +919,7 @@ of this module.
 #}
 
 ###########################################################################
-#line 820 "Matlab.pm"
+#line 923 "Matlab.pm"
 
 # Exit with OK status
 

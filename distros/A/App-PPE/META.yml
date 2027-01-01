@@ -5,7 +5,7 @@ author:
 build_requires:
   Test::More: '0.98'
 configure_requires:
-  Module::Build::Tiny: '0.035'
+  ExtUtils::MakeMaker: '6.64'
 dynamic_config: 0
 generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150010'
 license: perl
@@ -26,7 +26,7 @@ no_index:
 provides:
   App::PPE:
     file: lib/App/PPE.pm
-    version: v0.41.1
+    version: v0.41.2
 requires:
   Parse::ErrorString::Perl: '0'
   Term::ANSIColor: '0'
@@ -35,7 +35,7 @@ resources:
   bugtracker: https://github.com/kfly8/p5-App-PPE/issues
   homepage: https://github.com/kfly8/p5-App-PPE
   repository: https://github.com/kfly8/p5-App-PPE.git
-version: v0.41.1
+version: v0.41.2
 x_contributors:
   - 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

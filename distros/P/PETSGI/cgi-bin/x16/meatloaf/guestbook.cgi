@@ -46,7 +46,7 @@ unless (defined $db && $db =~ m{\A/} && -f $db &&
     };
     exit;
 }
-my $app=PETSGI::App::Guestbook->new(db=>$db);
+my $app=PETSGI::App::Guestbook->new(db=>$db,platform=>'x16',interface=>'meatloaf');
 my $unit=$ENV{PETSGI_MEATLOAF_UNIT} // 10;
 PETSGI::Adapter::X16FormCGI->run(
     meatloaf=>1,unit=>$unit,

@@ -11,7 +11,7 @@ use File::Temp qw/tempdir/;
 use POSIX();
 use Scalar::Util qw/weaken/;
 use DBIx::QuickORM;
-use DBIx::QuickORM::Value qw/inflated/;
+use DBIx::QuickORM::Value qw/inflated raw/;
 
 sub dbh { DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1, @_}) }
 
@@ -154,6 +154,8 @@ subtest lookup_table => sub {
     ok($orm->is_canon(users  => $al), "and clears only that row");
     $orm->clear_cache('users');
     ok(!$orm->is_canon(users => $al), "clear_cache(\$table) clears a table");
+    my ($file, $line) = (__FILE__, __LINE__ + 1);
+    like(dies { $orm->clear_cache('user') }, qr/^The table 'user' is not in the database map at \Q$file\E line $line\.$/, "and croaks at the caller's line for a table that is not in the map");
     $lookup->ingest(users => $al);
     $orm->clear_cache;
     ok(!$orm->is_canon(users => $al), "clear_cache clears everything");
@@ -244,7 +246,10 @@ subtest find => sub {
     is($orm->find(pairs => [1, 2])->field('name'),        'p',                      "an arrayref key in key order");
     is($orm->find(users => 2),                            undef,                    "undef when there is no such row");
     is($orm->find(users => 1, cache => 0)->field('name'), 'bob',                    "refresh_row's options pass through");
-    like(dies { $orm->find(pairs => 1) }, qr/^The table 'pairs' has a compound primary key/, "a bad key croaks as the handle's find does");
+    like(dies { $orm->find(pairs => 1) },                     qr/^The table 'pairs' has a compound primary key/,                                                                                                     "a bad key croaks as the handle's find does");
+    like(dies { $orm->find(users => 1, cahce => 0) },         qr/^Unknown argument\(s\) to find\(\): cahce\. It takes: cache, canonical, data, db, fields, raw, row_class at \Q${\__FILE__}\E line ${\__LINE__}\.$/, "An unknown option croaks, naming find()");
+    like(dies { $orm->handle('users')->find(1, cahce => 0) }, qr/^Unknown argument\(s\) to find\(\): cahce/,                                                                                                         "on a handle too");
+    like(dies { $orm->find(users => 1, 'cache') },            qr/^Odd number of options to find\(\)/,                                                                                                                "and so does an option without a value");
 
     my $copy = DBIx::QuickORM::Row->new(orm => $orm, table => 'users', row_data => {id => 1, name => 'old'});
     my $by   = $orm->find(users => $copy);
@@ -254,11 +259,11 @@ subtest find => sub {
 
     my $mock = mock 'DBIx::QuickORM::Map' => (around => [normalize_pk => sub { my $orig = shift; $main::NORMALIZED++; $orig->(@_) }]);
     local $main::NORMALIZED = 0;
-    $orm->find(users => {id => 1});
-    $orm->handle('users')->find({id => 1});
-    is($main::NORMALIZED, 2, "The key is normalized once per find");
-    $orm->find(users => 1);
-    is($main::NORMALIZED,                        2,                        "A plain value for a single untyped key needs no normalizing");
+    $orm->find(@$_) for [users => 1], [users => [1]], [users => {id => 1}], [pairs => [1, 2]], [pairs => {a => 1, b => 2}];
+    is($main::NORMALIZED, 0, "Plain values need no normalizing, in any form of the key");
+    $orm->find(pairs => [1, raw(2)]);
+    $orm->handle('pairs')->find({a => 1, b => raw(2)});
+    is($main::NORMALIZED,                        2,                        "A key with a marker is normalized once per find");
     is($orm->refresh_row(users => 1, data => 1), {id => 1, name => 'bob'}, "refresh_row takes a key in any form too");
 };
 
@@ -391,26 +396,27 @@ subtest debug => sub {
     is($?, 0, "A forked child's new Connection keeps the Debug object, which records the reconnect as clearing everything");
 };
 
-subtest delete_row_debug_caller => sub {
+subtest debug_caller => sub {
     my $dbh = dbh();
     $dbh->do('CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT)');
     my $orm = DBIx::QuickORM->new(dbh => $dbh, debug => 1);
-    my @seen;
-    my $mock = mock('DBIx::QuickORM::Connection' => (around => [delete_row => sub { my $orig = shift; push @seen => $orm->debug->caller; $orig->(@_) }]));
+    my $by  = sub { $orm->canon_status(items => $_[0])->{by} };
 
-    my $line = __LINE__ + 1;
-    is($orm->handle('items')->delete_row($orm->insert(items => {name => 'a'})), 1,                                                               "A handle's delete_row() deletes the row");
-    is($seen[-1],                                                               ['main', __FILE__, $line, 'DBIx::QuickORM::Handle::delete_row'], "and records the handle's call as the debug caller");
+    my $row = $orm->insert(items => {name => 'a'});
+    $orm->handle('items')->delete_row($row);
+    is($by->($row), ['main', __FILE__, __LINE__ - 1, 'DBIx::QuickORM::Handle::delete_row'], "A handle's delete_row() is recorded as itself");
 
-    $line = __LINE__ + 1;
-    $orm->delete_row(items => $orm->insert(items => {name => 'b'}));
-    is($seen[-1], ['main', __FILE__, $line, 'DBIx::QuickORM::delete_row'], "The ORM's delete_row() records its own call");
+    $row = $orm->insert(items => {name => 'b'});
+    $orm->delete_row(items => $row);
+    is($by->($row), ['main', __FILE__, __LINE__ - 1, 'DBIx::QuickORM::delete_row'], "and so is the ORM's");
 
-    {
-        local $orm->debug->{caller} = my $set = ['X', 'f', 1, 'm'];
-        $orm->handle('items')->delete_row($orm->insert(items => {name => 'c'}));
-        is($seen[-1], $set, "A debug caller already set is kept");
-    }
+    $row = $orm->insert(items => {name => 'c'});
+    $orm->connection->delete_row(items => $row->row_data);
+    is($by->($row), ['main', __FILE__, __LINE__ - 1, 'DBIx::QuickORM::Connection::delete_row'], "and the connection's");
+
+    $row = $orm->insert(items => {name => 'd'});
+    $orm->debug->with_caller(my $set = ['X', 'f', 1, 'm'], sub { $orm->handle('items')->delete_row($row) });
+    is($by->($row), $set, "A frame given to with_caller() is recorded instead");
 };
 
 subtest in_memory_fork => sub {
@@ -457,7 +463,7 @@ subtest dbh_form_connector => sub {
     my $dbh = dbh();
     my $orm = DBIx::QuickORM->new(dbh => $dbh);
     ref_is($orm->connection->dbh, $dbh, "The given handle is used");
-    like(dies { $orm->connector->() }, qr/^This ORM was given a 'dbh', so it cannot open another database connection/, "The dbh connector returns the handle once");
+    like(dies { $orm->connector->() }, qr/^This ORM was given a 'dbh', so it cannot open another database connection\. Build the ORM with 'connect' or 'credentials' instead/, "The dbh connector returns the handle once");
 };
 
 subtest connection_forms => sub {
@@ -469,12 +475,12 @@ subtest connection_forms => sub {
         qr/^new\(\) needs exactly one of .*, got: dbh, connect/,
         "Mixing forms croaks"
     );
-    like(dies { DBIx::QuickORM->new(dbh         => undef) },                         qr/^'dbh' must be a DBI database handle/,          "dbh must be a handle");
-    like(dies { DBIx::QuickORM->new(connect     => 'nope') },                        qr/^'connect' must be a code reference/,           "connect must be code");
-    like(dies { DBIx::QuickORM->new(credentials => 'dbi:SQLite::memory:') },         qr/^'credentials' must be a hashref with a 'dsn'/, "credentials must be a hashref");
-    like(dies { DBIx::QuickORM->new(credentials => {user => 'x'}) },                 qr/^'credentials' must be a hashref with a 'dsn'/, "credentials needs a dsn");
-    like(dies { DBIx::QuickORM->new(credentials => {dsn => 'x', password => 'y'}) }, qr/^Unknown key\(s\) in 'credentials': password/,  "Unknown credential keys croak");
-    like(dies { DBIx::QuickORM->new(credentials => {dsn => 'x', attrs => []}) },     qr/^'attrs' in 'credentials' must be a hashref/,   "attrs must be a hashref");
+    like(dies { DBIx::QuickORM->new(dbh         => undef) },                         qr/^'dbh' must be a DBI database handle/,                                                   "dbh must be a handle");
+    like(dies { DBIx::QuickORM->new(connect     => 'nope') },                        qr/^'connect' must be a code reference/,                                                    "connect must be code");
+    like(dies { DBIx::QuickORM->new(credentials => 'dbi:SQLite::memory:') },         qr/^'credentials' must be a hashref with a 'dsn'/,                                          "credentials must be a hashref");
+    like(dies { DBIx::QuickORM->new(credentials => {user => 'x'}) },                 qr/^'credentials' must be a hashref with a 'dsn'/,                                          "credentials needs a dsn");
+    like(dies { DBIx::QuickORM->new(credentials => {dsn => 'x', password => 'y'}) }, qr/^Unknown key\(s\) in 'credentials': password\. The keys are: attrs, dsn, pass, user at/, "Unknown credential keys croak");
+    like(dies { DBIx::QuickORM->new(credentials => {dsn => 'x', attrs => []}) },     qr/^'attrs' in 'credentials' must be a hashref/,                                            "attrs must be a hashref");
     like(
         dies {
             DBIx::QuickORM->new(connect => sub { 'not a handle' })
@@ -516,6 +522,13 @@ subtest where_builders => sub {
 
 subtest argument_checks => sub {
     like(dies { DBIx::QuickORM->new(dbh => dbh(), bogus => 1, other => 2) }, qr/^Unknown argument\(s\) to new\(\): bogus, other/, "Unknown arguments croak");
+    is(
+        warnings {
+            like(dies { DBIx::QuickORM->new(dbh()) }, qr/^new\(\) takes name => value pairs or one hashref, such as new\(dbh => \$dbh\) at \Q${\__FILE__}\E line ${\__LINE__}\.$/, "An odd list of arguments croaks");
+        },
+        [],
+        "and Perl does not warn about a line of the library",
+    );
     like(
         dies {
             DBIx::QuickORM->new(dbh => dbh(), connector => sub { })
@@ -545,6 +558,21 @@ subtest argument_checks => sub {
     }
 };
 
+subtest handle_takes_one_argument => sub {
+    my $dbh = dbh();
+    $dbh->do("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)");
+    $dbh->do("INSERT INTO users (id, name) VALUES (1, 'ann'), (2, 'bob')");
+    my $orm = DBIx::QuickORM->new(dbh => $dbh);
+
+    my $line;
+    like(
+        dies { $line = __LINE__; $orm->handle('users', {id => 1})->delete },
+        qr/^handle\(\) takes one argument: a table name, .* Put a condition in where\(\), such as handle\('users'\)->where\(\{id => 1\}\) at \Q${\__FILE__}\E line $line\./,
+        "A condition after the table name croaks at the caller's line",
+    );
+    is($dbh->selectcol_arrayref('SELECT id FROM users ORDER BY id'), [1, 2], "and no row is deleted");
+};
+
 subtest temp_table_hashref => sub {
     my $dbh = dbh();
     $dbh->do("CREATE TABLE t1 (id INTEGER PRIMARY KEY)");
@@ -562,8 +590,9 @@ subtest temp_table_hashref => sub {
     is($orm->connection->db_map->pk($sql->name), ['k'], "A column may be SQL");
 
     my $line = __LINE__ + 1;
-    like(dies { $orm->temp_table({a => {db_type => 'integer', bogus => 1}}) }, qr/^column 'a' got unknown option\(s\): bogus at \S+ line \d+\.\n    \(from temp_table\(\) at \Q${\__FILE__}\E line $line\)\n\z/, "A column's errors keep their place and add the caller's line");
-    like(dies { $orm->temp_table({a => {}}) },                                 qr/^The column 'a' has no type for SQLite.*\n    \(from temp_table\(\) at /,                                                      "and so do errors while it is built");
+    like(dies { $orm->temp_table({a => {db_type => 'integer', bogus => 1}}) }, qr/^column 'a' got unknown option\(s\): bogus\. It takes: [\w, ]+ at \S+ line \d+\.\n    \(from temp_table\(\) at \Q${\__FILE__}\E line $line\)\n\z/, "A column's errors keep their place and add the caller's line");
+    like(dies { $orm->temp_table({a => {}}) },                                 qr/^The column 'a' of the temporary table '\w+' has no type for SQLite.*\n    \(from temp_table\(\) at /,                                             "and so do errors while it is built");
+    like(dies { $orm->temp_table({a => {type => 'integer'}}) },                qr/^'type' takes a class .* The column 'a' of the temporary table '\w+' has the type 'integer', which could not be loaded/,                           "The error for a type of the database in 'type' names the column and the table");
     like(dies { $orm->temp_table('x', pk => ['a']) }, qr/^temp_table\(\) takes its definition first or last/, "An option's arrayref is no definition");
     my $last = $orm->temp_table(pk => ['x', 'y'], {x => {db_type => 'integer'}, y => {db_type => 'integer'}});
     is($orm->connection->db_map->pk($last->name), ['x', 'y'], "The definition may come last");
@@ -573,8 +602,12 @@ subtest temp_table_hashref => sub {
     isa_ok($orm->temp_table(undef, name => 'built'), ['DBIx::QuickORM::SchemaBuilder::Table::Temp'], "An undef definition gives the builder");
     my $view = $orm->temp_view(pk => ['id'], $orm->handle('t1'));
     is($view->kind, 'view', "for a view too");
-    like(dies { $orm->temp_table({a => {db_type => 'integer'}}, pk => ['nope']) }, qr/names the column 'nope', which was not added.*\n    \(from temp_table\(\) at /s, "'pk' must name a column");
-    like(dies { $orm->handle('t1')->temp_table({a => 1}) },                        qr/^temp_table\(\) on a handle takes only name => value options/,                   "A handle's temp_table takes no columns");
+
+    like(dies { $orm->temp_table('x', pk => ['a']) }, qr/ A definition is a block, \\%columns, a handle, \\\[\$select, \@binds\], or \\\$create_sql at /, "The error says what a definition of a table is");
+    like(dies { $orm->temp_view('x', pk => ['a']) },  qr/ A definition is a handle, \\\$select, or \\\[\$select, \@binds\] at /,                          "and what one of a view is");
+
+    like(dies { $orm->temp_table({a => {db_type => 'integer'}}, pk => ['nope']) }, qr/uses the column 'nope' in a key or an index, but has no column of that name.*\n    \(from temp_table\(\) at /s, "'pk' must name a column");
+    like(dies { $orm->handle('t1')->temp_table({a => 1}) },                        qr/^temp_table\(\) on a handle takes only name => value options/,                                                  "A handle's temp_table takes no columns");
 
     like(dies { $orm->temp_table({}) },            qr/^temp_table\(\\%columns\) needs at least one column at /,                                                 "No columns croak");
     like(dies { $orm->temp_table({a => 'text'}) }, qr/^temp_table\(\\%columns\): the column 'a' needs a hashref of its options, \\\$sql, or an sql\(\) marker/, "A column without an options hashref croaks");
@@ -602,6 +635,19 @@ subtest loading => sub {
     ok(DBIx::QuickORM::Test::Type::Upper->can('deflate'), "loaded");
     like(dies { $orm->require_type('Nope') },          qr/^The type 'Nope' could not be loaded/,                      "A type that cannot load croaks");
     like(dies { $orm->require_type('Nope', 'types') }, qr/^'types' names the type 'Nope', which could not be loaded/, "naming the context when given");
+
+    my $plus = "The type name 'My::Nope' stands for DBIx::QuickORM::Type::My::Nope. Write '+My::Nope' for the class My::Nope itself. ";
+    my $type = "'type' takes a class that converts values, and 'db_type' takes a type of the database. ";
+    like(dies { $orm->require_type('My::Nope',    'types') },                        qr/^\Q$plus\E'types' names the type 'My::Nope', which could not be loaded: Can't locate/,                       "A full class name without the plus gets a hint in front of Perl's text");
+    like(dies { $orm->require_type('integer',     "column 'id'") },                  qr/^\Q$type\EThe column 'id' has the type 'integer', which could not be loaded: Can't locate/,                  "as does a type of the database in a column");
+    like(dies { $orm->require_type('+My::Nope',   'types') },                        qr/^'types' names the type '\+My::Nope', which could not be loaded: Can't locate/,                              "but not a name with the plus");
+    like(dies { $orm->require_type('varchar(20)', "column 'id' of the table 't'") }, qr/^\Q$type\EThe column 'id' of the table 't' has the type 'varchar\(20\)', which is not a valid type name at/, "A type of the database that cannot be a class name gets the hint too");
+    like(dies { $orm->require_type('a-b',         "field 'id' of the table 't'") },  qr/^The field 'id' of the table 't' has the type 'a-b', which is not a valid type name at/,                     "The context may be a field");
+    like(dies { $orm->require_type('a-b') }, qr/^The type 'a-b' is not a valid type name at/, "or missing");
+
+    my $broken = "package DBIx::QuickORM::Type::Test::Broken; require No::Such::Module; 1;";
+    local @INC = (sub { $_[1] eq 'DBIx/QuickORM/Type/Test/Broken.pm' ? \$broken : () }, @INC);
+    like(dies { $orm->require_type('Test::Broken', 'types') }, qr/^'types' names the type 'Test::Broken', which could not be loaded: Can't locate No\/Such\/Module/, "nor a class that exists but fails to load");
 
     ok(lives { $orm->load_row_class('DBIx::QuickORM::Test::RowNS::Users') }, "load_row_class loads a row class");
     ok(DBIx::QuickORM::Test::RowNS::Users->can('new'),                       "loaded");

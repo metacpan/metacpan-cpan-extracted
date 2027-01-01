@@ -89,6 +89,16 @@ local $ENV{QORM_TEST_SETS} = join ',' => @names;
 
         ok(defined($key), "a key");
     }
+
+    # scan
+    {
+        $dbh->do('CREATE TABLE users (id INTEGER NOT NULL PRIMARY KEY, prefs JSON)');
+
+        my $tables = $dialect->scan($dbh);
+        my $type   = $tables->{users}->{fields}->{prefs}->{type};    # 'json'
+
+        is($type, 'json', "a JSON field is json");
+    }
 };
 
 done_testing;

@@ -12,11 +12,13 @@ t/App-fperlcritic-Isolated.t - MCE in a process group of its own
 
 use Test2::V1 -i;
 use Test2::Plugin::NoWarnings;
-use IO::Pipe    ();
-use IPC::Open3  ();
-use POSIX       ();
-use Symbol      ();
-use Time::HiRes ();
+use IO::Pipe   ();
+use IPC::Open3 ();
+use List::Util ();
+use POSIX      ();
+use Symbol     ();
+use FindBin::libs;
+use FperlcriticPoll ();
 
 use App::fperlcritic::Isolated;
 
@@ -83,22 +85,22 @@ subtest signals => sub {
     # With the handlers of MCE in this process, the cases below can signal the process group of the harness.
     skip_all "loading the module left the handlers of MCE in place" if !$loaded_clean;
 
-    my $default = signalled( jobs => 100, sleep => 0.2 );
+    my $default = signalled();
     is( $default->{int},    0,  'a SIGTERM to the caller of run during a run reaches nothing else in its process group' );
     is( $default->{pipe},   0,  'not as SIGPIPE either' );
     is( $default->{signal}, 15, 'and the caller ends of the SIGTERM, as it does without the run' );
     is( $default->{alive},  0,  'and no worker of the run outlives it' );
 
-    my $handled = signalled( jobs => 100, sleep => 0.2, term => q{exits} );
+    my $handled = signalled( term => q{exits} );
     is( $handled->{int},    0, 'with a handler of the caller of its own, nothing else in its process group hears' );
     is( $handled->{status}, 7, 'and the handler runs' );
     is( $handled->{alive},  0, 'and no worker of the run outlives it' );
 
-    my $ignored = signalled( jobs => 2, sleep => 1, term => q{ignore} );
+    my $ignored = signalled( term => q{ignore} );
     is( $ignored->{int},    0, 'a SIGTERM that the caller ignores reaches nothing else in its process group' );
     is( $ignored->{status}, 0, 'and the run finishes' );
 
-    my $returned = signalled( jobs => 100, sleep => 0.2, term => q{returns} );
+    my $returned = signalled( term => q{returns} );
     is( $returned->{int},    0, 'with a handler of the caller that returns, nothing else in its process group hears' );
     is( $returned->{status}, 9, 'and run dies, because the forwarded SIGTERM stopped its group' );
     is( $returned->{alive},  0, 'and no worker of the run outlives it' );
@@ -107,10 +109,12 @@ subtest signals => sub {
 done_testing;
 
 # Run a host, which runs MCE through run, in a process group of its own, and
-# send it SIGTERM once the workers of MCE work.  The group stands for the
-# program that runs the host, such as an editor, and counts each SIGINT and
-# SIGPIPE that reaches it.  Gives back what the group heard, how the host
-# ended, and how many workers are still alive.
+# send it SIGTERM once the workers of MCE work.  Each worker blocks on a pipe
+# until the group closes it: at once when the host ignores SIGTERM, and
+# otherwise after the group counts the workers that are still alive.  The
+# group stands for the program that runs the host, such as an editor, and
+# counts each SIGINT and SIGPIPE that reaches it.  Gives back what the group
+# heard, how the host ended, and how many workers are still alive.
 sub signalled {
     my (%opts) = @_;
     my $report = IO::Pipe->new or die "Cannot make a pipe: $!\n";
@@ -122,10 +126,13 @@ sub signalled {
         local $SIG{INT}  = sub { $heard{int}++ };
         local $SIG{PIPE} = sub { $heard{pipe}++ };
         my $started = IO::Pipe->new or die "Cannot make a pipe: $!\n";
+        my $go      = IO::Pipe->new or die "Cannot make a pipe: $!\n";
         my $host    = fork // die "Cannot fork: $!\n";
+
         if ( !$host ) {
             $report->close;    # a manager that outlives the host must not keep the report open
             $started->writer;
+            $go->reader;
             $started->autoflush(1);
 
             # A host with no handler of its own keeps the one that it inherits.
@@ -137,12 +144,12 @@ sub signalled {
                         MCE->new(
                             max_workers => 2,
                             chunk_size  => 1,
-                            input_data  => [ 1 .. $opts{jobs} ],
+                            input_data  => [ 1, 2 ],
                             posix_exit  => 1,
                             user_func   => sub {
                                 state $told = 0;
                                 print {$started} "$$ ", getppid, "\n" if !$told++;
-                                Time::HiRes::sleep( $opts{sleep} );
+                                $go->getline;
                             },
                         )->run;
                         return;
@@ -153,24 +160,19 @@ sub signalled {
             POSIX::_exit( $ran ? 0 : 9 );
         }
         $started->reader;
+        $go->writer;
         my @started = map { scalar <$started> } 1 .. 2;
         my @workers = map { ( split q{ } )[0] } @started;
         my $manager = ( split q{ }, $started[0] )[1];
         kill 'TERM', $host;
+        $go->close if ( $opts{term} // q{} ) eq 'ignore';
 
         # A worker that outlives the run can keep the host waiting for an answer, so neither wait is open-ended.
-        my $deadline = Time::HiRes::time() + 5;
-        my $reaped   = waitpid $host, POSIX::WNOHANG();
-        while ( !$reaped && Time::HiRes::time() < $deadline ) {
-            Time::HiRes::sleep(0.1);
-            $reaped = waitpid $host, POSIX::WNOHANG();
-        }
+        my $reaped = FperlcriticPoll::poll( sub { waitpid( $host, POSIX::WNOHANG() ) == $host }, 5 );
         my $status = $reaped ? $? : -1;
-        my $alive  = grep { kill 0, $_ } @workers;
-        while ( $alive && Time::HiRes::time() < $deadline ) {
-            Time::HiRes::sleep(0.1);
-            $alive = grep { kill 0, $_ } @workers;
-        }
+        FperlcriticPoll::poll( sub { List::Util::none { kill 0, $_ } @workers }, 5 );
+        my $alive = grep { kill 0, $_ } @workers;
+        $go->close if $go->opened;
         kill 'KILL', @workers if $alive;
         if ( !$reaped ) {
             kill 'KILL', $host;

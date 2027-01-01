@@ -198,4 +198,31 @@ native cursor highlights, a read-only postcard view and an opt-in POST
 form for signing. See C<docs/GUESTBOOK.md> for deployment and limits.
 The public demo requires nicknames and no private information.
 
+=head1 NATIVE C128 APPLICATIONS
+
+For native C128-specific screens, use the explicit C<basic7> dialect
+described in L<PETSGI::Manual::Keywords>. Separate application model,
+target rendering and IEC transport. See C<PETSGI::Target::C128Forms>
+for the bounded local preview and search example with BASIC-managed
+arrays and C<PETSGI::App::IECLab> for memory and read-only REU
+diagnostics. Do not depend on BASIC state across LOAD or on a 1764.
+Do not emit BASIC 7 extensions for GO64 or other platforms.
+L<https://github.com/oodler577/p5-PETSGI/blob/main/docs/C128-BASIC7.md>.
+
+=head2 Optional native C128 list cache
+
+C<PETSGI::Target::C128Cache> renders the optional Santa and Guestbook
+C<CACHE.PRG> variants. To study the implementation, follow the two-page
+snapshot in C<PETSGI::App::IECForms> into the cache renderer. The PRG
+includes the 8502 code that validates and displays a packed page. The
+REU stores data only. The ordinary renderer still uses BASIC 7 arrays.
+
+For a new application, keep a route that works without the REU. Test
+the ordinary and opt-in routes separately. Cache read-only lists and
+fetch authoritative records before editing. Treat a bad page as a miss.
+The internal format adds no public DSL keyword or memory allocator.
+See L<PETSGI::Manual::Meatloaf> and F<docs/C128-REU-CACHE.md> for the
+16 KiB disposable region, one-use handoff, generation checks and timing
+procedure.
+
 =cut

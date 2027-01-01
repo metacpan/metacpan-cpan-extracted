@@ -2,7 +2,7 @@ package DBIx::QuickORM::LookupTable::Scoped;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Role::Tiny::With;
 
@@ -21,8 +21,13 @@ DBIx::QuickORM::LookupTable::Scoped - A lookup table that checks rows at transac
 
 =head1 DESCRIPTION
 
-This is the lookup table for C<< lookup => 'Scoped' >>. It caches nothing, and
-its only checks are at transaction boundaries.
+This is the lookup table for C<< lookup => 'Scoped' >>. It keeps no row cache,
+so every read sends a query and returns new row data. It still protects
+transactions (L</CHECKS>), but it does not catch a write from an older copy of
+a row (L</"MISSING CHECKS">).
+
+L<DBIx::QuickORM::Manual::Caching/"LOOKUP TABLES"> compares the speed and the
+checks of the three lookup tables.
 
 =head1 SYNOPSIS
 
@@ -39,53 +44,47 @@ documentation uses.
     my $one = $orm->find(users => $id);
     my $two = $orm->find(users => $id);    # new row data: both are canonical
 
-B<NOTES:>
+=head1 CHECKS
+
+Every copy of a row is canonical, except in these cases:
 
 =over 4
 
-=item 1.
+=item * Row data that is deleted, has lost its key, or is not in the database is not canonical anywhere.
 
-Every read returns new row data. Every copy of a row is canonical, except in the cases below.
+=item * Row data from outside a transaction is not canonical inside it. If you write with it under C<enforce_canon>, which is the default in a transaction, the write croaks.
 
-=item 2.
+=item * Row data from a transaction or savepoint that rolled back is not canonical anywhere. If you write with it, the write croaks until you refresh it, even with C<enforce_canon> off.
 
-Row data from outside a transaction is not canonical inside it. If you write with it under C<enforce_canon>, the default in a transaction, the write croaks.
-
-=item 3.
-
-Row data from a transaction or savepoint that rolled back is not canonical anywhere. Writing with it will croak until you refresh it, even with C<enforce_canon> off.
-
-=item 4.
-
-When a savepoint commits, row data read or written in it counts as read in the enclosing transaction. When the root transaction commits, that row data counts as read outside a transaction.
-
-=item 5.
-
-A stale copy is still canonical, so a write from an older copy of a row is not caught.
-
-=item 6.
-
-Row data read before a transaction is canonical again once it ends, even when the transaction changed that row.
-
-=item 7.
-
-Rows read with C<no_cache()> or C<bare()> are canonical outside a transaction. Inside a transaction, they count as read before the transaction began.
-
-=item 8.
-
-The lookup table does not catch raw row data from another connection, or from a connection inherited by a forked child.
-
-=item 9.
-
-C<new()> on the ORM croaks if C<retain_cache> is true. Reads always query the database, whatever their C<cache> option.
-
-=item 10.
-
-Use L<DBIx::QuickORM::LookupTable::Identity> (the default) where these risks matter.
+=item * Row data read with C<no_cache()> or C<bare()> inside a transaction counts as read before the transaction began, so it is not canonical there. Outside a transaction it is canonical.
 
 =back
 
-For more details see L<DBIx::QuickORM::Manual::Caching/"LOOKUP TABLES">.
+When a savepoint commits, row data read or written in it counts as read in the
+enclosing transaction. When the root transaction commits, that row data counts
+as read outside a transaction.
+
+=head1 MISSING CHECKS
+
+If one of these cases matters to your program, use
+L<DBIx::QuickORM::LookupTable::Identity> (the default):
+
+=over 4
+
+=item * An older copy of a row is still canonical, so a write from it is not caught.
+
+=item * Row data read before a transaction is canonical again once the transaction ends, even when the transaction changed that row.
+
+=item * Raw row data from another connection, or from a connection inherited by a forked child, is not caught.
+
+=item * C<find()>, C<find_many()>, and C<refresh_row()> may treat the row data of another table or ORM as a row of this table. They never do so with a row object.
+
+=back
+
+=head1 LIMITS
+
+C<new()> on the ORM croaks if C<retain_cache> is true. Reads always query the
+database, whatever their C<cache> option.
 
 =cut
 
@@ -158,17 +157,8 @@ $table - Required: The table name.
     my $after = $orm->canon_status(users => $ann);     # undef: outside again
     my $dead  = $orm->canon_status(users => $read);    # {cause => 'rolled_back'}
 
-B<What each cause means:>
-
-=over 4
-
-=item * C<deleted>, C<key_lost>, C<not_in_db> - The row was deleted, lost its primary key, or is not in the database, as recorded in L<DBIx::QuickORM::RowState>.
-
-=item * C<txn> - The row data is from outside the open transaction.
-
-=item * C<rolled_back> - The row data is from a transaction or savepoint that rolled back, or whose outcome is unknown.
-
-=back
+The cause is C<deleted>, C<key_lost>, C<not_in_db>, C<txn>, or C<rolled_back>.
+L<DBIx::QuickORM/canon_status> explains each cause.
 
 =back
 
@@ -206,7 +196,8 @@ sub _tag {
     my $self = shift;
     my ($data) = @_;
 
-    # An eager mark, not _defer_stored(): canon_status() reads the level token mid-transaction.
+    # mark_stored() is called instead of _defer_stored(), because canon_status() reads the level token before the
+    # transaction ends.
     $self->{+ROW_STATES}->mark_stored($data) if $self->{+DEPTH};
     return $data;
 }

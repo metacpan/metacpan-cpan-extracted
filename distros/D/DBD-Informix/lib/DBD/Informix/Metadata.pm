@@ -1,17 +1,16 @@
-#   @(#)$Id: Metadata.pm,v 2014.1 2014/04/21 06:38:37 jleffler Exp $
+#!/usr/bin/env perl
 #
-#   @(#)DBD::Informix Metadata Methods
+# vim: set ts=4 sw=4 et:
 #
-#   Copyright 2002-03 IBM
-#   Copyright 2013-14 Jonathan Leffler
+# File:        Metadata.pm
+# Description: DBD::Informix Metadata Methods
 #
-#   You may distribute under the terms of either the GNU General Public
-#   License or the Artistic License, as specified in the Perl README file.
+# Copyright 2002-2003 IBM
+# Copyright 2013-2014 Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 #
-#-------------------------------------------------------------------------
-# Code and explanations follow for DBD::Informix
-# (Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31))
-#-------------------------------------------------------------------------
+# You may distribute under the terms of either the GNU General Public
+# License or the Artistic License, as specified in the Perl README file.
 
 {
     package DBD::Informix::Metadata;
@@ -33,12 +32,10 @@
             ix_map_tablename
         );
 
-    my
-    $VERSION         = "2018.1031";
-    my $ATTRIBUTION = 'Jonathan Leffler <jleffler@google.com>';
-    my $Revision    = '$Id: Metadata.pm,v 2014.1 2014/04/21 06:38:37 jleffler Exp $';
+    our $VERSION = '2026.1231';
+    $VERSION = '2020.0101' if ($VERSION =~ m%[:]VERSION[:]%);
 
-    $VERSION = "1.01.009" if ($VERSION =~ m%[:]VERSION[:]%);
+    my $ATTRIBUTION = 'Jonathan Leffler <jleffler@gmail.com>';
 
     sub ix_delimit_identifier
     {
@@ -328,8 +325,7 @@ DBD::Informix::Metadata - Metadata Methods for DBD::Informix
 
 =head1 DESCRIPTION
 
-This document describes the metadata methods for DBD::Informix
-(Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)).
+This document describes the metadata methods for DBD::Informix.
 
 Note that you would seldom actually use this package directly (despite
 the synopsis above); the methods you would use are defined in the
@@ -466,7 +462,7 @@ correctly.
 
 =head1 AUTHOR
 
-Jonathan Leffler (jleffler@google.com)
+Jonathan Leffler E<lt>jonathan.leffler@hcl-software.comE<gt>
 
 =head1 SEE ALSO
 

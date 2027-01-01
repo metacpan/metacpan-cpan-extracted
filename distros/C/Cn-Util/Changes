@@ -1,5 +1,15 @@
 Revision history for Cn-Util
 
+0.0246 2026-12-31 CST (Claude Opus 5.6 helped)
+
+ [`dir`]
+
+ - A recursive listing with `cpu` above 1 no longer leaves files out on Windows with perl 5.28 and earlier. `waitpid` can say there that a worker still running does not exist; Parallel::ForkManager then warned that the child process had "disappeared", and the files that worker found were missing, with no error. The module was at fault: CPAN Testers report cfaf7ea8-049d-11f2-9682-ef9945280ec0 (perl 5.24.4) failed test 20 of `t/dir.t`, with 22 files of 24. `dir` now waits for such a worker and lists its files, and dies if the worker's exit status is lost. The warning may still be printed. This has been checked only on Linux, with a `waitpid` that gives the same answer.
+
+ [Tests]
+
+ - `t/dir.t` has two more tests, of a worker that `waitpid` loses sight of.
+
 0.0245 2026-12-30 CST (Claude Opus 5.6 helped)
 
  [`execute`]

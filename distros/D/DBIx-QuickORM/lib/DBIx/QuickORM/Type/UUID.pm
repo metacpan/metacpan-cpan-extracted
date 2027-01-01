@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::UUID;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak/;
 use UUID();
@@ -48,17 +48,13 @@ B<NOTES:>
 
 =item 1.
 
-If you insert a row without a primary key of this type, the key gets a new version 7 UUID, unless the database fills it and can return it.
+If an insert has no value for a primary key field of this type, the field gets a new version 7 UUID, unless the database fills it and can return it. To change this, set the field's C<generate> hint (see L<DBIx::QuickORM::Manual::Keys/"GENERATED KEYS">).
 
 =item 2.
 
-The field's C<generate> hint changes that (see L<DBIx::QuickORM::Manual::Keys/"GENERATED KEYS">).
+The UUIDs that the type writes or makes are in lower case, or in upper case on SQL Server. C<uuid_case()> on the dialect returns the letter case (L<DBIx::QuickORM::Dialect>).
 
 =item 3.
-
-The UUIDs the type writes or makes are in the case of the dialect's C<uuid_case()> (L<DBIx::QuickORM::Dialect>): lower case, or upper case on SQL Server.
-
-=item 4.
 
 A field that is not binary, including a native C<uuid> or C<uniqueidentifier> field, reads as the database sends it.
 
@@ -68,7 +64,8 @@ For more details see L<DBIx::QuickORM::Manual::Values>.
 
 =cut
 
-my $UUID = qr/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/i;
+my $UUID      = qr/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/i;
+my $FORMATTED = qr/^\{?([0-9a-f]{8})-?([0-9a-f]{4})-?([0-9a-f]{4})-?([0-9a-f]{4})-?([0-9a-f]{12})\}?\z/i;
 
 =head1 ATTRIBUTES AND METHODS
 
@@ -126,7 +123,7 @@ Under C<autotype>, this type takes every C<uuid> field, and every C<uniqueidenti
 
 =item 2.
 
-It also takes a field named C<uuid>, C<..._uuid>, C<uuid_...>, or C<..._uuid_...> if the field can hold a UUID: binary data of size 16, text of size 36, or either with no size.
+It also takes a field named C<uuid>, C<..._uuid>, C<uuid_...>, or C<..._uuid_...> if the field can hold a UUID. Such a field holds binary data of size 16, text of size 36, or either with no size. On Exasol it also takes such a field if the column type is C<HASHTYPE(16 BYTE)>. On Oracle it does not take a C<RAW(16)> field, which L<DBD::Oracle> reads and writes as hexadecimal text.
 
 =item 3.
 
@@ -184,8 +181,8 @@ sub is_inflated {
 
 =item $uuid = $type->inflate($raw, \%field, $conn)
 
-For a binary field, returns the string for the 16 bytes, in the case of the
-connection's dialect. For any other field, returns the text as stored.
+For a binary field, returns the 16 bytes as a UUID string, in the letter case
+of the connection's dialect. For any other field, returns the text as stored.
 
 B<Arguments:>
 
@@ -201,7 +198,7 @@ $raw - Required: The stored value.
 
 =item 3.
 
-$conn - Optional: The L<DBIx::QuickORM::Connection>, whose dialect sets the case. Without it, the string is in lower case.
+$conn - Optional: The L<DBIx::QuickORM::Connection>. The string is in the letter case of its dialect. Without it, the string is in lower case.
 
 =back
 
@@ -248,7 +245,7 @@ sub _upper { $_[1] && $_[1]->_uuid_upper }
 
 =item $text = $type->TO_JSON(\%field, $conn, $raw)
 
-Converts 16 binary bytes into the UUID string, in the case of the connection's dialect. Any other value is returned unchanged.
+Converts 16 binary bytes into the UUID string, in the letter case of the connection's dialect. Any other value is returned unchanged.
 
     my $type  = 'DBIx::QuickORM::Type::UUID';
     my $bytes = $type->deflate('0190a6e8-1d2c-7c3b-9f00-123456789abc', {affinity => 'binary'});
@@ -261,7 +258,11 @@ B<NOTES:>
 
 =item 1.
 
-With three arguments, C<TO_JSON()> takes the case from C<$conn>, the second argument. With only the raw value, it returns lower case.
+With three arguments, C<TO_JSON()> uses the letter case of the dialect of C<$conn>. With only the raw value, it returns lower case.
+
+=item 2.
+
+If the field's record says that the field is not binary, a text of 16 characters is returned unchanged. With only the raw value, any 16 characters are taken for the bytes of a UUID.
 
 =back
 
@@ -271,9 +272,10 @@ With three arguments, C<TO_JSON()> takes the case from C<$conn>, the second argu
 
 sub TO_JSON {
     my $class = shift;
-    my $raw   = $_[-1];
-    return $raw unless length($raw) == 16;
-    return $class->inflate($raw, {affinity => 'binary'}, @_ > 2 ? $_[1] : undef);
+    my $raw   = pop;
+    my ($field, $conn) = @_;
+    return $raw unless length($raw) == 16 && ($field->{affinity} // 'binary') eq 'binary';
+    return $class->inflate($raw, {affinity => 'binary'}, $conn);
 }
 
 =pod
@@ -310,7 +312,7 @@ sub inflate_is_identity { ($_[1]->{affinity} // '') ne 'binary' ? 1 : 0 }
 =item $raw = $type->deflate($uuid, \%field, $conn)
 
 For a binary field, returns the 16 bytes. For any other field, returns the
-result of C<text_form()>, the UUID in the case of the connection's dialect.
+UUID from C<text_form()>, in the letter case of the connection's dialect.
 
 B<Arguments:>
 
@@ -326,7 +328,7 @@ $uuid - Required: The UUID string.
 
 =item 3.
 
-$conn - Optional: The L<DBIx::QuickORM::Connection>, whose dialect sets the case. Without it, the text is in lower case.
+$conn - Optional: The L<DBIx::QuickORM::Connection>. The text is in the letter case of its dialect. Without it, the text is in lower case.
 
 =back
 
@@ -377,8 +379,8 @@ sub deflate {
 
 =item $uuid = $type->generate_key_value(\%field, $conn)
 
-Returns a new version 7 UUID string, made by L<UUID/uuid7>, in the case of
-the connection's dialect.
+Returns a new version 7 UUID string, made by L<UUID/uuid7>, in the letter case
+of the connection's dialect.
 
 B<Arguments:>
 
@@ -390,7 +392,7 @@ B<Arguments:>
 
 =item 2.
 
-$conn - Optional: The L<DBIx::QuickORM::Connection>, whose dialect sets the case. Without it, the string is in lower case.
+$conn - Optional: The L<DBIx::QuickORM::Connection>. The string is in the letter case of its dialect. Without it, the string is in lower case.
 
 =back
 
@@ -421,11 +423,15 @@ B<Arguments:>
 
 =item 1.
 
-$value - Required: The UUID string in any case, or its 16 bytes.
+$value - Required: The UUID string, in upper or lower case, or its 16 bytes.
 
 =item 2.
 
-\%field, $conn - Optional: Not used.
+\%field - Optional: The field's record. The type uses only its C<format> hint.
+
+=item 3.
+
+$conn - Optional: Not used.
 
 =back
 
@@ -447,7 +453,11 @@ The type tells the forms apart by length alone, and does not check the digits.
 
 =item 2.
 
-If the value has any other length, it is returned as given.
+If the field has a C<format> hint, a UUID in braces or without dashes gives the same key as the plain string.
+
+=item 3.
+
+If the value has any other form, it is returned as given.
 
 =back
 
@@ -456,11 +466,14 @@ If the value has any other length, it is returned as given.
 =cut
 
 sub canonical_key_value {
-    my $class   = shift;
-    my ($value) = @_;
-    my $len     = length($value);
+    my $class = shift;
+    my ($value, $field) = @_;
+    my $len = length($value);
     return $value     if $value !~ m/[A-F]/ && $len == 36;
     return lc($value) if $len == 36;
+
+    # The database can return the plain string for a key that a format hint sent in braces or without dashes.
+    return lc join '-' => $1, $2, $3, $4, $5 if $field && $field->{format} && $value =~ $FORMATTED;
     return $value unless $len == 16;
 
     # Not inflate(), which follows the dialect's case.
@@ -475,10 +488,10 @@ sub canonical_key_value {
 
 =item $text = $type->text_form($uuid, $conn)
 
-Returns the UUID string in the case of the connection's dialect, or in lower
-case without a connection. This is the text stored in a field that is not
-binary. C<deflate()> calls it for every text UUID it sends, in writes and in
-query values.
+Returns the UUID string in the letter case of the connection's dialect, or in
+lower case without a connection. This is the text stored in a field that is
+not binary. C<deflate()> calls it for every text UUID it sends, in writes and
+in query values.
 
 B<Arguments:>
 
@@ -486,11 +499,11 @@ B<Arguments:>
 
 =item 1.
 
-$uuid - Required: A UUID string in any case.
+$uuid - Required: A UUID string, in upper or lower case.
 
 =item 2.
 
-$conn - Optional: The L<DBIx::QuickORM::Connection>, whose dialect sets the case.
+$conn - Optional: The L<DBIx::QuickORM::Connection>. The string is in the letter case of its dialect.
 
 =back
 
@@ -519,7 +532,7 @@ B<NOTES:>
 
 =item 1.
 
-The row cache keeps keys in lower case whatever C<text_form()> returns, so rows match in any case.
+The row cache keeps keys in lower case whatever C<text_form()> returns, so a row is found by its key in upper or lower case.
 
 =back
 
@@ -553,7 +566,7 @@ $raw - Required: The value to check.
 
 =item * field => \%field - Required: The field's record. Only C<affinity> and C<format> are used.
 
-=item * connection => $conn - Optional: The L<DBIx::QuickORM::Connection>, whose dialect sets the case C<text_form()> uses.
+=item * connection => $conn - Optional: The L<DBIx::QuickORM::Connection>. C<text_form()> uses the letter case of its dialect.
 
 =back
 
@@ -576,7 +589,7 @@ sub validate_raw {
     return length($raw) == 16 ? 1 : 0 if ($field->{affinity} // '') eq 'binary';
     return 0 unless $raw =~ $UUID;
     my $want = $class->text_form($raw, $params{connection});
-    $want = $field->{format}->($want) if $field->{format};
+    ($want) = $field->{format}->($want) if $field->{format};
     return $raw eq $want ? 1 : 0;
 }
 

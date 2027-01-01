@@ -2,6 +2,7 @@
 use Test2::V0;
 
 use lib 't/lib';
+use Scalar::Util qw/weaken/;
 use DBIx::QuickORM::Test::StubConn;
 use DBIx::QuickORM::Dialect::PostgreSQL;
 
@@ -87,6 +88,11 @@ subtest release_inherited => sub {
     my %h = (Active => 0);
     $D->release_inherited(\%h);
     is(\%h, {Active => 0, InactiveDestroy => 1}, "An inactive handle only gets InactiveDestroy, its socket left alone");
+
+    my $dbh = {Active => 0};
+    $D->release_inherited($dbh);
+    weaken($dbh);
+    ok(!$dbh, "The handle is not kept, since a child that exits with a kept one can crash in DBD::Pg");
 };
 
 subtest binary_bind_attrs => sub {

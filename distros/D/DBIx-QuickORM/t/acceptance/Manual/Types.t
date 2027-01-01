@@ -15,6 +15,33 @@ do_for_pg {
     $db->connect->do($EXTENDED_SCHEMA);
     my ($dsn, $user, $pass) = ($db->connect_string, $db->username, $db->password);
 
+    # A SMALL TYPE
+    {
+        my %credentials = (dsn => $dsn, user => $user, pass => $pass);
+
+        package My::Type::LowerCase;
+        use Role::Tiny::With qw/with/;
+        with 'DBIx::QuickORM::Role::Type';
+
+        sub inflate { my ($class, $raw)   = @_; $raw }         # from the database
+        sub deflate { my ($class, $value) = @_; lc $value }    # to the database
+
+        sub is_inflated { 1 }    # call deflate() for plain strings too
+
+        package main;
+
+        my $orm = DBIx::QuickORM->new(
+            credentials => \%credentials,
+            types       => {users => {email => '+My::Type::LowerCase'}},
+        );
+
+        my $ann   = $orm->insert(users => {name => 'Ann', email => 'Ann@Example.com'});
+        my $email = $ann->field('email');    # 'ann@example.com'
+
+        is($email, 'ann@example.com', "the type stores text in lower case");
+        $ann->delete;
+    }
+
     # A VALUE OBJECT
     package My::Email;
     use Hash::Util qw/lock_hashref/;
@@ -69,6 +96,12 @@ do_for_pg {
 
     my $none  = $orm->handle('users')->where({email => 'Ann@Example.com'})->count;              # 0: sent as given, Email does not deflate query values
     my $found = $orm->handle('users')->where({email => inflated('Ann@Example.com')})->count;    # 1: deflated first
+
+    for my $case (['varchar(20)', 'a@b.c', 'My::Email'], ['integer', 5, '']) {
+        my ($db_type, $value, $class) = @$case;
+        my $temp = $orm->temp_table(sub { $_[0]->add_column('id', {db_type => 'integer', primary_key => 1}); $_[0]->add_column('email', {db_type => $db_type}) });
+        is(ref($temp->handle->insert({id => 1, email => $value})->field('email')), $class, "with db_types, the pattern takes a text column only: $db_type");
+    }
 
     is($orm->db_map->field(users => 'email')->{orm_type}, 'My::Type::Email',            "a pattern takes the email column");
     is($orm->db_map->field(users => 'prefs')->{orm_type}, 'DBIx::QuickORM::Type::JSON', "append_autotype keeps the built-in types");

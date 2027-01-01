@@ -4,7 +4,7 @@ use 5.010;
 use strict;
 use warnings;
 
-our $VERSION = '0.008';
+our $VERSION = '0.009';
 
 sub info {
     return ('ml', 'PDL::ML unified machine learning inference interface');
@@ -126,6 +126,47 @@ PDL::Demos::ML - Interactive PDL::Demos showcase for PDL::ML
 
 =head1 DESCRIPTION
 
-Provides the standard C<info()> and C<demo()> hooks for L<PDL::Demos>.
+C<PDL::Demos::ML> provides the standard C<info()> and C<demo()> hooks for
+L<PDL::Demos>, giving users an interactive, zero-external-dependency tour of
+the L<PDL::ML> ecosystem from the C<pdl> shell (C<demo ml>).
+
+=head1 DEMONSTRATIONS
+
+Running C<demo ml> walks through two self-contained, CPU-only steps:
+
+=over 4
+
+=item 1. Unified Inference Interface (L<PDL::ML> + L<PDL::ML::Engine::Trivial>)
+
+Loads the opt-in pure-PDL reference runner via C<< PDL::ML->load(...) >> and
+runs C<predict()> on a 1-D C<float> ndarray, illustrating the same interface
+used by native engines (L<PDL::ML::Engine::ONNX>, L<PDL::ML::Engine::LiteRT>,
+L<PDL::ML::Engine::TensorRT>, and L<PDL::ML::Engine::LibTorch>).
+
+=item 2. Train -> Evaluate -> Register -> Predict (L<PDL::ML::Train> + L<PDL::ML::Registry>)
+
+Trains a tiny pure-PDL linear model on synthetic data using
+L<PDL::ML::Train/train_loop> with cosine-annealing learning-rate scheduling
+(L<PDL::ML::Train/lr_cosine>), atomic checkpointing, and automatic registration
+of the best checkpoint into a temporary L<PDL::ML::Registry>, then runs a
+prediction and notes the handoff to L<PDL::ML::Serve>.
+
+=back
+
+=head1 SEE ALSO
+
+L<PDL::Demos>, L<PDL::ML>, L<PDL::ML::Train>, L<PDL::ML::Registry>,
+L<PDL::ML::Tune>, L<Test::PDL::ML>.
+
+=head1 AUTHOR
+
+C.J. Collier E<lt>cjac@google.comE<gt>
+
+=head1 COPYRIGHT AND LICENSE
+
+Copyright (c) 2026 Google LLC and contributors.
+
+This library is free software; you can redistribute it and/or modify it under
+the same terms as Perl itself.
 
 =cut

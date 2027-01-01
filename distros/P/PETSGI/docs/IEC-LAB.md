@@ -1,8 +1,36 @@
 # Meatloaf application test bench
 
-Powered by Perl PETSGI. The [live portal](http://89.40.31.51/) lists the
+Powered by Perl PETSGI. The [live portal](https://petsgi.org/) lists the
 machine/interface pair first, then the application. PETdisk MAX and X16
 serialcard remain independent and supported by their existing tests.
+
+## Registered Meatloaf shortcodes
+
+| Application | C64 or GO64 | Native C128 | Commander X16 |
+|---|---|---|---|
+| Hello World | ML:C64HELLO | ML:C128HELLO | ML:X16HELLO |
+| Conference | ML:C64CONF | ML:C128CONF | ML:X16PETSGI |
+| Server status | ML:C64STATUS | ML:C128STATUS | ML:X16STATUS |
+| IEC diagnostics | ML:C64PETSGIDIAG | ML:C128PETSGIDIAG | ML:X16PETSGIDIAG |
+| Santa’s Good List | ML:C64SANTA | ML:C128SANTA | ML:X16SANTA |
+| Christmas Guestbook | ML:C64GUESTBOOK | ML:C128GUESTBOOK | ML:X16GUESTBOOK |
+
+For example, enter the following on a native C128 with Meatloaf at unit 8.
+
+    LOAD"ML:C128GUESTBOOK",8
+    RUN
+
+Use your actual IEC unit. After GO64, use the C64 column. The ordinary
+C128 apps need no REU. These shortcuts point to petsgi.org. For your own
+server, use its direct URLs.
+
+On December 29, 2026 all 18 codes appeared in the
+[public directory](https://meatloaf.cc/sc/s/shortcodes.php).
+The public resolver (for example, [C128SANTA](https://api.meatloaf.cc/?C128SANTA))
+redirected to the expected PRGs. We checked load addresses, linked BASIC
+lines and ranged downloads. These are HTTP checks. They do not establish
+physical IEC compatibility. Use the [shortcode dashboard](https://meatloaf.cc/sc/)
+to manage your own codes.
 
 ## Commander X16
 
@@ -15,6 +43,10 @@ At BASIC READY, with native Meatloaf on device 10 in X16 For All Time:
     LOAD"ML:X16SANTA",10
     RUN
     LOAD"ML:X16GUESTBOOK",10
+    RUN
+    LOAD"ML:X16STATUS",10
+    RUN
+    LOAD"ML:X16PETSGIDIAG",10
     RUN
 
 Return to READY before loading the next application. The first shortcode
@@ -47,8 +79,7 @@ profiles are intentionally narrow:
 Expanded VIC-20 configurations, C128 80-column layout, C128 GO64,
 official ESP32 firmware and physical machine interoperability must be
 tested separately. The new platform CGI tests verify HTTP and generated
-bytes, not IEC hardware. No new shortcodes have been registered for
-these platforms. See the explicit portal load instructions.
+bytes. See the platform guides for direct LOAD commands.
 
 ## Applications and architecture
 
@@ -114,3 +145,19 @@ five non-persistent probes accepted correct marker POST/PUT and rejected
 invalid/oversized payloads. Existing Santa and Guestbook were read only;
 PET and serialcard connection pages remained reachable. DC VM evidence:
 /root/petsgi-checkpoints/iec-meatloaf/lab-native-evidence/.
+
+## 0.004 transfer compatibility and native application test bench
+
+PETSGI sends correct inclusive single ranges on ordinary Meatloaf GETs.
+The S3 firmware remains unmodified. Exact-size test PRGs are available at
+diagnostics.cgi/S255.PRG, S256.PRG, S257.PRG, S512.PRG, S1024.PRG,
+S4096.PRG, S8192.PRG, S16384.PRG for C64, C64 Ultimate, C128 and X16.
+The program checks the padding and prints PASS. The VIC-20 unexpanded
+memory budget precludes these larger probes. See [IEC forms](IEC-FORMS.md)
+for the C64 and C128 Santa/Guestbook applications and physical test list.
+
+## 0.005 native C128 diagnostic resources
+
+BENCH.PRG and REU.PRG are registered under the native C128 diagnostics CGI
+only. See [C128 BASIC 7 and 1764](C128-BASIC7.md) for exact commands, safety
+boundaries and separate emulator/HTTP/physical acceptance.

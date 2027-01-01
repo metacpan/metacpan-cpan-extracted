@@ -9,7 +9,13 @@ skip_all "needs fork and signals" if $^O eq 'MSWin32';
 # queued.
 our $in   = 0;
 my  $died = 0;
-$SIG{USR1} = sub { return unless $in; $in = 0; $died++; die "signal\n" };
+
+# The handler reports each signal through this pipe, and the next one is only
+# sent after that. FreeBSD queues every signal. After a pause, perl would get
+# them all at once, and at 120 waiting signals it dies in the middle of a
+# statement.
+pipe(my $seen_r, my $seen_w) or die "Could not create a pipe: $!";
+$SIG{USR1} = sub { syswrite($seen_w, '.'); return unless $in; $in = 0; $died++; die "signal\n" };
 
 for my $size (5, 10_000) {
     my ($r, $w) = Atomic::Pipe->pair;
@@ -33,7 +39,10 @@ for my $size (5, 10_000) {
     my $ppid = $$;
     my $kpid = fork // die "Could not fork: $!";
     unless ($kpid) {
-        while (kill USR1 => $ppid) { usleep(50 + int rand 200) }
+        while (kill USR1 => $ppid) {
+            sysread($seen_r, my $seen, 1);
+            usleep(50 + int rand 200);
+        }
         exit 0;
     }
 

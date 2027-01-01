@@ -305,7 +305,7 @@ loon.pl - A salary cost calculator
 
 =head1 VERSION
 
-version 0.017
+version 0.018
 
 =head1 SYNOPSIS
 

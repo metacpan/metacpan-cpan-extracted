@@ -2,7 +2,7 @@ package DBIx::QuickORM::WhereBuilder::RawSQL;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Scalar::Util qw/blessed/;
 use DBIx::QuickORM::Util qw/is_sql/;
@@ -48,7 +48,9 @@ B<NOTES:>
 
 =item 1.
 
-A plain string is used as written, with no binds. Never put untrusted input in a plain string. Pass values through C<sql()>. Text interpolated into the SQL can add more statements on PostgreSQL and SQL Server, and on MySQL, Percona and MariaDB when multi-statements are on. Bound values cannot. See L<DBIx::QuickORM::Manual::Dialects/SQL WITH SEVERAL STATEMENTS>.
+A plain string is used as written, with no binds. Never put untrusted input in a plain string, because the input can change what the statement does. Pass values through C<sql()>.
+
+On PostgreSQL and SQL Server, text put into the SQL can also add more statements. It can do so on MySQL and MariaDB too, if multi-statements are on. Bound values cannot. See L<DBIx::QuickORM::Manual::Dialects/SQL WITH SEVERAL STATEMENTS>.
 
 =item 2.
 

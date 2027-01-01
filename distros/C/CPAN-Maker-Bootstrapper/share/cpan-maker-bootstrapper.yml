@@ -73,7 +73,6 @@ extra_options:
 default_options:
   color: 1
   strict: 1
-  syntax: 1
   help_sections:
       - SYNOPSIS
       - COMMANDS

@@ -15,7 +15,7 @@ sub new {
     my $cache=delete $args{cache};
     die "Guestbook database not initialized\n" unless -f $db;
     my $self=$class->SUPER::new(%args,
-        model=>PETSGI::App::Guestbook->new(db=>$db),
+        model=>PETSGI::App::Guestbook->new(db=>$db,platform=>'pet40',interface=>'petdisk-max'),
         ($cache ? (materializer=>PETSGI::Materializer::File->new(root=>$cache,ttl=>120)) : ()));
     $self->view(name=>'GUESTBOOK.PRG',render=>sub { $self->_render('list_1') });
     return $self;
@@ -41,7 +41,7 @@ sub _screen {
     my ($s,$limit)=@_;
     $s='' unless defined $s;
     $s=uc $s;
-    $s =~ s/[^A-Z0-9 .'\-\/!?:]/?/g;
+    $s =~ s/[^A-Z0-9 .'\-\/+!?:]/?/g;
     return substr($s,0,$limit||38);
 }
 sub _page {
@@ -75,6 +75,7 @@ sub _page {
             text _screen($r->{message2},24) if length($r->{message2}//'');
             text '';
             text _screen($r->{created},19).' UTC';
+            text _screen(PETSGI::App::Guestbook::origin_label($r));
             text '';
             text _screen($d->{message});
             cursor_menu {}, _back($d->{back});

@@ -1,14 +1,15 @@
 /*
-@(#)File:           $RCSfile: dumpesql.h,v $
-@(#)Version:        $Revision: 1.19 $
-@(#)Last changed:   $Date: 2009/07/26 02:50:29 $
-@(#)Purpose:        ESQL/C Type Dumper Code
-@(#)Author:         J Leffler
-@(#)Copyright:      (C) JLSS 2005,2007-09
-@(#)Product:        Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
-*/
-
-/*TABSTOP=4*/
+ * vim: set ts=4 sw=4 et:
+ *
+ * File:        dumpesql.h
+ * Description: ESQL/C Type Dumper Code
+ *
+ * Copyright 2005-2009 Jonathan Leffler
+ * Copyright 2026      HCL Technologies Ltd.  All rights reserved.
+ *
+ * You may distribute under the terms of either the GNU General Public
+ * License or the Artistic License, as specified in the Perl README file.
+ */
 
 #ifndef JLSS_ID_DUMPESQL_H
 #define JLSS_ID_DUMPESQL_H
@@ -17,17 +18,9 @@
 #include "config.h"
 #endif /* HAVE_CONFIG_H */
 
-#ifdef  __cplusplus
+#ifdef __cplusplus
 extern "C" {
 #endif
-
-#ifdef MAIN_PROGRAM
-#ifndef lint
-/* Prevent over-aggressive optimizers from eliminating ID string */
-extern const char jlss_id_dumpesql_h[];
-const char jlss_id_dumpesql_h[] = "@(#)$Id: dumpesql.h,v 1.19 2009/07/26 02:50:29 jleffler Exp $";
-#endif /* lint */
-#endif /* MAIN_PROGRAM */
 
 #include <stdio.h>
 #include "esqlc.h"
@@ -108,18 +101,8 @@ typedef loc_t   ifx_loc_t;
 #endif /* ESQLC_VERSION < 350 || ESQLC_VERSION >= 400 */
 #endif /* ESQLC_IFX_LOC_T */
 
-/* XXX Kludge - but hard to avoid right now */
-#ifdef HAVE_DATEZONE_H
-
-#include "datezone.h"
-extern void dump_dtimetz(FILE *fp, const char *tag, const ifx_dtimetz_t *dp);
-
-#else
-
 typedef dtime_t  ifx_dtime_t;
 typedef intrvl_t ifx_intrvl_t;
-
-#endif /* HAVE_DATEZONE_H */
 
 extern void dump_blob(FILE *fp, const char *tag, const ifx_loc_t *blob);
 extern void dump_datetime(FILE *fp, const char *tag, const ifx_dtime_t *dp);
@@ -131,8 +114,6 @@ extern void dump_sqldescriptor(FILE *fp, const char *tag, const char *name);
 extern void dump_sqlva(FILE *fp, int item, const ifx_sqlvar_t *sqlvar);
 extern void dump_value(FILE *fp, const char *tag, const ifx_value_t *vp);
 
-extern void dumpsqlca(FILE *fp, const char *tag);
-
 extern void dump_print(FILE *fp, const char *fmt, ...)
                 __attribute__((format(printf,2,3)));
 
@@ -140,7 +121,7 @@ extern int  dump_setindent(int level);
 
 extern const char *dump_getindent(void);
 
-#ifdef  __cplusplus
+#ifdef __cplusplus
 }
 #endif
 

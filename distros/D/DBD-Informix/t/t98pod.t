@@ -1,10 +1,10 @@
 #!/bin/perl
 #
-# @(#)$Id: t98pod.t,v 2014.1 2014/04/21 06:38:37 jleffler Exp $
+# File:        t98pod.t
+# Description: Check the POD files for DBD::Informix
 #
-# Check the POD files for DBD::Informix
-#
-# Copyright 2003-14 Jonathan Leffler
+# Copyright 2003-2014 Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 
 use Test::Pod tests => 10;
 use strict;

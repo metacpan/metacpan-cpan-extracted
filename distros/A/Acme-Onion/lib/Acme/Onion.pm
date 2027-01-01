@@ -3,7 +3,7 @@ use 5.024;
 use strict;
 use warnings;
 
-our $VERSION = "v0.41.1";
+our $VERSION = "v0.41.2";
 
 # The bytes Perl opens a file by. The extension is written as bytes, so every part of a
 # path has to be, or a UTF-8 flagged part would have it encoded twice

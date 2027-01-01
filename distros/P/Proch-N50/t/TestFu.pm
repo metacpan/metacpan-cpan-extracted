@@ -60,7 +60,9 @@ sub run_bin {
     my $err = $errbuff ? join("\n", @$errbuff) : '';
     #$err = join("\n", @$buffer) if ($buffer and not $err);
     chomp($out);
-    chomp($err);    
+    chomp($err);
+    $out =~ s/\r//g;
+    $err =~ s/\r//g;
     if (defined $success and $success != 0) {
         return (0, $out, $err)
     } else {

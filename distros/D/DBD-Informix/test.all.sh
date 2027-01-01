@@ -1,13 +1,15 @@
 #!/bin/sh
 #
-# @(#)$Id: test.all.sh,v 2015.1 2015/10/29 11:46:10 jleffler Exp $
+# File:        test.all.sh
+# Description: Run tests against different databases for DBD::Informix
 #
-# Run tests against logged, unlogged and mode_ansi databases
+# Default database names: logged, unlogged, mode_ansi
 #
-# Copyright 1997-98 Jonathan Leffler
-# Copyright 2000    Informix Software Inc
-# Copyright 2002    IBM
-# Copyright 2015    Jonathan Leffler
+# Copyright 1997-1998 Jonathan Leffler
+# Copyright 2000      Informix Software Inc
+# Copyright 2002      IBM
+# Copyright 2015      Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 
 dblist=${DBD_INFORMIX_DBLIST:-"logged unlogged mode_ansi"}
 

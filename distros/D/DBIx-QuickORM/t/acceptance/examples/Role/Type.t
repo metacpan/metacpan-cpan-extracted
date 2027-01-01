@@ -302,6 +302,8 @@ do_for_pg {
             },
         );
 
+        use DateTime;
+
         my $uuid   = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
         my $cutoff = DateTime->new(year => 2024, month => 6, day => 1);
 

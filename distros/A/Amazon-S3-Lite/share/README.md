@@ -32,6 +32,8 @@
   * [get\_bucket\_lifecycle\_configuration](#get_bucket_lifecycle_configuration)
   * [put\_bucket\_lifecycle\_configuration](#put_bucket_lifecycle_configuration)
   * [delete\_bucket\_lifecycle\_configuration](#delete_bucket_lifecycle_configuration)
+  * [put\_bucket\_notification](#put_bucket_notification)
+  * [delete\_bucket\_notification](#delete_bucket_notification)
   * [put\_bucket\_notification\_configuration](#put_bucket_notification_configuration)
   * [get\_bucket\_notification\_configuration](#get_bucket_notification_configuration)
   * [remove\_bucket\_notification\_configuration](#remove_bucket_notification_configuration)
@@ -823,6 +825,46 @@ Replaces **all** of the bucket's lifecycle rules. To change one rule use
 Deletes all of the bucket's lifecycle rules. Returns a true value on
 success.
 
+## put\_bucket\_notification
+
+    $s3->put_bucket_notification(
+      $bucket,
+      id         => 'resize-images',
+      type       => 'lambda',
+      lambda_arn => $function_arn,
+      events     => 's3:ObjectCreated:*',
+      filters    => { prefix => 'uploads/' },
+    );
+
+Adds a notification to the bucket, or replaces the one that has the same
+`id`. The bucket's other notifications are kept, including the ones that
+go to an SNS topic or to EventBridge. Returns a true value on success.
+
+The options are the same as for ["put\_bucket\_notification\_configuration"](#put_bucket_notification_configuration),
+except that `id` is required, and there is one more:
+
+- replaces
+
+    A list of ids to remove in the same request. Use it to give a notification
+    another `id`. If you add the new one first AWS refuses it because it
+    overlaps with the old one.
+
+AWS doesn't accept two notifications for the same event if their prefixes
+and suffixes overlap. It also checks that the targets of **all** of the
+bucket's notifications exist, so one that was left behind by a deleted
+function has to be deleted first.
+
+_AWS can only replace all of the notifications at once, so this reads them
+and writes them back. Don't change a bucket's notifications from two places
+at the same time._
+
+## delete\_bucket\_notification
+
+    $s3->delete_bucket_notification($bucket, $id);
+
+Deletes one notification and keeps the others. Returns false if the bucket
+has no such notification.
+
 ## put\_bucket\_notification\_configuration
 
     # Lambda trigger
@@ -840,8 +882,9 @@ success.
       filters   => { prefix => 'uploads/', suffix => '.csv' },
     );
 
-Sets the bucket notification configuration for `$bucket`, routing
-S3 events to a Lambda function or SQS queue.
+Replaces **all** of the bucket's notifications with this one, routing
+S3 events to a Lambda function or SQS queue. To keep the others use
+["put\_bucket\_notification"](#put_bucket_notification).
 
 Options:
 
@@ -926,7 +969,8 @@ Croaks on failure.
 
 Removes all notification configurations from `$bucket` by sending an
 empty `NotificationConfiguration` document to S3. After this call S3
-will no longer deliver any events for the bucket.
+will no longer deliver any events for the bucket. To remove one
+notification use ["delete\_bucket\_notification"](#delete_bucket_notification).
 
 Returns true on success. Croaks on failure.
 

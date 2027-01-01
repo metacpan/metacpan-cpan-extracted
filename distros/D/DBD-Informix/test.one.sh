@@ -1,13 +1,13 @@
 #!/bin/sh
 #
-# @(#)$Id: test.one.sh,v 2015.1 2015/10/29 11:46:10 jleffler Exp $
+# File:        test.one.sh
+# Description: Run specified test(s) for DBD::Informix
 #
-# Run specified test(s)
-#
-# Copyright 1997-99 Jonathan Leffler
-# Copyright 2000    Informix Software Inc
-# Copyright 2002    IBM
-# Copyright 2015    Jonathan Leffler
+# Copyright 1997-1999 Jonathan Leffler
+# Copyright 2000      Informix Software Inc
+# Copyright 2002      IBM
+# Copyright 2015      Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 
 PERL_DL_NONLAZY=1
 export PERL_DL_NONLAZY

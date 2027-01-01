@@ -49,4 +49,10 @@ ok(DBD::ClickHouse::Parser::is_loopback('LOCALHOST'), 'is_loopback case-insensit
 ok(!DBD::ClickHouse::Parser::is_loopback('10.0.0.1'), 'private IP is not loopback');
 is(DBD::ClickHouse::Parser::url_encode("a b/\x{e9}"), 'a%20b%2F%C3%A9', 'url_encode');
 like(DBD::ClickHouse::Parser::uuid_v4(), qr/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/, 'uuid_v4');
+is($p->('host=localhost;compression=gzip')->{compression}, 1, 'compression=gzip normalises to 1');
+is($p->('host=localhost;compression=GZIP')->{compression}, 1, 'compression=GZIP case-insensitive');
+is($p->('host=localhost;compression=zstd')->{compression}, 'zstd', 'compression=zstd on loopback');
+is($p->('host=db.example.com;compression=ZSTD')->{compression}, 'zstd', 'compression=ZSTD case-insensitive');
+is($p->('host=db.example.com;compression=off')->{compression}, 0, 'compression=off on remote');
+ok(!eval { $p->('compression=lz4'); 1 }, 'rejects unknown compression codec');
 done_testing;

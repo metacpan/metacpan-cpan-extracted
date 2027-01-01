@@ -1,12 +1,11 @@
 #!/usr/bin/perl -i
 #
-# @(#)$Id: setminref.pl,v 2015.3 2015/08/27 02:44:48 jleffler Exp $ 
-#
 # DBD::Informix for Perl Version 5
 #
 # Set minimum and current versions for Perl and DBI where they occur.
 #
 # Copyright 2015 Jonathan Leffler
+# Copyright 2026 HCL Technologies Ltd.  All rights reserved.
 #
 # You may distribute under the terms of either the GNU General Public
 # License or the Artistic License, as specified in the Perl README file.

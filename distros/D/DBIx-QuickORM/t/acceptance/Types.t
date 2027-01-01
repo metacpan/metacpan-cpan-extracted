@@ -69,9 +69,9 @@ do_for_all_dbs {
     EOT
     $dbh->do("CREATE TABLE bin_ids (id $ddl{bin} NOT NULL PRIMARY KEY, name VARCHAR(20))");
     $dbh->do("CREATE TABLE events (id INTEGER NOT NULL PRIMARY KEY, day DATE, happened $TS{$family}->{ts}, happened_tz $TS{$family}->{tz}, t TIME)");
+    $dbh->do("CREATE TABLE named (id INTEGER NOT NULL PRIMARY KEY, uuid_map $ddl{json}, uuid_issued $TS{$family}->{ts}, json_synced $TS{$family}->{ts})");
 
-    # MariaDB reports JSON columns as longtext, so data is given its type here.
-    my $orm = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, types => {bin_ids => {id => 'UUID'}, things => {data => 'JSON'}});
+    my $orm = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, types => {bin_ids => {id => 'UUID'}});
     my $map = $orm->db_map;
 
     subtest autotype => sub {
@@ -81,7 +81,7 @@ do_for_all_dbs {
             \%types,
             {
                 id         => undef,
-                data       => $family eq 'MariaDB' ? undef : $JSON,    # MariaDB reports JSON columns as longtext
+                data       => $JSON,
                 extra_json => $JSON,
                 ident      => $ddl{uuid} eq 'UUID' ? $UUID : undef,    # MySQL, and MariaDB before 10.7, have no UUID type
                 owner_uuid => $UUID,
@@ -95,9 +95,20 @@ do_for_all_dbs {
         my %dt = map { $_ => $auto->field(events => $_)->{orm_type} } qw/id day happened happened_tz t/;
         is(\%dt, {id => undef, day => $DT, happened => $DT, happened_tz => $DT, t => undef}, "Dates and timestamps are DateTime; time fields stay raw");
 
+        my %named = map { $_ => $auto->field(named => $_)->{orm_type} } qw/uuid_map uuid_issued json_synced/;
+        is(\%named, {uuid_map => $JSON, uuid_issued => $DT, json_synced => $DT}, "The column type decides when the name matches another type");
+
         my $over = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, types => {things => {note => 'JSON', owner_uuid => undef}})->db_map;
         is($over->field(things  => 'note')->{orm_type}, $JSON, "types adds a type");
         ok(!$over->field(things => 'owner_uuid')->{orm_type}, "and removes one");
+    };
+
+    subtest named_like_another_type => sub {
+        my $plain = DBIx::QuickORM->new(dbh => $dbh);
+        my $when  = DateTime->new(year => 2026, month => 1, day => 2, hour => 3, minute => 4, second => 5, time_zone => 'UTC');
+        my $row   = $plain->insert(named => {id => 1, uuid_map => {b => 2}, uuid_issued => $when, json_synced => $when});
+        is($row->refresh->field('uuid_map'),    {b => 2}, "JSON in a field named uuid_map");
+        is($row->field($_)->datetime_ref->year, 2026,     "A date in a field named $_") for qw/uuid_issued json_synced/;
     };
 
     subtest arrays => sub {
@@ -126,7 +137,7 @@ do_for_all_dbs {
         $orm->insert(things => {id => 1, data => $data, extra_json => '{"plain":true}', note => 'n'});
         my $row = $orm->refresh_row('things', {id => 1}, cache => 0);
 
-        is($JSON->inflate($row->{data},       $map->field(things => 'data')),       $data,          "A reference round-trips") if $family ne 'MariaDB';
+        is($JSON->inflate($row->{data},       $map->field(things => 'data')),       $data,          "A reference round-trips");
         is($JSON->inflate($row->{extra_json}, $map->field(things => 'extra_json')), {plain => T()}, "A plain value is stored as the JSON it is");
 
         ok($orm->update_row('things', $row, {extra_json => [3, "\x{263a}"]}), "An update deflates a reference");
@@ -239,6 +250,31 @@ do_for_all_dbs {
         is($raw->('datetime(happened_tz)', 3), '2024-07-01 11:05:06', "in a form SQLite's date functions read");
     };
 
+    subtest duckdb_timestamps => sub {
+        return pass("Only DuckDB has a timestamp type for each precision") unless $family eq 'DuckDB';
+
+        $dbh->do("CREATE TABLE stamps (id INTEGER NOT NULL PRIMARY KEY, s TIMESTAMP_S, ms TIMESTAMP_MS, ns TIMESTAMP_NS)");
+        my $orm  = DBIx::QuickORM->new(rescan => 1, dbh => $dbh);
+        my $when = DateTime->new(year => 2026, month => 1, day => 2, hour => 3, minute => 4, second => 5, time_zone => 'UTC');
+        my $row  = $orm->insert(stamps => {id => 1, map { ($_ => $when) } qw/s ms ns/})->refresh;
+        for my $field (qw/s ms ns/) {
+            is($row->field($field)->datetime_ref->epoch,                          $when->epoch, "The field '$field' takes a DateTime and reads as one");
+            is($orm->handle('stamps')->where({$field => {'<=' => $when}})->count, 1,            "and where() takes one too");
+        }
+        $dbh->do("DROP TABLE stamps");
+    };
+
+    subtest infinite_dates => sub {
+        return pass("$family, or its driver, has no infinite dates") unless $family =~ m/^(?:PostgreSQL|SQLite)\z/;
+
+        my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
+        my ($past, $future) = (DateTime::Infinite::Past->new, DateTime::Infinite::Future->new);
+        my $row = $orm->insert(events => {id => 50, day => $future, happened => $past, happened_tz => $future})->refresh;
+        is([map { $row->field($_)->string } qw/day happened happened_tz/], ['infinity', '-infinity', 'infinity'], "An infinite DateTime reads back as it was written");
+        is($orm->handle('events')->where({happened => $past})->count,      1,                                     "and where() finds it");
+        $row->delete;
+    };
+
     subtest uuid_keys => sub {
         $dbh->do("CREATE TABLE text_ids (id $ddl{uuid} NOT NULL PRIMARY KEY, name VARCHAR(20))");
         my $orm = DBIx::QuickORM->new(rescan => 1, dbh => $dbh, row_class => undef, types => {bin_ids => {id => 'UUID'}, text_ids => {id => 'UUID'}});
@@ -258,6 +294,32 @@ do_for_all_dbs {
         ref_is($orm->refresh_row('bin_ids', {id => $U1}, db => 0), $found, "and cached under the same key as its string");
         $orm->clear_cache(bin_ids => $bytes);
         ok(!$orm->is_canon(bin_ids => $found), "clear_cache with the bytes clears it");
+    };
+
+    subtest formatted_uuid_keys => sub {
+        # MariaDB refuses a UUID in braces, and CHAR(36) is too short for one.
+        my %format = ('no dashes' => sub { $_[0] =~ s/-//gr }, 'upper case' => sub { uc $_[0] });
+        $format{braces} = sub { "{$_[0]}" }
+            if $family =~ m/^(?:PostgreSQL|DuckDB)\z/;
+
+        for my $what (sort keys %format) {
+            my $orm = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, types => {things => {ident => 'UUID'}, text_ids => {id => {class => 'UUID', format => $format{$what}}}});
+            $orm->delete_row(text_ids => {id => $U1}, enforce_canon => 0);
+            my $row = $orm->insert(text_ids => {id => $U1, name => $what});
+            ref_is($orm->find(text_ids => $U1, db => 0), $row, "$what: the key finds the cached row");
+
+            $orm->clear_cache('text_ids');
+            my ($read) = grep { $_->{name} eq $what } $orm->handle('text_ids')->all;
+            ref_is($orm->find(text_ids => $U1, db => 0), $read, "$what: and the row of a query");
+            $row = $read;
+
+            $orm->clear_cache(text_ids => $U1);
+            ok(!$orm->is_canon(text_ids => $row), "$what: clear_cache with it clears the row");
+
+            $row = $orm->find(text_ids => $U1);
+            $orm->delete_row(text_ids => {id => $U1}, enforce_canon => 0);
+            is($orm->canon_status(text_ids => $row), {cause => 'deleted'}, "$what: a delete by key marks the held row");
+        }
     };
 
     subtest datetime_keys => sub {
@@ -336,10 +398,25 @@ do_for_all_dbs {
         $dbh->do("CREATE TABLE json_scan (id INTEGER NOT NULL PRIMARY KEY, prefs JSON, prefs_json JSON)");
         my $scan = DBIx::QuickORM->new(dbh => $dbh, rescan => 1, row_class => undef)->db_map;
 
-        my $db_type = $family eq 'MariaDB' ? 'longtext' : 'json';
-        is(lc $scan->field(json_scan => $_)->{db_type}, $db_type, "$family: the scan reports a JSON column '$_' as $db_type") for qw/prefs prefs_json/;
-        is($scan->field(json_scan => 'prefs_json')->{orm_type}, $JSON,                                "$family: autotype types a JSON column named for JSON as JSON");
-        is($scan->field(json_scan => 'prefs')->{orm_type},      $family eq 'MariaDB' ? undef : $JSON, "$family: " . ($family eq 'MariaDB' ? "by its name alone: longtext is not claimed by type" : "and by its type alone"));
+        is([@{$scan->field(json_scan => $_)}{qw/db_type type affinity/}], ['json', 'json', 'string'], "$family: the scan reports a JSON column '$_' as json") for qw/prefs prefs_json/;
+        is($scan->field(json_scan => $_)->{orm_type},                     $JSON,                      "$family: autotype gives '$_' the JSON type")           for qw/prefs prefs_json/;
+        return if $family eq 'MySQL';
+
+        $dbh->do("CREATE TABLE json_checks (id INTEGER NOT NULL PRIMARY KEY, `od``d` JSON, note LONGTEXT, short TEXT CHECK (json_valid(short)), own LONGTEXT, named LONGTEXT, CHECK (json_valid(own) AND id > 0), CONSTRAINT is_json CHECK (json_valid(named)))");
+        $dbh->do("CREATE VIEW json_view AS SELECT * FROM json_checks");
+        my $checks = DBIx::QuickORM->new(dbh => $dbh, rescan => 1, row_class => undef)->db_map;
+        is(
+            {map { $_ => $checks->field(json_checks => $_)->{db_type} } 'od`d', qw/note short own named/},
+            {'od`d' => 'json', note => 'longtext', short => 'text', own => 'longtext', named => 'json'},
+            "MariaDB: only a longtext field whose whole check is json_valid() is json",
+        );
+
+        my $ansi = $db->connect;
+        $ansi->do("SET sql_mode = 'ANSI_QUOTES'");
+        my $quoted = DBIx::QuickORM->new(dbh => $ansi, rescan => 1, row_class => undef)->db_map;
+        is([map { $quoted->field(json_checks => $_)->{db_type} } 'od`d', 'named'], ['json', 'json'], "MariaDB: the checks are read under ANSI_QUOTES too");
+
+        is($checks->field(json_view => 'od`d')->{db_type}, 'longtext', "MariaDB: a view has no checks, so its field stays longtext");
     };
 };
 

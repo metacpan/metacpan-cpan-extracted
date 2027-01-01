@@ -84,7 +84,27 @@ subtest compare => sub {
     ok($early lt $dt,                           "lt too");
     is([map { $_->string } sort { $a <=> $b } $late, $early], ['2024-01-03T04:00:00', '2024-12-03T04:00:00'], "so they sort");
     like(dies { my $x = $dt <=> $early }, qr/compared to another DateTime/, "A DateTime on the left uses its own overload, which croaks");
-    is($dt <=> $early->datetime_ref, 1, "so it takes datetime_ref");
+    is($dt <=> $early->datetime_ref, 1,   "so it takes datetime_ref");
+    is($early->datetime == $early,   T(), "== works with the DateTime on the left too");
+    is($dt != $early,                T(), "and so does !=");
+
+    # The text of each of these differs from the text of the same time as a DateTime: '2024-01-03',
+    # '2024-01-03T04:00:00.5', and '2024-01-03T04:00:00+00:00'
+    my @same = (
+        [date        => {hour       => 0}],
+        [timestamp   => {nanosecond => 500_000_000}],
+        [timestamptz => {}],
+    );
+    for (@same) {
+        my ($kind, $args) = @$_;
+        my $lazy  = lazy($kind, month => 1, %$args);
+        my $same  = $lazy->datetime;
+        my $later = $lazy->datetime->add(days => 1);
+        ok($lazy eq $same,  "a $kind value eq an equal DateTime");
+        ok($lazy ne $later, "and ne a later one");
+        is($lazy ne $same,  F(), "not ne an equal DateTime");
+        is($lazy eq $later, F(), "and not eq a later one");
+    }
 
     my $err;
     my $warned = warnings {
@@ -92,6 +112,42 @@ subtest compare => sub {
     };    # DateTime warns that the string is not a number
     like($err,                         qr/compared to another DateTime/, "Comparing with a string croaks");
     like(dies { my $x = $early == 1 }, qr/compared to another DateTime/, "and with a number");
+};
+
+subtest compare_with_undef => sub {
+    my $lazy  = lazy('timestamp');
+    my %equal = (
+        '==' => sub { $_[0] == $_[1] },
+        'eq' => sub { $_[0] eq $_[1] },
+    );
+    my %differ = (
+        '!=' => sub { $_[0] != $_[1] },
+        'ne' => sub { $_[0] ne $_[1] },
+    );
+    my %order = (
+        '<'   => sub { $_[0] < $_[1] },
+        '<='  => sub { $_[0] <= $_[1] },
+        '>'   => sub { $_[0] > $_[1] },
+        '>='  => sub { $_[0] >= $_[1] },
+        '<=>' => sub { $_[0] <=> $_[1] },
+        'lt'  => sub { $_[0] lt $_[1] },
+        'le'  => sub { $_[0] le $_[1] },
+        'gt'  => sub { $_[0] gt $_[1] },
+        'ge'  => sub { $_[0] ge $_[1] },
+        'cmp' => sub { $_[0] cmp $_[1] },
+    );
+    my $no_order = qr/^Cannot tell which date is earlier, since one of them is undef\. To sort rows with missing dates, use order_by\(\).* at \Q${\__FILE__}\E line/;
+
+    my $warned = warnings {
+        for my $sides ([$lazy, undef], [undef, $lazy]) {
+            my $where = defined $sides->[0] ? 'right' : 'left';
+            is($equal{$_}->(@$sides),  F(), "$_ is false with undef on the $where") for sort keys %equal;
+            is($differ{$_}->(@$sides), T(), "$_ is true with undef on the $where")  for sort keys %differ;
+            like(dies { $order{$_}->(@$sides) }, $no_order, "$_ croaks with undef on the $where") for sort keys %order;
+        }
+        like(dies { my @sorted = sort { $a->{day} <=> $b->{day} } {day => $lazy}, {day => undef} }, $no_order, "and so does a sort");
+    };
+    is($warned, [], "None of them warns");
 };
 
 done_testing;

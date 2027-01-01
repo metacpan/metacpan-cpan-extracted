@@ -2,7 +2,7 @@ package DBIx::QuickORM::Process::BuildSchema;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak/;
 use Scalar::Util qw/blessed/;
@@ -16,7 +16,6 @@ use Object::HashBase qw{
     <pretty
     <namespace
     +enums
-    +one_off
     +resolved
     +handle_views
     +items
@@ -103,7 +102,6 @@ sub init {
     $self->{+TYPES} //= do { require DBIx::QuickORM; 'DBIx::QuickORM' };
     $self->{+TYPE_MAPPER} = DBIx::QuickORM::Process::TypeMapper->new(dialect => $self->{+DIALECT}, column_types => $self->{+COLUMN_TYPES});
     $self->{+ENUMS}       = {};
-    $self->{+ONE_OFF}     = {};
 }
 
 =pod
@@ -115,7 +113,31 @@ sub init {
 =item @groups = $build->groups
 
 C<statements()> returns the statements in the order they must run. C<groups()>
-returns the same statements as arrayrefs, in groups.
+returns the same statements as arrayrefs, in groups. The order is:
+
+=over 4
+
+=item 1.
+
+The settings, extensions, named enums, and C<header> of the C<orm> block.
+
+=item 2.
+
+Each table, with its one-off enums, sequences, and indexes.
+
+=item 3.
+
+The foreign keys that are added after every table is created.
+
+=item 4.
+
+Each view.
+
+=item 5.
+
+The C<footer> of the C<orm> block.
+
+=back
 
 B<NOTES:>
 
@@ -123,19 +145,27 @@ B<NOTES:>
 
 =item 1.
 
-The order is: the C<orm> block's settings, extensions, named enums, and C<header>, then each table (with its one-off enums, sequences, and indexes), the foreign keys added later, each view, and the C<orm> block's C<footer>.
+A table comes after the tables that its foreign keys reference. A view comes after the views that it reads.
 
 =item 2.
 
-A table comes after the tables that its foreign keys reference. A view comes after the views that it reads.
+When tables reference each other, foreign keys to a table that does not exist yet are added with C<ALTER TABLE> after every table is created. On SQLite they are part of C<CREATE TABLE>, because SQLite accepts them there. DuckDB supports neither, so building croaks there.
 
 =item 3.
 
-Foreign keys between tables that reference each other are added with C<ALTER TABLE> after every table is created. SQLite and DuckDB cannot add them that way, so building croaks there.
+Croaks in these cases:
 
-=item 4.
+=over 4
 
-Croaks if a table is defined twice, a type or collation is missing for the database, a column uses an enum that is not defined, raw SQL is missing for the database, or raw SQL tables or views form a cycle.
+=item * A table is defined twice.
+
+=item * A type, a collation, or raw SQL is missing for the database.
+
+=item * A column uses an enum that is not defined, or two enums with the same name have different values.
+
+=item * Raw SQL tables or views form a cycle.
+
+=back
 
 =back
 
@@ -151,56 +181,48 @@ sub statements {
 sub groups {
     my $self    = shift;
     my $dialect = $self->{+DIALECT};
+    my $early   = $dialect->supports_early_fks;
 
+    # What is not created yet, with what each depends on.
     my ($tables, $views) = $self->_items;
-    my (%table, %deps, %fks);
-    for my $name (keys %$tables) {
-        my $t = $table{$name} = $tables->{$name};
-        if ($t->{spec}) {
-            $fks{$name}  = [$self->_foreign_keys($t->{spec})];
-            $deps{$name} = [map { $_->{table} } @{$fks{$name}}];
-        }
-        else {
-            $deps{$name} = $t->{depends};
-        }
-    }
+    my %left = map { $_ => $tables->{$_}->{depends} } keys %$tables;
+    my %fks  = map { $_->{name} => [$self->_foreign_keys($_->{spec})] } grep { $_->{spec} } values %$tables;
+    $left{$_} = [map { $_->{table} } @{$fks{$_}}] for keys %fks;
 
     # Create whatever has its dependencies in place. When nothing does, the tables left include a cycle, so one
-    # builder table among them is created first and adds its foreign keys to the others later.
-    my (@order, %later);
-    my %left = map { $_ => 1 } keys %table;
-    while (%left) {
-        my @ready = grep {
-            my $n = $_;
-            !grep { $left{$_} && $_ ne $n } @{$deps{$n}}
-        } sort keys %left;
-        if (@ready) {
-            push @order => @ready;
-            delete @left{@ready};
-            next;
-        }
-        my ($name) = grep { $table{$_}->{spec} } sort keys %left
-            or croak "The tables " . join(', ' => map { "'$_'" } sort keys %left) . " depend on each other, and raw SQL tables cannot add their keys later";
-        $later{$name}->{$_} = 1 for grep { $left{$_} && $_ ne $name } @{$deps{$name}};
-        $deps{$name} = [grep { !$later{$name}->{$_} } @{$deps{$name}}];
-    }
-
+    # builder table among them is created first. It adds its foreign keys to the others later, unless the database
+    # accepts a key to a table that does not exist yet.
     my (@tables, @alter);
-    for my $name (@order) {
-        my $t = $table{$name};
-        unless ($t->{spec}) {
-            push @tables => [$t->{sql}];
-            next;
+    while (%left) {
+        my @ready = $self->_ready(\%left);
+        @ready = (grep { $fks{$_} } sort keys %left)[0] unless @ready;
+        croak "The tables " . join(', ' => map { "'$_'" } sort keys %left) . " depend on each other, and raw SQL tables cannot add their keys later" unless @ready;
+
+        for my $name (@ready) {
+            delete $left{$name};
+            my $t = $tables->{$name};
+            unless ($t->{spec}) { push @tables => [$t->{sql}]; next }
+
+            my @now   = grep { $early || !$left{$_->{table}} } @{$fks{$name}};
+            my @later = grep { !$early && $left{$_->{table}} } @{$fks{$name}};
+            my $spec  = $self->_resolve($t->{spec}, $name);
+            push @tables => [(map { $dialect->create_enum_sql(@$_) } @{$spec->{enums}}), $dialect->create_table_sql($name, $spec, foreign_keys => \@now, pretty => $self->{+PRETTY})];
+            push @alter  => map { $dialect->add_foreign_key_sql($name, $_) } @later;
         }
-        my @now   = grep { !$later{$name}->{$_->{table}} } @{$fks{$name}};
-        my @after = grep { $later{$name}->{$_->{table}} } @{$fks{$name}};
-        my $spec  = $self->_resolve($t->{spec}, $name);
-        push @tables => [(map { $dialect->create_enum_sql(@$_) } @{$self->{+ONE_OFF}->{$name}}), $dialect->create_table_sql($name, $spec, foreign_keys => \@now, pretty => $self->{+PRETTY})];
-        push @alter  => map { $dialect->add_foreign_key_sql($name, $_) } @after;
     }
 
     my ($before, $after) = $self->_orm_statements;
     return grep { @$_ } ($before, @tables, \@alter, (map { [$_] } $self->_view_statements($views)), $after);
+}
+
+# Given the names not created yet, each with the names it depends on, returns those that can be created next.
+sub _ready {
+    my $self = shift;
+    my ($left) = @_;
+    return grep {
+        my $n = $_;
+        !grep { $left->{$_} && $_ ne $n } @{$left->{$n}}
+    } sort keys %$left;
 }
 
 =pod
@@ -249,7 +271,7 @@ sub _pick_items {
         }
 
         my ($kind,  $entries) = $t->{view} ? ('view', $t->{view}->{entries}) : ('table', $t->{raw});
-        my ($entry, $sql)     = $self->_pick_entry($entries) or croak "The $kind '$name' gives no SQL for $on. Give SQL for it, or '" . lc($dialect->name) . " => undef' to build without it there";
+        my ($entry, $sql)     = $self->_pick_entry($entries) or croak "The $kind '$name' has no SQL for $on. Add SQL for this dialect, or add '" . lc($dialect->name) . " => undef' to leave the $kind out there";
         next unless defined $sql;                  # not on this dialect
         $sql = $$sql if ref($sql) eq 'SCALAR';
         $sql =~ s/\s*;?\s*\z// unless ref $sql;    # a heredoc ends in a newline
@@ -316,16 +338,12 @@ sub _view_statements {
 }
 
 sub _view_order {
-    my $self = shift;
+    my $self    = shift;
     my ($views) = @_;
-    my (@order, %left);
-    %left = map { $_ => 1 } keys %$views;
+    my %left    = map { $_ => $views->{$_}->{depends} } keys %$views;
+    my @order;
     while (%left) {
-        my @ready = grep {
-            my $n = $_;
-            !grep { $left{$_} && $_ ne $n } @{$views->{$n}->{depends}}
-        } sort keys %left;
-        croak "The views " . join(', ' => map { "'$_'" } sort keys %left) . " depend on each other" unless @ready;
+        my @ready = $self->_ready(\%left) or croak "The views " . join(', ' => map { "'$_'" } sort keys %left) . " depend on each other";
         push @order => @ready;
         delete @left{@ready};
     }
@@ -350,7 +368,7 @@ The result holds a record for each table defined by a C<schema> block and each v
 
 =item 2.
 
-Each field gets the facts that C<field_facts()> on the dialect returns for its type. Its C<db_fills> and C<db_refuses_value> facts come from the column's default, identity, or generated expression, and C<db_fills_after_insert> marks a column that SQLite numbers with a trigger. On the MySQL family an identity column also gets C<< auto_increment => 1 >>.
+Each field gets the facts that C<field_facts()> on the dialect returns for its type. Its C<db_fills> and C<db_refuses_value> facts come from the column's default, identity, or generated expression, and C<db_fills_after_insert> marks a column that SQLite numbers with a trigger. On MySQL and MariaDB, an identity column also gets C<< auto_increment => 1 >>.
 
 =item 3.
 
@@ -360,6 +378,10 @@ If a column is given as SQL, its field gets the facts of the type the SQL starts
 
 A view's field gets the facts of the source field it selects, or of its type in the view's C<columns>. Croaks for any other view field.
 
+=item 5.
+
+A unique index is a unique key of its table, as it is in a scan. One given as SQL is left out.
+
 =back
 
 =back
@@ -367,8 +389,7 @@ A view's field gets the facts of the source field it selects, or of its type in 
 =cut
 
 sub map_tables {
-    my $self    = shift;
-    my $dialect = $self->{+DIALECT};
+    my $self = shift;
 
     my ($items, $all_views) = $self->_items;
     my %views = map { ref($all_views->{$_}->{sql}) eq 'CODE' ? ($_ => $all_views->{$_}) : () } keys %$all_views;
@@ -396,11 +417,13 @@ sub _table_record {
     my $rowid   = $dialect->rowid_alias($spec) // '';
     my %after   = map { $_ => 1 } $dialect->fills_after_insert($spec);
 
-    my %fields;
+    my (%fields, $unlisted);
     for my $f (@{$spec->{columns}}) {
         if (exists $f->{sql}) {
-            my ($type) = $dialect->_literal_sql($f->{sql}) =~ m/^\s*(\w+(?:\s*\([^)]*\))?)/;
+            my $sql = $dialect->_literal_sql($f->{sql});
+            my ($type) = $sql =~ m/^\s*(\w+(?:\s*\([^)]*\))?)/;
             $fields{$f->{name}} = {%{$dialect->field_facts($type // '')}, table => $name, name => $f->{name}};
+            $unlisted ||= $sql =~ m/\bUNIQUE\b/i;
             next;
         }
         my $fills   = exists($f->{default}) || $f->{identity} || defined($f->{generated}) || $f->{name} eq $rowid;
@@ -410,10 +433,16 @@ sub _table_record {
         $fields{$f->{name}} = {%{$dialect->field_facts($f->{db_type}, undef, $fills, $refuses, $after{$f->{name}}, $auto)}, table => $name, name => $f->{name}};
     }
 
+    # A unique index is a unique key too, as in a scan. One given as SQL only marks the table, since its fields are not
+    # known.
+    my @all     = $dialect->_dialect_indexes($name, $spec);
+    my @indexes = grep { $_->{unique} && !ref $_->{using} } @all;
+    $unlisted ||= grep { defined($_->{sql}) ? $_->{sql} =~ m/\bUNIQUE\b/i : $_->{unique} && ref $_->{using} } @all;
+
     my $pk     = $spec->{pk} ? [@{$spec->{pk}}]        : undef;
     my $pk_key = $pk         ? join("\0" => sort @$pk) : '';
     my (%seen, @unique);
-    for my $u ((map { [$_->{name}] } grep { $_->{unique} } @{$spec->{columns}}), (map { $_->{columns} } @{$spec->{uniques} // []})) {
+    for my $u ((map { [$_->{name}] } grep { $_->{unique} } @{$spec->{columns}}), (map { $_->{columns} } @{$spec->{uniques} // []}, @indexes)) {
         my @sorted = sort @$u;
         my $key    = join "\0" => @sorted;
         next if $key eq $pk_key || $seen{$key}++;
@@ -425,7 +454,7 @@ sub _table_record {
         push @{$fk{$fk->{table}}} => {map { ($fk->{columns}->[$_] => $fk->{their_columns}->[$_]) } 0 .. $#{$fk->{columns}}};
     }
 
-    return {fields => \%fields, pk => $pk, unique => \@unique, fk => \%fk};
+    return {fields => \%fields, pk => $pk, unique => \@unique, fk => \%fk, $unlisted ? (unlisted_unique => 1) : ()};
 }
 
 sub _handle_view {
@@ -438,9 +467,9 @@ sub _handle_view {
     my $orm   = $class->new(_offline => {dialect => $self->{+DIALECT}, db_map => $map}, _internal => 1, $class->isa('DBIx::QuickORM::ORM') ? () : (row_class => undef));
 
     my $h = $view->{sql}->($orm);
-    croak "The view '$name' gives a code reference, which must return a handle of the ORM it is given" unless blessed($h) && $h->isa('DBIx::QuickORM::Handle');
+    croak "The code reference of the view '$name' must return a handle made from the ORM that is passed to it" unless blessed($h) && $h->isa('DBIx::QuickORM::Handle');
     my $source = $h->source;
-    croak "The view '$name' is built from a handle on a query, whose columns cannot be traced. Give it as SQL" if $source->isa('DBIx::QuickORM::Source::Query');
+    croak "The view '$name' is built from a handle on SQL, so the types of its columns are not known. Write the view as SQL instead" if $source->isa('DBIx::QuickORM::Source::Query');
 
     my ($src, $sql, $binds) = $orm->_temp_select(view_sql => $h, 0);
     my $select = $orm->connection->inline_binds($src, $sql, $binds);
@@ -468,7 +497,7 @@ sub _handle_view {
         }
         $record{$column} = {%rec, table => $name, name => $column};
     }
-    croak "The view '$name' selects " . join(', ' => map { "'$_'" } @missing) . ", which no table column gives. Give the column type in 'columns'" if @missing;
+    croak "The view '$name' selects values that are not plain columns of a table, so their types are not known: " . join(', ' => map { "'$_'" } @missing) . ". Set each type in 'columns', such as columns => {$missing[0] => 'integer'}" if @missing;
 
     return ($select, {fields => \%record, pk => undef, unique => [], fk => {}, view => 1});
 }
@@ -516,14 +545,14 @@ sub _resolve_spec {
             push @checks => {sql => \$check} if defined $check;
         }
         unless (exists $column->{sql}) {
-            $column->{type} = $types->require_type($column->{type}, "column '$column->{name}'") if defined $column->{type};
+            $column->{type} = $types->require_type($column->{type}, "column '$column->{name}' of the table '$table'") if defined $column->{type};
             $dialect->_resolve_column($column, "The column '$column->{name}' of the table '$table'", $self->{+TYPE_MAPPER});
         }
         push @columns => $column;
     }
-    $self->{+ONE_OFF}->{$table} = \@one_off;
 
-    return {%$spec, columns => \@columns, checks => [@{$spec->{checks} // []}, @checks]};
+    # enums: the types to create for the columns that list their own values, as [$name, \@values]
+    return {%$spec, columns => \@columns, checks => [@{$spec->{checks} // []}, @checks], enums => \@one_off};
 }
 
 1;

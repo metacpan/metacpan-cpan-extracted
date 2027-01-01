@@ -43,10 +43,30 @@ do_for_pg {
         $row = $orm->find(users => {id => $id});    # a hashref, other fields ignored
         $row = $orm->find(users => $ann);           # a row object, or its row data
 
-        $orm->clear_cache(users => $id);            # every key argument takes the same forms
+        $orm->clear_cache(users => $id);            # clear_cache() and refresh_row() accept the same forms
 
         ref_is($row->row_data, $ann->row_data, "every form finds the held row");
         ok(!$ann->is_canon, "clear_cache takes a key");
+
+        # MANY KEYS AT ONCE
+        {
+            my $other_id = $orm->insert(users => {name => 'Other'})->field('id');
+            $orm->insert(posts => {user_id => $_, title => 'Many'}) for $other_id, $id, $other_id;
+
+            my $users = $orm->handle('users')->find_many([$id, $other_id]);
+            my $first = $users->[0];    # the row for $id, or undef if no row has that key
+
+            # the author of each post, without one query for each post
+            my @posts   = $orm->handle('posts')->all;
+            my $authors = $orm->handle('users')->find_many([map { $_->field('user_id') } @posts]);
+            my $name    = $authors->[0]->field('name');    # the author of $posts[0]
+
+            is($first->field('name'), 'Ann', "find_many finds the first key");
+            is([map { $_->field('id') } @$authors], [map { $_->field('user_id') } @posts], "and returns the rows in the order of the keys");
+            is($name, $posts[0]->field('user_id') == $id ? 'Ann' : 'Other', "so the first author is the author of the first post");
+            is($orm->handle('users')->find_many([0, $id])->[0], undef, "a key that no row has gives undef");
+            $orm->handle('posts')->where({title => 'Many'})->delete;
+        }
 
         # COMPOSITE KEYS
         my $post_id = $orm->insert(posts => {user_id => $id, title => 'Hello'})->field('id');
@@ -179,7 +199,7 @@ do_for_pg {
             types       => {sessions => {id => {generate => 'none'}}},
         );
 
-        $orm->insert(sessions => {user_id => $id});                 # croaks, since the database gets NULL for id
+        $orm->insert(sessions => {user_id => $id});                 # croaks, since id cannot be NULL. SQLite stores the row with a NULL id instead
     };
     like($err, qr/null value in column "id"/, "generate => 'none' sends no key");
 

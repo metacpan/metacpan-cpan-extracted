@@ -2,6 +2,11 @@ Revision history for PDL-ML
 
 {{$NEXT}}
 
+0.009  2026-12-31
+    - Require explicit X_test in Test::PDL::ML::is_trainer_compliant() instead of silently defaulting to X.
+    - Call check_badflag() before rejecting BAD losses in PDL::ML::Train and Test::PDL::ML.
+    - Add dist-perl-deps-configure check in dot-git/hooks/pre-push.
+
 0.008  2026-12-30
     - Add PDL::ML::Train (train_loop, lr_cosine, lr_step) with early stopping, per-batch NaN/Inf guards, atomic checkpoint/resume, and PDL::ML::Registry integration.
     - Add Test::PDL::ML::is_trainer_compliant() compliance harness for iterative trainers.

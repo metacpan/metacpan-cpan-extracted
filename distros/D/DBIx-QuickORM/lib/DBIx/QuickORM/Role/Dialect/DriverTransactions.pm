@@ -2,10 +2,10 @@ package DBIx::QuickORM::Role::Dialect::DriverTransactions;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Role::Tiny;
-use Object::HashBase qw/+session_level +session_baseline +root_level/;
+use Object::HashBase qw/+session_level +session_baseline/;
 
 =pod
 
@@ -41,14 +41,18 @@ Generic dialects compose it.
 
 =item $dialect->rollback_root($conn)
 
-These replace the versions in L<DBIx::QuickORM::Dialect>, which describes
-what each must do. C<begin_root()> calls C<guard_statement()> on the
-Connection, sets the session's isolation level when C<$level> differs from
-it, and turns C<AutoCommit> off on the handle. The other two call
-C<commit()> or C<rollback()> on the handle, then turn C<AutoCommit> on again.
-If C<rollback()> fails, C<rollback_root()> calls C<lose_session()> on the
-Connection, which ends a transaction that may still be open on the server,
-and dies with the error.
+These replace the versions in L<DBIx::QuickORM::Dialect>, which describes what
+each must do:
+
+=over 4
+
+=item * C<begin_root()> - Calls C<guard_statement()> on the Connection. If C<$level> is given and is not the session's isolation level, it sets that level. It then turns C<AutoCommit> off on the handle.
+
+=item * C<commit_root()> - Calls C<commit()> on the handle, then turns C<AutoCommit> on again.
+
+=item * C<rollback_root()> - Calls C<rollback()> on the handle, then turns C<AutoCommit> on again. If C<rollback()> fails, it calls C<lose_session()> on the Connection and dies with the error. C<lose_session()> closes the handle, which ends a transaction that may still be open on the server.
+
+=back
 
 B<NOTES:>
 
@@ -56,18 +60,24 @@ B<NOTES:>
 
 =item 1.
 
-C<begin_root()> sets the level through C<set_session_level()> on the dialect, before the driver opens the transaction, so the level lasts for the session, as on SQL Server and Firebird. It calls C<set_session_level()> only when C<supports_isolation()> is true and C<$level> differs from the session's level. A dialect whose level must be set inside the transaction, as on Oracle, overrides C<begin_root()>. An override that sends SQL after turning C<AutoCommit> off must roll back through the driver if that SQL fails, and call C<lose_session()> if the rollback fails too.
+C<begin_root()> sets the level with C<set_session_level()>, before the driver opens the transaction. The level then lasts for the session. SQL Server and Firebird work this way. C<begin_root()> calls C<set_session_level()> only when C<$level> is given and differs from the session's level.
+
+=item 2.
+
+On Oracle, the level must be set inside the transaction. A dialect for such a database overrides C<begin_root()>. If the override turns C<AutoCommit> off and then sends SQL that fails, it must roll back through the driver. If the rollback fails too, it must call C<lose_session()>.
 
 =back
 
 =item $dialect->init_session_level($level)
 
-Records the session's level and its baseline as C<$level>, or as the level
-from C<session_isolation_level()> when C<$level> is undef. Returns nothing.
-L<DBIx::QuickORM::Dialect> says when the Connection calls it. On SQL Server
-and Firebird, where a level lasts for the session, C<commit_root()> and
-C<rollback_root()> return the session to the baseline after a transaction at
-another level.
+Records C<$level> as the session's level and as its baseline, which is the
+level that the session has between transactions. If C<$level> is undef, it
+records the level from C<session_isolation_level()>. Returns nothing. The
+Connection calls it after C<init_session()>.
+
+On SQL Server and Firebird, a level lasts for the session. After a transaction
+at another level, C<commit_root()> and C<rollback_root()> return the session
+to the baseline.
 
 B<Arguments:>
 
@@ -83,8 +93,8 @@ $level - Optional: The session's current level, in upper case.
 
 =head2 REQUIRED METHODS
 
-A dialect where C<supports_isolation()> is true defines this, unless it
-overrides C<begin_root()> as Oracle does. The role calls it only when the
+A dialect must define C<set_session_level()> if C<supports_isolation()> is
+true and it does not override C<begin_root()>. The role calls it only when the
 session's level must change.
 
 =over 4
@@ -92,8 +102,11 @@ session's level must change.
 =item $dialect->set_session_level($conn, $level)
 
 Sets the session's isolation level to C<$level> before a root transaction
-opens. Returns nothing. Croaks if the level cannot be set, which leaves the
-session's level unknown, so the next transaction with a level sets it again.
+opens. Returns nothing. Croaks if the level cannot be set. The role then
+treats the session's level as unknown, so the next transaction with a level
+sets it again. Send the statement through C<< $conn->dbh >>. The role also
+calls this method after a transaction in which a statement failed, when
+C<< $conn->do() >> still refuses every statement.
 
 B<Arguments:>
 
@@ -117,11 +130,12 @@ $level - Required: An upper-case level that C<check_isolation()> accepts.
 
 =item $bool = $dialect->reset_session_level($conn, $level)
 
-Puts the session back at its baseline level, C<$level>, after a root
-transaction at another level ends. By default it calls C<set_session_level()>.
-Returns true on success. On failure it returns false, which leaves the
-session's level unknown, and warns if the connection still works. An override
-must not die, since the transaction has already ended.
+Returns the session to its baseline level, C<$level>, after a root transaction
+at another level ends. By default it calls C<set_session_level()>. Returns
+true on success. If it fails, it returns false, and warns if the connection
+still works. The role then treats the session's level as unknown, and tries
+again at the end of the next transaction. An override must not die, since the
+transaction has already ended.
 
 B<Arguments:>
 
@@ -145,7 +159,11 @@ sub begin_root {
     my $self = shift;
     my ($conn, $level) = @_;
     $conn->guard_statement('BEGIN');
-    $self->_enter_session_level($conn, $level) if $self->supports_isolation;
+    if (defined($level) && $level ne ($self->{+SESSION_LEVEL} // '')) {
+        delete $self->{+SESSION_LEVEL};    # unknown if setting it fails
+        $self->set_session_level($conn, $level);
+        $self->{+SESSION_LEVEL} = $level;
+    }
     $conn->dbh->{AutoCommit} = 0;
     return;
 }
@@ -176,9 +194,9 @@ sub rollback_root {
     return;
 }
 
-# SQL Server and Firebird keep a level for the session rather than for one transaction. The Connection seeds the
-# tracked level and the baseline once init_session() succeeds, begin_root() calls _enter_session_level(), and these call
-# set_session_level() and reset_session_level() on the dialect only when the session's level must change.
+# SQL Server and Firebird keep the isolation level for the session, not for one transaction. The Connection sets the
+# tracked level and the baseline once init_session() succeeds. The level of the session changes only when it must,
+# through set_session_level() and reset_session_level() on the dialect.
 sub init_session_level {
     my $self = shift;
     my ($level) = @_;
@@ -196,28 +214,15 @@ sub reset_session_level {
     return 0;
 }
 
-sub _enter_session_level {
-    my $self = shift;
-    my ($conn, $level) = @_;
-    if (defined($level) && $level ne ($self->{+SESSION_LEVEL} // '')) {
-        delete $self->{+SESSION_LEVEL};    # unknown if setting it fails
-        $self->set_session_level($conn, $level);
-        $self->{+SESSION_LEVEL} = $level;
-    }
-    $self->{+ROOT_LEVEL} = $level;
-    return;
-}
-
 # The transaction has ended, so a failure to return to the baseline only warns, and leaves the session's level unknown.
+# The end of the next transaction then tries again.
 sub _leave_session_level {
     my $self     = shift;
     my ($conn)   = @_;
-    my $level    = delete $self->{+ROOT_LEVEL};
     my $baseline = $self->{+SESSION_BASELINE};
-    return unless defined($level) && defined($baseline) && $level ne $baseline;
-
-    if ($self->reset_session_level($conn, $baseline)) { $self->{+SESSION_LEVEL} = $baseline }
-    else                                              { delete $self->{+SESSION_LEVEL} }
+    return if !defined($baseline) || $baseline eq ($self->{+SESSION_LEVEL} // '');
+    delete $self->{+SESSION_LEVEL};
+    $self->{+SESSION_LEVEL} = $baseline if $self->reset_session_level($conn, $baseline);
     return;
 }
 

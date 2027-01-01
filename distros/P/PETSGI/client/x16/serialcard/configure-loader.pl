@@ -28,7 +28,9 @@ my %strings = (app_title=>$title, app_intro1=>$intro1, app_intro2=>$intro2, app_
 for my $key (sort keys %strings) {
     $text =~ s/^(    str $key = )"[^"]*"$/$1"$strings{$key}"/m or die "missing $key\n";
 }
-$text =~ s/^(    str default_url = "[^"]*\/)hello-world\.cgi"$/$1$app.cgi"/m or die "missing default URL\n";
+my %alias=('hello-world'=>'hello',x16files=>'files',wikipedia=>'wiki',conference=>'conf');
+my $slug=$alias{$app}//$app;
+$text =~ s/^(    str default_url = "[^"]*\/)hello"$/$1$slug"/m or die "missing default URL\n";
 $text =~ s/^(    const ubyte app_bg = )\d+$/$1$bg/m or die "missing background\n";
 $text =~ s/^(    const ubyte app_accent = )\d+$/$1$accent/m or die "missing accent\n";
 $text =~ s/^(    const bool forms_enabled = )false$/$1true/m or die "missing forms switch\n" if $forms;

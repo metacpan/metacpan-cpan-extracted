@@ -1,4 +1,4 @@
-Key Environment Variables for Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
+Key Environment Variables for Informix Database Driver for Perl DBI
 
 There are many possible environment variables which affect Informix
 software and therefore which affect DBD::Informix.  All of the ones
@@ -219,5 +219,7 @@ DBD_INFORMIX_USE_EPRINTF_CODE
 
 ---------------------------------------------------------------------------
 
-Author: Jonathan Leffler (jonathan.leffler@hcl.com)
-@(#)$Id: environment.variables,v 2018.1 2018/05/11 22:13:45 jleffler Exp $
+Author: Jonathan Leffler (jonathan.leffler@hcl-software.com)
+
+# Copyright 1999-2018 Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.

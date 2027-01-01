@@ -93,7 +93,7 @@ for my $size (sort $sorter keys %seqs) {
 
         # Sequence modifications
         if ($opt_strip_comm) {
-            $seq->{desc} = undef;
+            $seq->{comment} = undef;
         }
         
         if ($opt_upper) {
@@ -101,27 +101,28 @@ for my $size (sort $sorter keys %seqs) {
         }
         
         if ($opt_revcompl) {
-            $seq->rev();
+            my $rc_seq = rc($seq->{seq});
+            croak "ERROR: Cannot compute reverse complement for sequence '$seq->{name}'"
+                unless defined $rc_seq;
+            $seq->{seq} = $rc_seq;
+            $seq->{qual} = reverse($seq->{qual}) if defined $seq->{qual};
         }
 
         # Add length to comments if requested
         if ($opt_comment_len) {
             my $length_info = "length=" . length($seq->{seq});
-            if ($seq->{desc}) {
-                $seq->{desc} .= ";$length_info";
+            if (defined $seq->{comment} and length($seq->{comment})) {
+                $seq->{comment} .= ";$length_info";
             } else {
-                $seq->{desc} = $length_info;
+                $seq->{comment} = $length_info;
             }
         }
 
-        # Determine output format and print sequence
-        my $sep = length($seq->{comment} // '') ? " " : "";
-        
         try {
             if (($opt_fasta) or (not $opt_fastq and not $seq->{qual})) {
-                print_fasta($seq, $sep);
+                print_fasta($seq);
             } elsif ($opt_fastq or (not $opt_fasta and $seq->{qual})) {
-                print_fastq($seq, $sep);
+                print_fastq($seq);
             } else {
                 debug("Unexpected sequence format");
                 debug(Dumper $seq);
@@ -136,15 +137,15 @@ debug("Processing complete");
 
 # Helper subroutines
 sub print_fasta {
-    my ($seq, $sep) = @_;
+    my ($seq) = @_;
     my $sequence = format_sequence($seq->{seq}, $opt_line_length);
-    print ">", $seq->{name}, $sep, ($seq->{comment} // ''), "\n", $sequence;
+    print ">", $seq->{name}, comment_suffix($seq->{comment}), "\n", $sequence;
 }
 
 sub print_fastq {
-    my ($seq, $sep) = @_;
+    my ($seq) = @_;
     my $qual = $seq->{qual} // generate_default_quality($seq->{seq});
-    print "@", $seq->{name}, $sep, ($seq->{comment} // ''), "\n",
+    print "@", $seq->{name}, comment_suffix($seq->{comment}), "\n",
           $seq->{seq}, "\n+\n", $qual, "\n";
 }
 
@@ -167,7 +168,7 @@ sub format_sequence {
 sub setOptions {
     @Options = (
     'Options:',
-        {OPT=>"asc",       VAR=>\$opt_ascending,         DESC=>"Print in ascending order (defaul: descending)"},
+        {OPT=>"asc",       VAR=>\$opt_ascending,         DESC=>"Print in ascending order (default: descending)"},
 
     'General:',
         {OPT=>"help",             VAR=>\&usage ,                        DESC=>"This help"},
@@ -215,8 +216,17 @@ sub version {
     exit();
 }
 
+sub show_citation {
+    print <<'END';
+Telatin A, Fariselli P, Birolo G.
+SeqFu: A Suite of Utilities for the Robust and Reproducible Manipulation of Sequence Files.
+Bioengineering 2021, 8, 59. https://doi.org/10.3390/bioengineering8050059
+END
+    exit(0);
+}
+
 sub debug {
-    say STDERR '#', $_[0] if $opt_debug;
+    say STDERR '#', $_[0] if $opt_debug and not $opt_quiet;
 }
 
 # Usage function preserved exactly as in original
@@ -224,9 +234,9 @@ sub usage {
     my($exitcode) = @_;
     $exitcode ||= 0;
     $exitcode = 0 if $exitcode eq 'help';  # what gets passed by getopt func ref
-    select STDERR if $exitcode;            # write to STDERR if exitcode is error
+    my $fh = $exitcode ? \*STDERR : \*STDOUT;
 
-    print
+    print {$fh}
         "Name:\n  ", ucfirst($BASENAME), " $VERSION by $AUTHOR\n",
         "Synopsis:\n  $DESC\n",
         "Usage:\n  $BASENAME [options] filename (or '-' for STDIN)\n";
@@ -240,10 +250,10 @@ sub usage {
             $opt =~ s/=s$/ [X]/;
             $opt =~ s/=i$/ [N]/;
             $opt =~ s/=f$/ [n.n]/;
-            printf STDERR "  --%-16s %s%s\n", $opt, $_->{DESC}, $def;
+            printf {$fh} "  --%-16s %s%s\n", $opt, $_->{DESC}, $def;
         }
         else {
-            print "$_\n";
+            print {$fh} "$_\n";
         }
     }
     exit($exitcode);
@@ -261,7 +271,7 @@ fu-sort - Sort sequences by size
 
 =head1 VERSION
 
-version 1.7.2
+version 1.7.3
 
 =head1 SYNOPSIS
 
@@ -281,7 +291,7 @@ both FASTA and FASTQ formats.
 
 =item B<--asc>
 
-Sort sequences in ascending order (default: descending)
+Sort sequences in ascending order (default: descending).
 
 =back
 
@@ -289,33 +299,35 @@ Sort sequences in ascending order (default: descending)
 
 =over 4
 
-=item B<--w>, B<--line-width> I<N>
+=item B<-w>, B<--line-width> I<N>
 
-Width for FASTA sequence lines (0 for unlimited)
+Line width for FASTA sequence output (default: 80). Use 0 for unlimited
+line length.
 
 =item B<--sc>, B<--strip-comments>
 
-Remove sequence comments
+Remove sequence comments.
 
 =item B<--fasta>
 
-Force FASTA output format
+Force FASTA output format.
 
 =item B<--fastq>
 
-Force FASTQ output format
+Force FASTQ output format. For FASTA input, missing qualities are
+generated from the default quality score.
 
 =item B<--rc>
 
-Output reverse complement sequences
+Output reverse-complement sequences (and reverse qualities for FASTQ).
 
-=item B<--q>, B<--qual> I<n.n>
+=item B<-q>, B<--qual> I<n.n>
 
-Default quality score for FASTQ output
+Default quality score for FASTQ output (default: 33).
 
-=item B<--u>, B<--upper>
+=item B<-u>, B<--upper>
 
-Convert sequences to uppercase
+Convert sequences to uppercase.
 
 =back
 
@@ -325,7 +337,8 @@ Convert sequences to uppercase
 
 =item B<--al>, B<--add-length>
 
-Add sequence length to comments
+Add C<length=LEN> to sequence comments (separated by C<;> if a comment
+already exists).
 
 =back
 
@@ -335,19 +348,23 @@ Add sequence length to comments
 
 =item B<--quiet>
 
-Suppress progress messages
+Suppress debug/progress messages.
 
 =item B<--debug>
 
-Enable debug output
+Enable debug output.
+
+=item B<--citation>
+
+Print citation information and exit.
 
 =item B<--version>
 
-Display version information
+Display version information and exit.
 
 =item B<--help>
 
-Show this help message
+Show this help message and exit.
 
 =back
 

@@ -22,7 +22,6 @@ my $BASENAME = basename($0);
 my ($opt_force_fasta, $opt_force_fastq, $opt_upper, $opt_help, $opt_verbose, $opt_version);
 my ($opt_minlen, $opt_maxlen, $opt_dereplicate, $opt_rename_md5);
 my $opt_separator = '.';
-my $opt_rename_string;
 my $opt_line_size = $Proch::Seqfu::fu_linesize;
 
 if (!GetOptions(
@@ -30,7 +29,6 @@ if (!GetOptions(
     'q|fastq'       => \$opt_force_fastq,
     'd|dereplicate' => \$opt_dereplicate,
     '5|rename-md5'  => \$opt_rename_md5,
-    'r|rename=s'    => \$opt_rename_string,
     's|separator=s' => \$opt_separator,
     'w|width=i'     => \$opt_line_size,
     'u|uppercase'   => \$opt_upper,
@@ -110,40 +108,40 @@ for my $filename (@ARGV) {
     my $reader = FASTX::Reader->new({ filename => "$filename"});
     while (my $s = $reader->getRead() ) {
 
-
-        # Duplicate name finder
-        my $name = $s->{name};
-        if ($printed_seq_names{ $s->{name} }) {
-            $name .= $opt_separator . $printed_seq_names{ $s->{name} };
-        }
-        $printed_seq_names{ $s->{name} }++;
-
-
         # Skip short sequences
-        if (defined $opt_minlen and length($s->{seq}) < $opt_minlen) {
+        my $seq_len = length($s->{seq});
+        if (defined $opt_minlen and $seq_len < $opt_minlen) {
             next;
         }
         # Skip long sequences
-        if (defined $opt_maxlen and length($s->{seq}) > $opt_maxlen) {
+        if (defined $opt_maxlen and $seq_len > $opt_maxlen) {
             next;
         }
 
+        # Dereplicate before assigning duplicate-name suffixes
+        my $name = $s->{name};
         if ($opt_dereplicate) {
-          my $seq_sum = md5_base64($s->{seq});
-          $printed_seqs{$seq_sum}++;
-          next if ($printed_seqs{$seq_sum} > 1);
-          $name = $seq_sum if ($opt_rename_md5);
+            my $seq_sum = md5_base64($s->{seq});
+            $printed_seqs{$seq_sum}++;
+            next if ($printed_seqs{$seq_sum} > 1);
+            $name = $seq_sum if ($opt_rename_md5);
         }
 
+        # Duplicate name finder for sequences that will actually be printed
+        my $base_name = $name;
+        if ($printed_seq_names{$base_name}) {
+            $name .= $opt_separator . $printed_seq_names{$base_name};
+        }
+        $printed_seq_names{$base_name}++;
+
+        $s->{seq} = uc($s->{seq}) if ($opt_upper);
 
         # Print seq
         if ($opt_force_fasta) {
-            $s->{seq} = uc($s->{seq}) if ($opt_upper);
             fu_printfasta($name, $s->{comment}, $s->{seq});
         } elsif ($opt_force_fastq) {
-            if (not defined $s->{qual}) {
-                die " FATAL ERROR [$filename]:\n Trying to print sequence <$name> in FASTQ format, but no quality found\n";
-            }
+            # Sequences without qualities cannot be written as FASTQ: skip them
+            next unless defined $s->{qual};
             fu_printfastq($name, $s->{comment}, $s->{seq}, $s->{qual});
         }
 
@@ -181,7 +179,7 @@ fu-cat - Concatenate FASTA or FASTQ files
 
 =head1 VERSION
 
-version 1.7.2
+version 1.7.3
 
 =head1 SYNOPSIS
 
@@ -189,16 +187,15 @@ version 1.7.2
 
 =head1 DESCRIPTION
 
-This program parses a list of FASTA/FASTQ and will concatenate them
-ensuring consistent output. Will rename duplicate sequence names.
-Will try to autodetect the format of all files before executing and
-decide accordingly the output format (FASTA if at least one of the
-files is FASTA, otherwise FASTQ). If reading from STDIN the first
-sequence is in FASTQ format, will skip all the sequences without a
-quality string.
+This program parses a list of FASTA/FASTQ files and concatenates them,
+ensuring consistent output. Duplicate sequence names are renamed.
+The output format is autodetected before execution: FASTA if at least one
+input file is FASTA, otherwise FASTQ. When reading from STDIN without an
+explicit format option, output defaults to FASTA; use C<--fastq> to force
+FASTQ. With C<--fastq>, sequences without a quality string are skipped.
 
-If no files are provided the program will try reading from STDIN,
-otherwise add a '-' to the list of files to also read from STDIN.
+If no files are provided the program reads from STDIN; otherwise add a
+C<-> to the list of files to also read from STDIN.
 
 =head1 PARAMETERS
 
@@ -207,54 +204,56 @@ otherwise add a '-' to the list of files to also read from STDIN.
 =item I<-s>, I<--separator>
 
 When a second sequence with a name that was already printed is found,
-the program will append a progressive number, separated by this string.
-Use `fu-rename` if you need more options.
+the program appends a progressive number separated by this string
+(for example C<name.1>, C<name.2>).
+Use F<fu-rename> if you need more options.
 [default: "."]
 
 =item I<-f>, I<--fasta>
 
-Force FASTA output
+Force FASTA output.
 
 =item I<-q>, I<--fastq>
 
-Force FASTQ output. Will B<not> print any sequence without quality
-(they will be skipped)
+Force FASTQ output. Sequences without a quality string will be skipped.
 
 =item I<-d>, I<--dereplicate>
 
-Print each sequence only only once
+Print each unique sequence only once.
 
 =item I<-5>, I<--rename-md5>
 
-(use with -d) rename each sequence name with the MD5sum of the sequence.
+Use with C<-d>. Rename each sequence with the base64-encoded MD5 digest
+of its sequence.
 
 =item I<-l>, I<--minlen> INT
 
-Do not print sequences shorter (exclusive) than INT
+Do not print sequences shorter than INT.
 
 =item I<-m>, I<--maxlen> INT
 
-Do not print sequences longer (exclusive) than INT
+Do not print sequences longer than INT.
 
 =item I<-u>, I<--uppercase>
 
-Will print the whole sequence in uppercase
+Print sequences in uppercase (applies to both FASTA and FASTQ output).
 
 =item I<-w>, I<--width> INT
 
-Size of the FASTA lines. Specifing 0 will print the whole sequence in the same line (default: 0)
+Line width for output sequences. Specifying 0 prints each sequence on a
+single line (default: 0).
 
 =item I<--verbose>
 
-Print more details
+Print more details.
 
 =item I<--help>
 
-Display this help page
+Display this help page.
 
 =item I<--version>
 
-Print version and exit
+Print version and exit.
 
 =back
 

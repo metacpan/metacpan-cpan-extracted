@@ -2,7 +2,7 @@ package DBIx::QuickORM::Dialect::SQLite;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use DBD::SQLite::Constants qw/DBD_SQLITE_STRING_MODE_UNICODE_STRICT/;
 
@@ -48,7 +48,7 @@ The examples on this page use the C<$dialect>, C<$dbh>, and C<$sqlite> above.
 
 =item 2.
 
-This dialect keeps most defaults of L<DBIx::QuickORM::Dialect>, and adds strict UTF-8 sessions, enforced foreign keys, SQLite's type affinity rules, and its extended result codes.
+This dialect keeps most defaults of L<DBIx::QuickORM::Dialect>, and adds backtick quoting, strict UTF-8 sessions, enforced foreign keys, SQLite's type affinity rules, and its extended result codes.
 
 =item 3.
 
@@ -64,6 +64,22 @@ This section lists only what this class adds or changes. See
 L<DBIx::QuickORM::Dialect> for the rest, and for the arguments.
 
 =over 4
+
+=item $char = $dialect->quote_char
+
+Returns a backtick.
+
+    my $users = $sqlite->quote_identifier('users');    # `users`
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+SQLite also takes names in double quotes, but it reads such a name as a string if no column has that name. With backticks, a misspelled field name is an error.
+
+=back
 
 =item $ns = $dialect->namespace($dbh)
 
@@ -101,7 +117,7 @@ B<NOTES:>
 
 =item 1.
 
-L<DBIx::QuickORM::Type::DateTime> then writes values itself, keeping the colon in an offset such as C<+05:30>, which SQLite's date functions need.
+L<DBIx::QuickORM::Type::DateTime> then writes values itself. It writes an offset with a colon, such as C<+05:30>, because SQLite's date functions need the colon.
 
 =back
 
@@ -113,8 +129,7 @@ Returns 32766, SQLite's default limit since 3.32.0.
 
 =item $bool = $dialect->supports_upsert(\%table, $map, \@updates)
 
-Returns true on SQLite 3.24 and later, the first version with
-C<INSERT ... ON CONFLICT DO UPDATE>. Returns false for a view.
+Returns true, except for a view.
 
     my $map    = $orm->connection->db_map;
     my $native = $sqlite->supports_upsert($map->table_ref('users'), $map, []);    # 1
@@ -123,12 +138,17 @@ C<INSERT ... ON CONFLICT DO UPDATE>. Returns false for a view.
 
 =cut
 
+# DBD::SQLite sends characters.
+sub text_to_db { }
+
+# SQLite reads "nmae" as the string 'nmae' if no column has that name. It never reads a name in backticks as a string.
+sub quote_char      { '`' }
 sub db_type_keys    { ('sqlite', 'any') }
 sub namespace       { 'main' }
 sub unsupported     { $_[0]->_too_old(3_035_000, 'SQLite 3.35', 'RETURNING') }
 sub datetime_format { ('DateTime::Format::Pg', undef) }
 sub bind_limit      { 32766 }
-sub supports_upsert { !$_[1]->{view} && ($_[0]->server_version // 0) >= 3_024_000 ? 1 : 0 }
+sub supports_upsert { $_[1]->{view} ? 0 : 1 }
 
 =pod
 
@@ -146,7 +166,7 @@ trigger.
         identity => 1,
     };
 
-    my $none = $sqlite->identity_sql('drafts', $field, 1);    # undef: "id" integer PRIMARY KEY is enough
+    my $none = $sqlite->identity_sql('drafts', $field, 1);    # undef: `id` integer PRIMARY KEY is enough
 
 =item @sql = $dialect->create_table_sql($name, \%spec, %opts)
 
@@ -175,22 +195,22 @@ C<@sql> holds these statements:
 
 =for highlighter language=sql
 
-    CREATE TABLE "runs_ord_seq_34b4440c" ("n" integer PRIMARY KEY AUTOINCREMENT)
+    CREATE TABLE `runs_ord_seq_34b4440c` (`n` integer PRIMARY KEY AUTOINCREMENT)
 
-    CREATE TABLE "runs" (
-        "id"     text,
+    CREATE TABLE `runs` (
+        `id`     text,
 
-        "ord"    integer,
+        `ord`    integer,
 
-        PRIMARY KEY ("id")
+        PRIMARY KEY (`id`)
     )
 
-    CREATE TRIGGER "runs_ord_identity_34b4440c" AFTER INSERT ON "runs"
-    FOR EACH ROW WHEN NEW."ord" IS NULL
+    CREATE TRIGGER `runs_ord_identity_34b4440c` AFTER INSERT ON `runs`
+    FOR EACH ROW WHEN NEW.`ord` IS NULL
     BEGIN
-        INSERT INTO "runs_ord_seq_34b4440c" ("n") VALUES (NULL);
-        UPDATE "runs" SET "ord" = last_insert_rowid() WHERE rowid = NEW.rowid;
-        DELETE FROM "runs_ord_seq_34b4440c";
+        INSERT INTO `runs_ord_seq_34b4440c` (`n`) VALUES (NULL);
+        UPDATE `runs` SET `ord` = last_insert_rowid() WHERE rowid = NEW.rowid;
+        DELETE FROM `runs_ord_seq_34b4440c`;
     END
 
 =for highlighter language=perl
@@ -218,7 +238,7 @@ Croaks if such a column is part of the primary key, or is C<NOT NULL>, since the
 Returns the inherited statement, then a C<DROP TABLE> for the helper table of
 each identity column that C<create_table_sql()> numbers with a trigger.
 
-    my @drop = $sqlite->drop_sql('runs', 'table', $spec, temp => 1);    # ('DROP TABLE "runs"', 'DROP TABLE "runs_ord_seq_34b4440c"')
+    my @drop = $sqlite->drop_sql('runs', 'table', $spec, temp => 1);    # ('DROP TABLE `runs`', 'DROP TABLE `runs_ord_seq_34b4440c`')
 
 =item $table_name = $dialect->identity_helper_table($table, $column)
 
@@ -290,23 +310,20 @@ value is one of the enum's values, and nothing is created for the enum.
     my @none = $sqlite->create_enum_sql(post_status => ['draft', 'live']);    # ()
 
     my ($type, $check) = $sqlite->enum_column('status', 'post_status', ['draft', 'live']);
-    # 'text' and q{"status" IN ('draft', 'live')}
+    # 'text' and q{`status` IN ('draft', 'live')}
+
+=item $bool = $dialect->supports_early_fks
+
+Returns 1. SQLite accepts a foreign key to a table that does not exist yet, so
+schema building creates tables that reference each other with their keys.
+
+    my $early = $sqlite->supports_early_fks;    # 1
 
 =item $sql = $dialect->add_foreign_key_sql($table, \%fk)
 
 Croaks, since SQLite cannot add a foreign key to a table already created.
 
     my $ok = eval { $sqlite->add_foreign_key_sql(posts => {}); 1 };    # croaks
-
-B<NOTES:>
-
-=over 4
-
-=item 1.
-
-As a result, schema building croaks on SQLite for tables that reference each other.
-
-=back
 
 =back
 
@@ -324,8 +341,9 @@ sub create_table_sql {
     return $self->SUPER::create_table_sql(@_) unless @numbered;
 
     my $temp = $opts{temp} ? 'TEMPORARY ' : '';
+    my $n    = $self->quote_identifier('n');
     return (
-        (map { "CREATE ${temp}TABLE " . $self->quote_identifier($self->identity_helper_table($name, $_)) . ' ("n" integer PRIMARY KEY AUTOINCREMENT)' } @numbered),
+        (map { "CREATE ${temp}TABLE " . $self->quote_identifier($self->identity_helper_table($name, $_)) . " ($n integer PRIMARY KEY AUTOINCREMENT)" } @numbered),
         $self->SUPER::create_table_sql(@_),
         (map { $self->_counter_trigger_sql($name, $_, $temp, $opts{pretty}) } @numbered),
     );
@@ -343,6 +361,11 @@ sub identity_helper_table { $_[0]->_identity_helper_name($_[1], $_[2], 'seq') }
 sub quote_binary    { "X'" . unpack('H*', $_[2]) . "'" }
 sub setting_sql     { "PRAGMA $_[1] = " . $_[0]->_setting_value($_[2]) }
 sub create_enum_sql { () }
+sub enum_column     { ('text', $_[0]->_enum_check(@_[1, 3])) }
+
+# A bound number arrives as text, and SQLite sorts every number before any text. The cast gives the aggregate numeric
+# affinity, so SQLite converts the text before it compares.
+sub having_number_sql { "CAST($_[1] AS NUMERIC)" }
 
 sub rowid_alias {
     my $self   = shift;
@@ -353,13 +376,8 @@ sub rowid_alias {
     return $column && lc($column->{db_type} // '') eq 'integer' ? $pk->[0] : undef;
 }
 
-sub enum_column {
-    my $self = shift;
-    my ($column, $enum, $values) = @_;
-    return ('text', $self->_enum_check($column, $values));
-}
-
-sub add_foreign_key_sql { croak "SQLite cannot add a foreign key to an existing table, so tables that reference each other cannot be built" }
+sub supports_early_fks  { 1 }
+sub add_foreign_key_sql { croak "SQLite cannot add a foreign key to an existing table" }
 
 =pod
 
@@ -386,7 +404,7 @@ In strict mode, the driver croaks if it reads invalid UTF-8 from the database.
 
 =item 2.
 
-Extended result codes tell the constraint errors apart.
+With extended result codes, the code of an error shows which kind of constraint failed, such as a unique key or C<NOT NULL>.
 
 =item 3.
 
@@ -408,6 +426,8 @@ sub init_session {
     $dbh->{private_quickorm_db_file} = $dbh->sqlite_db_filename;
     return;
 }
+
+sub error_is_bytes { 1 }
 
 my %NATIVE_KIND = (
     (map { $_ => 'lock_timeout' } 5, 261, 517, 773, 6, 262, 518),
@@ -445,6 +465,31 @@ The codes:
 =cut
 
 sub native_error_kinds { \%NATIVE_KIND }
+
+=pod
+
+=over 4
+
+=item $kind = $dialect->error_kind($native, $state, $errstr)
+
+Returns the kind from C<native_error_kinds()>. When C<ON DELETE RESTRICT> or
+C<ON UPDATE RESTRICT> stops a statement, SQLite reports code 1811, the code of
+an error raised by a trigger. For that code, C<error_kind()> returns
+C<foreign_key_violation> if the message is SQLite's own.
+
+    my $restrict = $sqlite->error_kind(1811, undef, 'FOREIGN KEY constraint failed');    # 'foreign_key_violation'
+    my $trigger  = $sqlite->error_kind(1811, undef, 'this row must stay');               # undef
+
+=back
+
+=cut
+
+sub error_kind {
+    my $self = shift;
+    my ($native, undef, $errstr) = @_;
+    return 'foreign_key_violation' if ($native // 0) == 1811 && ($errstr // '') =~ m/^FOREIGN KEY constraint failed/;
+    return $self->SUPER::error_kind(@_);
+}
 
 =pod
 
@@ -503,7 +548,7 @@ B<NOTES:>
 
 =item 1.
 
-The scan of an in-memory database is never cached, since its tables can change with no scan to notice.
+The scan of an in-memory database is never cached. Each connection to C<:memory:> opens a different database, and there is no file name to tell them apart.
 
 =back
 
@@ -533,10 +578,9 @@ sub scan_cache_key {
 
 =item $sql = $dialect->fk_sql($dbh, $temp)
 
-These return the scan queries (C<tables_sql()>, C<fields_sql()>,
-C<pk_sql()>, C<unique_sql()>, C<fk_sql()>). They read C<main.sqlite_master>
-and the table pragmas. With C<$temp> they read C<temp.sqlite_master> for that
-one table or view.
+These return the scan queries. They read C<main.sqlite_master> and the table
+pragmas. With C<$temp> they read C<temp.sqlite_master> for that one table or
+view.
 
     $dbh->do('CREATE TEMPORARY TABLE scratch (id INTEGER PRIMARY KEY, title TEXT)');
 
@@ -556,11 +600,15 @@ Fields come from C<pragma_table_xinfo>. Generated fields are included, but the h
 
 =item 3.
 
-The queries mark a field as filled by the database if it has a default, is generated, is the rowid alias, or is numbered by the trigger C<create_table_sql()> makes for an identity column. They mark generated fields as refusing values, and trigger-numbered fields as filled after the insert.
+The queries mark a field as filled by the database if it has a default, is generated, or is the rowid alias. They mark generated fields as refusing values. If an identity column is not the rowid alias, C<create_table_sql()> makes a trigger that numbers it, and the queries mark the field as filled after the insert. They do not find triggers of your own.
 
 =item 4.
 
 The scan finds the rowid alias by SQLite's own rule: it is the key column of a table that has no C<pk> index. C<INT PRIMARY KEY>, C<INTEGER PRIMARY KEY DESC>, C<WITHOUT ROWID> tables, and compound keys have no rowid alias.
+
+=item 5.
+
+A foreign key may spell the other table and its fields in another letter case. The scan reports the names as that table declares them.
 
 =back
 
@@ -623,13 +671,17 @@ $where
     EOT
 }
 
+# SQLite compares names without case, and keeps a REFERENCES clause as written. So the other table and its field are
+# looked up, to return their names as they were declared.
 sub fk_sql {
     my $self = shift;
     my ($from, $where, $schema) = $self->_scope(@_);
     return <<"    EOT";
-        SELECT m.name, fk.id, fk."from", fk."table", fk."to"
+        SELECT m.name, fk.id, fk."from", COALESCE(o.name, fk."table"),
+               COALESCE((SELECT c.name FROM pragma_table_xinfo(o.name, '$schema') c WHERE c.name = fk."to" COLLATE NOCASE), fk."to")
 $from
           JOIN pragma_foreign_key_list(m.name, '$schema') fk
+     LEFT JOIN $schema.sqlite_master o ON o.type = 'table' AND o.name = fk."table" COLLATE NOCASE
 $where
       ORDER BY m.name, fk.id, fk.seq
     EOT
@@ -675,12 +727,7 @@ sub affinity {
     return $self->_known_affinity($db_type) // 'numeric';
 }
 
-sub read_server_version {
-    my $class     = shift;
-    my ($dbh)     = @_;
-    my ($version) = $dbh->selectrow_array('SELECT sqlite_version()');
-    return $class->version_number($version);
-}
+sub read_server_version { $_[0]->version_number($_[1]->{sqlite_version}) }
 
 # Returns the identity columns numbered by a trigger: all but the rowid alias and columns given as raw SQL.
 sub fills_after_insert {
@@ -692,8 +739,8 @@ sub fills_after_insert {
     my %pk     = map { $_ => 1 } @{$spec->{pk} // []};
     my @names;
     for my $column (grep { $_->{identity} && !exists($_->{sql}) && !$inline{$_->{name}} } @{$spec->{columns} // []}) {
-        croak "An identity column in a SQLite table's primary key must be its only primary key column, declared 'integer'"          if $pk{$column->{name}};
-        croak "SQLite numbers the identity column '$column->{name}' with a trigger after the row goes in, so it cannot be NOT NULL" if $column->{not_null};
+        croak "SQLite cannot number the identity column '$column->{name}', because an identity column in a primary key must be the key's only column, with the db_type 'integer'" if $pk{$column->{name}};
+        croak "SQLite numbers the identity column '$column->{name}' with a trigger after the row goes in, so it cannot be NOT NULL"                                               if $column->{not_null};
         push @names => $column->{name};
     }
     return @names;
@@ -702,10 +749,10 @@ sub fills_after_insert {
 sub _counter_trigger_sql {
     my $self = shift;
     my ($table, $column, $temp, $pretty) = @_;
-    my ($t, $c) = map { $self->quote_identifier($_) } $table, $column;
+    my ($t, $c, $n) = map { $self->quote_identifier($_) } $table, $column, 'n';
     my $counter = $self->quote_identifier($self->identity_helper_table($table, $column));
     my @body    = (
-        "INSERT INTO $counter (\"n\") VALUES (NULL);",
+        "INSERT INTO $counter ($n) VALUES (NULL);",
         "UPDATE $t SET $c = last_insert_rowid() WHERE rowid = NEW.rowid;",
         "DELETE FROM $counter;",
     );
@@ -716,13 +763,11 @@ sub _counter_trigger_sql {
 }
 
 sub inline_pk {
-    my $self   = shift;
-    my ($spec) = @_;
-    my $pk     = $spec->{pk};
-    return () unless $pk && @$pk == 1;
-    my ($column) = grep { $_->{name} eq $pk->[0] } @{$spec->{columns}};
-    return () unless $column && $column->{identity} && lc($column->{db_type} // '') eq 'integer';
-    return ($pk->[0]);
+    my $self     = shift;
+    my ($spec)   = @_;
+    my $alias    = $self->rowid_alias($spec) // return ();
+    my ($column) = grep { $_->{name} eq $alias } @{$spec->{columns}};
+    return $column->{identity} ? ($alias) : ();
 }
 
 sub _scope {
@@ -735,19 +780,20 @@ sub _scope {
     # Leave out SQLite's own tables, and the helper table of each identity trigger written by create_table_sql().
     $where .= <<"    EOT";
            AND m.name NOT LIKE 'sqlite\\_%' ESCAPE '\\'
-           AND NOT EXISTS (
-               SELECT 1 FROM main.sqlite_master h
+           AND m.name NOT IN (
+               SELECT substr(h.name, 1, length(h.name) - 18) || '_seq_' || substr(h.name, -8)
+                 FROM main.sqlite_master h
                 WHERE h.type = 'trigger'
                   AND substr(h.name, 1, length(h.tbl_name) + 1) = h.tbl_name || '_'
                   AND substr(h.name, -18, 10) = '_identity_'
-                  AND m.name = substr(h.name, 1, length(h.name) - 18) || '_seq_' || substr(h.name, -8)
            )
     EOT
     return ("          FROM $schema.sqlite_master m\n", $where, $schema);
 }
 
-# SQLite accepts any name as a column type. These are its own storage classes and the names in its documentation. A
-# NUMERIC or DECIMAL column stores a number with a fraction as a floating point number, so it is not exact.
+# SQLite accepts any name as a column type. These are its own storage classes, the names in its documentation, and a few
+# names of other databases. A NUMERIC or DECIMAL column stores a number with a fraction as a floating point number, so
+# it is not exact.
 sub db_type_map {
     my %types = (
         integer => {category => 'integer', affinity => 'numeric', bits    => 64},
@@ -782,8 +828,10 @@ sub db_type_map {
 
         boolean  => {category => 'boolean', affinity => 'boolean'},
         json     => {category => 'json',    affinity => 'string'},
+        jsonb    => {category => 'json',    affinity => 'string'},
         uuid     => {category => 'uuid',    affinity => 'string'},
         date     => {category => 'time',    affinity => 'string', time => 'date'},
+        time     => {category => 'time',    affinity => 'string', time => 'time'},
         datetime => {category => 'time',    affinity => 'string', time => 'timestamp'},
     );
 

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Txn;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Object::HashBase qw{
     <connection
@@ -66,7 +66,7 @@ Returns the L<DBIx::QuickORM::Connection> the transaction runs on.
 
 =item $name = $txn->name
 
-Returns the name of the transaction as a string. For a savepoint, this is its name in SQL.
+Returns the name of the transaction as a string. For a savepoint, this is its name in SQL. Transactions opened at the same depth have the same name.
 
 =item $depth = $txn->depth
 
@@ -181,21 +181,8 @@ C<disconnect()> and C<reconnect()> on the ORM end the transaction. After that, C
 
 =cut
 
-# commit() and rollback() each set the Debug object's caller slot, which records who cleared the row cache of a
-# transaction whose outcome is unknown (see the caller attribute of DBIx::QuickORM::Debug).
-sub commit {
-    my $self  = shift;
-    my $debug = $self->{+CONNECTION}->debug;
-    local $debug->{caller} = [(CORE::caller(0))[0 .. 3]] if $debug && !$debug->{caller};
-    return $self->{+CONNECTION}->commit_txn($self);
-}
-
-sub rollback {
-    my $self  = shift;
-    my $debug = $self->{+CONNECTION}->debug;
-    local $debug->{caller} = [(CORE::caller(0))[0 .. 3]] if $debug && !$debug->{caller};
-    return $self->{+CONNECTION}->rollback_txn($self);
-}
+sub commit   { $_[0]->{+CONNECTION}->commit_txn($_[0]) }
+sub rollback { $_[0]->{+CONNECTION}->rollback_txn($_[0]) }
 
 =pod
 
@@ -222,15 +209,10 @@ sub DESTROY {
     my $conn = $self->{+CONNECTION} or return;
     return unless $conn->pid == $$ && $conn->_is_open($self);
 
-    my $where = $self->opened_at;
+    my $what = "The transaction opened at " . $self->opened_at . " went out of scope without commit() or rollback()";
     local $@;
-    my $ok = eval { $conn->_unwind($self); 1 };
-    return warn "The transaction opened at $where went out of scope without commit() or rollback(), so it was rolled back\n" if $ok;
-
-    # Nothing can close it once this object is gone, so it leaves the stack either way.
-    my $err = $@;
-    $conn->_abandon($self, $err);
-    warn "The transaction opened at $where went out of scope without commit() or rollback(), and rolling it back failed: $err";
+    my $err = $conn->_unwind($self);
+    warn defined($err) ? "$what, and rolling it back failed: $err" : "$what, so it was rolled back\n";
 }
 
 1;

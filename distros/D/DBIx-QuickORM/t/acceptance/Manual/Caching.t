@@ -63,7 +63,10 @@ do_for_pg {
     my $again = $orm->find(users => $id);                # no query: the row is in the cache
     my $fresh = $orm->find(users => $id, cache => 0);    # reads the database
 
-    is($queries, 1, "only find with cache => 0 reads the database");
+    my $users = $orm->handle('users')->ignore_cache;
+    my $now   = $users->find($id);                       # so does every find on this handle
+
+    is($queries, 2, "only find with cache => 0, or on an ignore_cache handle, reads the database");
     ref_is($again->row_data, $ann->row_data, "the second find returns the canonical copy");
     ref_is($fresh->row_data, $ann->row_data, "and so does the read when the data matches");
 
@@ -80,12 +83,12 @@ do_for_pg {
     $queries = 0;
     my $apart = $orm->handle('users')->no_cache;
     my @rows  = $apart->all;                                                 # not canonical, and the cache does not change
-
-    my $read = $apart->find($id, cache => 0);                                # find reads the cache first, cache => 0 skips it
+    my $row   = $apart->where({id => $id})->one;                             # the same for one row
 
     ok(!$rows[0]->is_canon, "a no_cache handle's rows are not canonical");
+    ok(!$row->is_canon,     "nor is the one row");
     ok($ann->is_canon,      "and the canonical copy stays");
-    is($queries, 2, "find with cache => 0 reads the database");
+    is($queries, 2, "both read the database");
     undef $watch;
 
     # FIELDS LEFT OUT OF A SELECT

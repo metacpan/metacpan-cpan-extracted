@@ -9,7 +9,7 @@ use warnings;
 
 use Carp qw(croak);
 
-our $VERSION = '1.4.0';
+our $VERSION = '1.5.0';
 
 sub new {
   my ( $class, %args ) = @_;

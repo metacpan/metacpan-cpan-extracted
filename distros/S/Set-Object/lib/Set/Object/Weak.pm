@@ -81,10 +81,16 @@ add the passed members into it.
 
 sub set {
     my $class = __PACKAGE__;
+    my $keyfn;
     if (blessed $_[0] and $_[0]->isa("Set::Object")) {
-    	$class = (shift)->strong_pkg;
+	my $self = shift;
+	$class = $self->strong_pkg;
+	$keyfn = $self->key_function;
     }
-    $class->new(@_);
+    return $class->new(@_) unless $keyfn;
+    my $set = $class->new->key_by($keyfn);
+    $set->insert(@_);
+    $set;
 }
 
 1;

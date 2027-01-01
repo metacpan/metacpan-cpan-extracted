@@ -1,23 +1,19 @@
 /*
-@(#)File:           $RCSfile: sqltype.ec,v $
-@(#)Version:        $Revision: 2011.1 $
-@(#)Last changed:   $Date: 2011/05/12 23:39:50 $
-@(#)Purpose:        Convert type and length from Syscolumns to string
-@(#)Author:         J Leffler
-@(#)Copyright:      (C) JLSS 1988-93,1995-98,2001,2003-04,2007-08,2011
-@(#)Product:        Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
-*/
-
-/*TABSTOP=4*/
+ * vim: set ts=4 sw=4 et:
+ *
+ * File:        sqltype.ec
+ * Description: Convert type and length from Syscolumns to string
+ *
+ * Copyright 1988-2011 Jonathan Leffler
+ * Copyright 2026      HCL Technologies Ltd.  All rights reserved.
+ *
+ * You may distribute under the terms of either the GNU General Public
+ * License or the Artistic License, as specified in the Perl README file.
+ */
 
 #ifdef HAVE_CONFIG_H
 #include "config.h"
 #endif /* HAVE_CONFIG_H */
-
-#ifndef lint
-/* Prevent over-aggressive optimizers from eliminating ID string */
-const char jlss_id_sqltype_ec[] = "@(#)$Id: sqltype.ec,v 2011.1 2011/05/12 23:39:50 jleffler Exp $";
-#endif /* lint */
 
 #include <string.h>
 #include "esqlc.h"
@@ -25,60 +21,59 @@ const char jlss_id_sqltype_ec[] = "@(#)$Id: sqltype.ec,v 2011.1 2011/05/12 23:39
 
 static const char * const sqltypes[] =
 {
-    "CHAR",
-    "SMALLINT",
-    "INTEGER",
-    "FLOAT",
-    "SMALLFLOAT",
-    "DECIMAL",
-    "SERIAL",
-    "DATE",
-    "MONEY",
-    "NULL",
-    "DATETIME",
-    "BYTE",
-    "TEXT",
-    "VARCHAR",
-    "INTERVAL",
-    "NCHAR",
-    "NVARCHAR",
-    "INT8",
-    "SERIAL8",
-    "SET",
-    "MULTISET",
-    "LIST",
-    "ROW",
-    "COLLECTION",
-    "[reserved24]",
-    "[reserved25]",
-    "[reserved26]",
-    "[reserved27]",
-    "[reserved28]",
-    "[reserved29]",
-    "[reserved30]",
-    "[reserved31]",
-    "[reserved32]",
-    "[reserved33]",
-    "[reserved34]",
-    "[reserved35]",
-    "[reserved36]",
-    "[reserved37]",
-    "[reserved38]",
-    "[reserved39]",
-    "FIXED UDT",
-    "VARIABLE UDT",
-    "[reserved42]",
-    "LVARCHAR",
-    "[reserved44]",
-    "BOOLEAN",
-    "[reserved46]",
-    "[reserved47]",
-    "[reserved48]",
-    "[reserved49]",
-    "[reserved50]",
-    "SQLUNKNOWN",
-    "BIGINT",
-    "BIGSERIAL",
+    [SQLCHAR]       = "CHAR",
+    [SQLSMINT]      = "SMALLINT",
+    [SQLINT]        = "INTEGER",
+    [SQLFLOAT]      = "FLOAT",
+    [SQLSMFLOAT]    = "SMALLFLOAT",
+    [SQLDECIMAL]    = "DECIMAL",
+    [SQLSERIAL]     = "SERIAL",
+    [SQLDATE]       = "DATE",
+    [SQLMONEY]      = "MONEY",
+    [SQLNULL]       = "NULL",
+    [SQLDTIME]      = "DATETIME",
+    [SQLBYTES]      = "BYTE",
+    [SQLTEXT]       = "TEXT",
+    [SQLVCHAR]      = "VARCHAR",
+    [SQLINTERVAL]   = "INTERVAL",
+    [SQLNCHAR]      = "NCHAR",
+    [SQLNVCHAR]     = "NVARCHAR",
+    [SQLINT8]       = "INT8",
+    [SQLSERIAL8]    = "SERIAL8",
+    [SQLSET]        = "SET",
+    [SQLMULTISET]   = "MULTISET",
+    [SQLLIST]       = "LIST",
+    [SQLROW]        = "ROW",
+    [SQLCOLLECTION] = "COLLECTION",
+    [24]            = "[reserved24]",
+    [25]            = "[reserved25]",
+    [26]            = "[reserved26]",
+    [27]            = "[reserved27]",
+    [28]            = "[reserved28]",
+    [29]            = "[reserved29]",
+    [30]            = "[reserved30]",
+    [31]            = "[reserved31]",
+    [32]            = "[reserved32]",
+    [33]            = "[reserved33]",
+    [34]            = "[reserved34]",
+    [35]            = "[reserved35]",
+    [36]            = "[reserved36]",
+    [37]            = "[reserved37]",
+    [38]            = "[reserved38]",
+    [39]            = "[reserved39]",
+    [SQLUDTFIXED]   = "FIXED UDT",
+    [SQLUDTVAR]     = "VARIABLE UDT",
+    [SQLLVARCHAR]   = "LVARCHAR",
+    [44]            = "[reserved44]",
+    [SQLBOOL]       = "BOOLEAN",
+    [46]            = "[reserved46]",
+    [47]            = "[reserved47]",
+    [48]            = "[reserved48]",
+    [49]            = "[reserved49]",
+    [50]            = "[reserved50]",
+    [SQLUNKNOWN]    = "SQLUNKNOWN",
+    [SQLINFXBIGINT] = "BIGINT",
+    [SQLBIGSERIAL]  = "BIGSERIAL",
 };
 
 static const char dt_day[] = "DAY";
@@ -307,7 +302,7 @@ const char  *sqltype(ixInt2 coltype, ixInt4 collen)
 
 #define DIM(x)  (sizeof(x)/sizeof(*(x)))
 
-typedef struct  Typelist
+typedef struct Typelist
 {
     char    *code;
     int     coltype;

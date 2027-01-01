@@ -1,14 +1,15 @@
 /*
-@(#)File:           $RCSfile: ifmxdec.h,v $
-@(#)Version:        $Revision: 1.19 $
-@(#)Last changed:   $Date: 2008/08/31 11:54:43 $
-@(#)Purpose:        Internal declarations for DECIMAL functions
-@(#)Author:         J Leffler
-@(#)Copyright:      (C) JLSS 2003-08
-@(#)Product:        Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
-*/
-
-/*TABSTOP=4*/
+ * vim: set ts=4 sw=4 et:
+ *
+ * File:        ifxdec.h
+ * Description: Internal declarations for DECIMAL functions
+ *
+ * Copyright 2003-2008 Jonathan Leffler
+ * Copyright 2026      HCL Technologies Ltd.  All rights reserved.
+ *
+ * You may distribute under the terms of either the GNU General Public
+ * License or the Artistic License, as specified in the Perl README file.
+ */
 
 #ifndef IFMXDEC_H
 #define IFMXDEC_H
@@ -16,12 +17,6 @@
 #ifdef  __cplusplus
 extern "C" {
 #endif
-
-#ifdef MAIN_PROGRAM
-#ifndef lint
-static const char ifmxdec_h[] = "@(#)$Id: ifmxdec.h,v 1.19 2008/08/31 11:54:43 jleffler Exp $";
-#endif  /* lint */
-#endif  /* MAIN_PROGRAM */
 
 #include <stddef.h> /* size_t */
 #include "decimal.h"
@@ -43,10 +38,17 @@ extern const ifx_dec_t dec_hundred;
 extern const ifx_dec_t dec_e;
 extern const ifx_dec_t dec_pi;
 
+#ifdef USE_CONST_CORRECT_DECIMALS
 /* lddecimal() - used in C-ISAM */
 extern int lddecimal(const char *cp, int len, ifx_dec_t *np);
 /* stdecimal() - used in C-ISAM */
 extern void stdecimal(const ifx_dec_t *np, char *cp, int len);
+#else
+/* lddecimal() - used in C-ISAM */
+extern int lddecimal(char *cp, int len, ifx_dec_t *np);
+/* stdecimal() - used in C-ISAM */
+extern void stdecimal(ifx_dec_t *np, char *cp, int len);
+#endif /* USE_CONST_CORRECT_DECIMALS */
 
 /* JLSS - additions */
 extern int  flt_eq_null(float f);

@@ -17,6 +17,36 @@ do_for_pg {
     $db->connect->do($SCHEMA);
     my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
 
+    # THE BUILT-IN TYPES
+    {
+        my $typed = $orm->insert(
+            users => {
+                name    => 'Typed',
+                uuid    => '0190a6e8-1d2c-7c3b-9f00-123456789abc',
+                prefs   => {theme => 'dark'},
+                created => '2024-01-02 03:04:05',
+            },
+        );
+        my $id = $typed->field('id');
+
+        my $row = $orm->find(users => $id);
+
+        my $uuid  = $row->field('uuid');                       # '0190a6e8-1d2c-7c3b-9f00-123456789abc'
+        my $theme = $row->field('prefs')->{theme};             # 'dark'
+        my $year  = $row->field('created')->datetime->year;    # 2024
+
+        is($uuid,  '0190a6e8-1d2c-7c3b-9f00-123456789abc', "a UUID is the string of 36 characters");
+        is($theme, 'dark',                                 "JSON is Perl data");
+        is($year,  2024,                                   "datetime() has DateTime's methods");
+
+        $row->field('prefs')->{theme} = 'light';
+        is($row->field('prefs')->{theme}, 'dark', "a change to the returned data does not change the row");
+        like(dies { $row->field('created')->year }, qr/Can't locate object method "year"/, "the lazy DateTime does not have them");
+        ref_is($row->field('created')->datetime_ref, $row->field('created')->datetime_ref, "datetime_ref() returns the shared object");
+        ref_is_not($row->field('created')->datetime, $row->field('created')->datetime, "and datetime() a copy");
+        $row->delete;
+    }
+
     # DEFLATION
     use DateTime;
 
@@ -90,7 +120,7 @@ do_for_pg {
     );
 
     my $cutoff = DateTime->new(year => 2024, month => 6, day => 1);
-    my @before = $orm->handle('users')->where({created => {'<' => inflated($cutoff)}})->order_by('id')->all;    # deflated whatever the type does in queries
+    my @before = $orm->handle('users')->where({created => {'<' => inflated($cutoff)}})->order_by('id')->all;    # deflated, even if the type does not deflate query values
 
     is($fay->field('prefs'),                {theme => 'dark'},     "inflated() is deflated under raw => 1");
     is([map { $_->field('name') } @before], ['Ann', 'Eve', 'Fay'], "inflated() in a where is deflated through the field's type");
@@ -125,10 +155,12 @@ do_for_pg {
 
     # THE binary() MARKER
     my $bytes = pack('C*', 0, 255, 10, 13);
-    my $file  = $orm->insert(files => {name => 'blob', data => $bytes});    # a binary field binds as binary on its own
+    my $file  = $orm->insert(files => {name => 'blob', data => $bytes});    # the ORM sends the value of a binary field as binary
 
-    my $same  = $orm->handle('files')->where({data => $bytes})->only;                           # so does a where on the table
-    my $found = $orm->handle(\'SELECT * FROM files')->where({data => binary($bytes)})->only;    # raw SQL knows no fields, so mark the bytes
+    my $same = $orm->handle('files')->where({data => $bytes})->only;    # the same in where() on a table
+
+    # a query over raw SQL has no fields, so mark the bytes
+    my $found = $orm->handle(\'SELECT * FROM files')->where({data => binary($bytes)})->only;
 
     is($file->raw_field('data'), $bytes, "bytes to a binary column round-trip");
     is($same->field('name'),     'blob', "a where on the table binds them as binary");

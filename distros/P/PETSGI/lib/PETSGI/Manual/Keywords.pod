@@ -30,6 +30,30 @@ C<$p-E<gt>lines()> still returns the existing array reference;
 an array-reference argument still sets that array. C<source> lists the
 program and C<prg> tokenizes the same common BASIC subset.
 
+=head2 Native C128 BASIC 7 (0.005)
+
+Explicitly opt in to the native C128 tokenizer; the common default is
+byte-compatible with existing PET, C64, VIC-20 and X16 applications.
+
+  my $p = PETSGI::BASIC::Program->new(dialect => 'basic7');
+  $p->lines(<<'BASIC');
+  10 SLOW:WINDOW 0,0,39,24:SCNCLR
+  20 PRINT "PROGRAM FREE";FRE(0)
+  30 PRINT "VARIABLE FREE";FRE(1)
+  40 GETKEY K$:END
+  BASIC
+
+The BASIC 7 default start is C<0x1c01>. C<dialect => 'common'> retains
+the common subset and original default address. Use uppercase
+PETSCII-oriented source. The BASIC 7 tokenizer supports extended single
+and prefixed tokens, quoted literals, literal DATA until an unquoted
+colon, and REM until the end of the line. It does not validate grammar
+or emulate the ROM. Only the C128 native profile uses these features;
+GO64 is C64-compatible. No new high-level DSL keywords.
+
+See L<PETSGI::Manual::Meatloaf> and
+L<https://github.com/oodler577/p5-PETSGI/blob/main/docs/C128-BASIC7.md>.
+
 =head1 BUILDING PAGES
 
   use PETSGI::Page qw(page text theme heading rule status menu go back item cursor_menu

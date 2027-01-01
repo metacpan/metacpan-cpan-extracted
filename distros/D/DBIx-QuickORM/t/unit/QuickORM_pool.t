@@ -71,7 +71,7 @@ subtest croaks => sub {
         "a strategy word as a name"        => [[any => $p1],                                                                               qr/^The node 'any' cannot be named first, any, or rr/],
         "a repeated name"                  => [[a => $p1, a => {dsn => dsn('p2'), primary => 2}],                                          qr/^Two nodes in 'pool' are named 'a'/],
         "a node that is not a hashref"     => [[a => dsn('p1')],                                                                           qr/^The node 'a' in 'pool' must be a hashref/],
-        "an unknown key"                   => [[a => {%$p1, host => 'x'}],                                                                 qr/^Unknown key\(s\) in the node 'a': host/],
+        "an unknown key"                   => [[a => {%$p1, host => 'x'}],                                                                 qr/^Unknown key\(s\) in the node 'a': host\. The keys are: attrs, connect, dsn, fallback, pass, primary, replica, user at/],
         "a nested credentials key"         => [[a => {primary => 1, credentials => {dsn => 'x'}}],                                         qr/^Unknown key\(s\) in the node 'a': credentials/],
         "an unknown shared key"            => [[{dsn => 'x', primary => 1}, a => $p1],                                                     qr/^Unknown key\(s\) in the shared options of 'pool': primary/],
         "connect in the shared options"    => [[{connect => sub { }}, a => $p1],                                                           qr/^Unknown key\(s\) in the shared options of 'pool': connect/],
@@ -136,7 +136,7 @@ subtest roles => sub {
     is($orm->node_roles('p1'), {primary  => 1},               "node_roles() returns the roles a node has");
     is($orm->node_roles('f1'), {fallback => 1, replica => 1}, "node_roles() lists every role a node has");
     is($orm->node_roles('r1'), {replica  => 1},               "and leaves out roles given as 0 or undef");
-    like(dies { $orm->node_roles('nope') }, qr/^No node is named 'nope'/, "node_roles() croaks on an unknown name");
+    like(dies { $orm->node_roles('nope') }, qr/^No node is named 'nope'\. The nodes: f1, p1, p2, r1 at/, "node_roles() croaks on an unknown name");
 
     $orm->disconnect;
     is($orm->connected_to, undef, "connected_to() is undef while the main connection is closed");
@@ -365,9 +365,14 @@ subtest second_connection_errors => sub {
 subtest replica_error_text => sub {
     my $orm = DBIx::QuickORM->new(pool => [node('p1', primary => 1), node('r1', replica => 1)]);
     %broken = (r1 => 1);
-    my $named    = dies { $orm->handle('k')->replica('r1')->all };
-    my $strategy = dies { $orm->handle('k')->replica(first => 'r1')->all };
+    my ($named, $strategy) = map {
+        my @replica = @$_;
+        dies { $orm->handle('k')->replica(@replica)->all }
+    } ['r1'], [first => 'r1'];
     is($strategy, $named, "a replica setup error reads the same for a named replica and a strategy");
+    my $find = dies { $orm->handle('k')->replica('r1')->find(1) };
+    my $line = __LINE__ - 1;
+    like($find, qr/\(from find\(\) at \Q${\__FILE__}\E line $line\)\n\z/, "and names the call of find(), not a line inside the ORM");
     %broken = ();
 
     my $false = bless({}, 'My::FalseError');
@@ -411,17 +416,18 @@ subtest configuration_errors => sub {
 subtest replica_choice => sub {
     my $orm = DBIx::QuickORM->new(pool => [node('p1', primary => 1), 4 => {dsn => dsn('r1'), replica => 1}]);
     is($orm->handle('k')->replica('4')->where({id => 'x1'})->one->field('name'), 'r1', "a replica is found by its name, even an all-digit one");
-    like(dies { my $h = $orm->handle('k')->replica('5') },  qr/^No replica is named '5'/,                               "an unknown name croaks");
+    like(dies { my $h = $orm->handle('k')->replica('5') },  qr/^No replica is named '5'\. The replicas: 4 at/,          "an unknown name croaks");
     like(dies { my $h = $orm->handle('k')->replica('p1') }, qr/^The node 'p1' is not a replica\. Give it replica => 1/, "a node that is not a replica croaks");
 
     my $none = DBIx::QuickORM->new(credentials => {dsn => dsn('p1')});
-    my $w    = warnings { is($none->handle('k')->replica->where({id => 'x1'})->one->field('name'), 'p1', "replica() without replica nodes reads the main connection") };
+    like(dies { my $h = $none->handle('k')->replica('r1') }, qr/^No replica is named 'r1'\. This ORM has no replica nodes at/, "a name on an ORM without replicas croaks");
+    my $w = warnings { is($none->handle('k')->replica->where({id => 'x1'})->one->field('name'), 'p1', "replica() without replica nodes reads the main connection") };
     is($w, [], "without a warning");
 };
 
 subtest pinning => sub {
     my $orm = DBIx::QuickORM->new(pool => [node('p1', primary => 1), node('p2', primary => 2), node('r1', replica => 1)], ping_after => 0);
-    like(dies { $orm->reconnect('nope') }, qr/^No node is named 'nope'/, "reconnect() croaks on an unknown node");
+    like(dies { $orm->reconnect('nope') }, qr/^No node is named 'nope'\. The nodes: p1, p2, r1 at/, "reconnect() croaks on an unknown node");
     is($orm->connected_to, 'p1', "and keeps its connection");
     like(dies { $orm->reconnect(undef) }, qr/^A node name is required, got undef/, "reconnect(undef) croaks");
 
@@ -550,7 +556,7 @@ subtest clone => sub {
     is([$orm->clone->connect('r1')->db_map->table_ref('k') ? 1 : 0, $scans], [1, 3], "once the original's scan is no longer cached, a clone scans its own database");
     like(dies { $orm->clone(pool => []) }, qr/^clone\(\) takes only 'connect_to' and 'rescan', not 'pool'\. Build an ORM with other settings with new\(\) at \Q${\__FILE__}\E line ${\__LINE__}\.$/, "clone() takes no other new() argument");
 
-    like(dies { DBIx::QuickORM->new(dbh => DBI->connect(dsn('p1'), '', '', {RaiseError => 1, AutoCommit => 1}))->clone }, qr/^An ORM given a 'dbh' cannot be cloned/, "an ORM given a dbh cannot be cloned");
+    like(dies { DBIx::QuickORM->new(dbh => DBI->connect(dsn('p1'), '', '', {RaiseError => 1, AutoCommit => 1}))->clone }, qr/^An ORM given a 'dbh' cannot be cloned, since the clone would share the handle\. Build the ORM with 'connect'/, "an ORM given a dbh cannot be cloned");
 
     my $memory = DBIx::QuickORM->new(credentials => {dsn => 'dbi:SQLite::memory:'});
     like(dies { $memory->clone }, qr/^This ORM's database cannot be opened by a second connection \(an in-memory SQLite database, or DuckDB\), so clone\(\) cannot be used/, "a connected in-memory ORM cannot be cloned");

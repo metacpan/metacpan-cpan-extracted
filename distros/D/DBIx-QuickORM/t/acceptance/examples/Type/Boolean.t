@@ -53,16 +53,16 @@ do_for_pg {
     }
 };
 
-# inflated_is_immutable_for_cache
+# inflate_on_each_read
 {
-    my $shared = DBIx::QuickORM::Type::Boolean->inflated_is_immutable_for_cache;    # 1
-    is($shared, 1, "shared");
+    my $each = DBIx::QuickORM::Type::Boolean->inflate_on_each_read;    # 1
+    is($each, 1, "inflates on each read");
 }
 
 # is_inflated
 {
-    my $no  = DBIx::QuickORM::Type::Boolean->is_inflated(1);                        # 0
-    my $yes = DBIx::QuickORM::Type::Boolean->is_inflated('true');                   # 1
+    my $no  = DBIx::QuickORM::Type::Boolean->is_inflated(1);           # 0
+    my $yes = DBIx::QuickORM::Type::Boolean->is_inflated('true');      # 1
     is([$no, $yes], [0, 1], "is_inflated");
 }
 
@@ -70,8 +70,8 @@ do_for_pg {
 {
     my $type = 'DBIx::QuickORM::Type::Boolean';
 
-    my $true  = $type->inflate('t');                                                # JSON::PP::true
-    my $false = $type->inflate('');                                                 # JSON::PP::false. DuckDB returns '' for false
+    my $true  = $type->inflate('t');                                   # JSON::PP::true
+    my $false = $type->inflate('');                                    # JSON::PP::false. DuckDB returns '' for false
 
     ref_is($true,  JSON::PP::true(),  "inflate true");
     ref_is($false, JSON::PP::false(), "inflate false");
@@ -79,7 +79,7 @@ do_for_pg {
 
 # TO_JSON
 {
-    my $true = DBIx::QuickORM::Type::Boolean->TO_JSON('t');                         # JSON::PP::true
+    my $true = DBIx::QuickORM::Type::Boolean->TO_JSON('t');            # JSON::PP::true
 
     ref_is($true, JSON::PP::true(), "TO_JSON()");
 }

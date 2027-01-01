@@ -60,6 +60,44 @@ do_for_all_dbs {
         is([sort map { $_->field('title') } $h->all],        ['First', 'Second'], "on the rows that point here");
         is($h->where({title => 'Second'})->one->field('id'), 2,                   "that chains");
     };
+
+    subtest error_handler => sub {
+        my $cy   = $orm->insert(users => {id => 3, name => 'Cy'});
+        my $post = $orm->insert(posts => {id => 3, author_id => 3, title => 'Third'});
+
+        my $msg;
+        eval { die "disk full\n"; 1 } or $msg = 'Could not save ' . $post->title . ' by ' . $post->author->name . ": $@";
+        is($msg, "Could not save Third by Cy: disk full\n", "Reading a field or a linked row leaves \$@ alone");
+
+        eval { die "disk full\n"; 1 } or $post->title(set => 'Failed');
+        is([$post->title, $@], ['Failed', "disk full\n"], "and so does a write");
+
+        like(dies { $post->title('x') },  qr/^title\(\) takes options/,       "A field accessor that croaks still sets it");
+        like(dies { $post->author('x') }, qr/^author\(\) takes no arguments/, "and so does a foreign key accessor");
+    };
+
+    subtest partitions => sub {
+        skip_all "PostgreSQL 12 and later have foreign keys to partitioned tables" unless $set->{family} eq 'PostgreSQL' && $dbh->{pg_server_version} >= 120000;
+        $dbh->do($_)
+            for (
+            "CREATE TABLE events (id INTEGER PRIMARY KEY, title VARCHAR(20)) PARTITION BY RANGE (id)",
+            "CREATE TABLE events_a PARTITION OF events FOR VALUES FROM (0) TO (10)",
+            "CREATE TABLE events_b PARTITION OF events FOR VALUES FROM (10) TO (20)",
+            "CREATE TABLE tags (id INTEGER PRIMARY KEY, event_id INTEGER REFERENCES events (id))",
+            );
+        my $orm = DBIx::QuickORM->new(dbh => $dbh, rescan => 1, generate_row_classes => {namespace => "${ns}::Part", accessors => 1});
+        is([sort grep { $orm->db_map->table_ref($_)->{partition} } keys %{$orm->db_map->tables}], ['events_a', 'events_b'], "The map marks the partitions");
+
+        $orm->insert(events => {id => 5, title => 'launch'});
+        my $tag = $orm->insert(tags => {id => 1, event_id => 5});
+        is($tag->event->title,                                     'launch', "A foreign key to a partitioned table has an accessor to the whole table");
+        is($orm->handle('events')->find(5)->tags_via_event->count, 1,        "and one back");
+
+        my $row = $orm->handle('events_a')->find(5);
+        is($row->tags_via_event->count,                   1, "A row read from a partition has that accessor too");
+        is($row->follow_fk('tags')->count,                1, "and its links can be followed");
+        is($orm->handle('events_a')->join('tags')->count, 1, "and joined");
+    };
 };
 
 done_testing;

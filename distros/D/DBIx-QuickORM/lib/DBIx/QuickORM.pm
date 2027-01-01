@@ -2,11 +2,11 @@ package DBIx::QuickORM;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/carp croak confess/;
 use List::Util qw/first shuffle/;
-use Scalar::Util qw/blessed refaddr weaken/;
+use Scalar::Util qw/blessed weaken/;
 use DBI();
 
 use DBIx::QuickORM::Connection();
@@ -24,7 +24,7 @@ use DBIx::QuickORM::WhereBuilder::RawSQL();
 use DBIx::QuickORM::WhereBuilder::Simple();
 use DBIx::QuickORM::WhereBuilder::SQLAbstract();
 use DBIx::QuickORM::Value qw/raw sql/;
-use DBIx::QuickORM::Util qw/croak_at rethrow_at is_sql load_class/;
+use DBIx::QuickORM::Util qw/croak_at rethrow_at user_call is_sql load_class/;
 
 # Our own new() wraps init(). Declaring it first keeps Object::HashBase from generating a new().
 sub new;
@@ -49,7 +49,9 @@ use Object::HashBase qw{
     <like_aggregates
     <type_options
     +table_sources
+    +follow_plans
     <where_builders
+    +default_builders
     +fast_bless
     +finished_map
     <pks
@@ -85,10 +87,36 @@ DBIx::QuickORM - An ORM that quickly gives you what you need with minimal boiler
 
 =head1 DESCRIPTION
 
-Quickly get a usable ORM that scans the database for everything it needs. Start
-operating on rows, using transactions, and making complicated queries right
-away. Minimal at first, but easy to extend and configure for more complex
-codebases.
+DBIx::QuickORM scans your database and builds an ORM from its tables, keys, and
+field types. You can read and write rows, join tables, and run transactions
+without writing a class for each table. Where the scan is not enough, set types,
+foreign keys, or row classes in C<new()>, or define them in an ORM class.
+
+=head1 SUPPORTED DATABASES
+
+=over 4
+
+=item * PostgreSQL, with L<DBD::Pg>.
+
+=item * MariaDB 10.5 or later, and MySQL, with L<DBD::MariaDB> (recommended) or L<DBD::mysql>. On every page of this documentation, MySQL includes Percona Server.
+
+=item * SQLite 3.35 or later, with L<DBD::SQLite>, which is installed with this distribution.
+
+=item * DuckDB, with L<DBD::DuckDB>.
+
+=item * Oracle 23ai or later, with L<DBD::Oracle>.
+
+=item * Firebird 5.0 or later, with L<DBD::Firebird>.
+
+=item * SQL Server and Exasol, with L<DBD::ODBC>.
+
+=item * Any other database with a L<DBI> driver, with the generic dialect and a few options. See L<DBIx::QuickORM::Dialect::Generic>.
+
+=back
+
+Install the driver for your database yourself, unless it is SQLite. See
+L<DBIx::QuickORM::Manual::Dialects> for driver versions, and for what differs
+between the databases.
 
 =head1 EXPERIMENTAL STATUS
 
@@ -106,11 +134,8 @@ documentation uses.
 
 =head2 CONNECTING
 
-A database is scanned once per process, whichever way you connect. After
-changing its tables, pass C<< rescan => 1 >> to C<new()>. An in-memory SQLite
-or DuckDB database is scanned again by each C<new()>.
-
-For more details see L<new|/CONSTRUCTION>.
+C<new()> connects to the database and scans it for tables, keys, and field
+types.
 
 =head3 CREDENTIALS
 
@@ -125,6 +150,20 @@ For more details see L<new|/CONSTRUCTION>.
             pass => $pass,
         },
     );
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+A process scans each database once. After you change its tables, pass C<< rescan => 1 >> to C<new()>.
+
+=item 2.
+
+An in-memory SQLite or DuckDB database is scanned again by each C<new()>.
+
+=back
 
 =head3 CONNECT SUB
 
@@ -160,13 +199,15 @@ Nothing that needs a second connection, such as forking or reconnecting, will wo
 
 =item 2.
 
-The ORM never moves its main connection to another server, since it cannot open one. To use C<pool>, give the ORM its connections as C<connect> subs or credentials.
+The ORM cannot open a connection of its own here, so it cannot switch to another server when this one is down. To let it switch, use C<pool> with C<connect> subs or credentials (L</CONSTRUCTION>).
 
 =item 3.
 
 The ORM assumes control of the handle and may change its properties at will. Do not keep using the handle outside the ORM.
 
 =back
+
+For more details see L<new|/CONSTRUCTION>.
 
 =head2 BASIC ROW OPERATIONS
 
@@ -177,6 +218,18 @@ The ORM assumes control of the handle and may change its properties at will. Do 
 
     my $post   = $orm->insert(posts => {user_id => $id, title => 'Hello'});
     my $status = $post->field('status');    # 'draft', the column default
+
+=head3 INSERTING MANY ROWS
+
+    my $count = $orm->insert_many(
+        users => [
+            {name => 'Hal'},
+            {name => 'Ida'},
+        ],
+        count => 1,
+    );    # 2
+
+For more details see L<DBIx::QuickORM::Manual::BulkInsert>.
 
 =head3 FETCHING
 
@@ -245,7 +298,7 @@ To compare fields other than the ones being changed, pass C<< cas => \@fields >>
 
 =item 2.
 
-The comparison uses C<=>, so it does not suit floats or JSON.
+The comparison uses C<=>, so it does not suit floats or JSON. For those, compare a version number that every write raises.
 
 =back
 
@@ -257,6 +310,37 @@ For more details see L<DBIx::QuickORM::Manual::Caching>.
     $draft->delete;
 
     my $gone = $draft->was_deleted;    # true
+
+=head3 FOLLOWING FOREIGN KEYS
+
+    my $author = $post->follow_fk('users')->one;      # the user that posts.user_id points at
+    my @posts  = $author->follow_fk('posts')->all;    # the posts that point at this user
+
+    my $next = $author->insert_fk('posts', {title => 'Another'});    # user_id is filled in
+
+For more details see L<DBIx::QuickORM::Manual::ForeignKeys>.
+
+=head3 INSERTING OR UPDATING
+
+    # inserts the user, or updates the user that has this email
+    my $ann = $orm->upsert(
+        users => {
+            email => 'ann@example.com',
+            name  => 'Ann',
+        },
+        by => ['email'],
+    );
+
+    # finds the user that has this email, or inserts the user
+    my $same = $orm->find_or_insert(
+        users => {
+            email => 'ann@example.com',
+            name  => 'Someone',
+        },
+        by => ['email'],
+    );
+
+For more details see L<DBIx::QuickORM::Manual::Upsert>.
 
 =head3 INFLATION
 
@@ -288,7 +372,7 @@ B<NOTES:>
 
 =item 1.
 
-The ORM assigns types to JSON, UUID, boolean, and date and time fields when it scans the database.
+The ORM assigns types to JSON, UUID, boolean, and date and time fields when it scans the database. On Oracle, Firebird, Exasol, and SQL Server before 2025, C<prefs> is a plain text column, so it gets no type, and a hashref for it croaks. Pass C<< types => {users => {prefs => 'JSON'}} >> to C<new()> (L<DBIx::QuickORM::Manual::Dialects/JSON>).
 
 =item 2.
 
@@ -390,7 +474,7 @@ The default is C<UTC>, not the server's zone or your machine's.
 
 =item 2.
 
-C<time_zone> sets the session time zone. SQLite has no session time zone.
+C<time_zone> sets the session time zone. SQLite and SQL Server have no session time zone.
 
 =item 3.
 
@@ -402,11 +486,17 @@ On MySQL and MariaDB, C<TIMESTAMP> values are read and written in this zone.
 
 =item 5.
 
+On DuckDB, a timestamp with time zone comes back in the time zone of the computer that runs your program, not in this zone. It is still the right instant.
+
+=item 6.
+
 C<tz> is an alias for C<time_zone>.
 
 =back
 
-For more details see L<DBIx::QuickORM::Manual::ScanOverrides>.
+For the zone in which each database returns a value, see
+L<DBIx::QuickORM::Type::DateTime/"TIME ZONES">. For the time zone of an ORM
+class, see L<DBIx::QuickORM::Manual::ScanOverrides/"TIME ZONES">.
 
 =head2 TRANSACTIONS
 
@@ -439,7 +529,7 @@ The block may end the transaction early with C<< $txn->commit >> or C<< $txn->ro
 
 =item 4.
 
-A transaction started inside another is a savepoint. DuckDB has no savepoints, so nesting a transaction croaks there.
+A transaction started inside another is a savepoint. DuckDB and Exasol have no savepoints, so nesting a transaction croaks there.
 
 =item 5.
 
@@ -484,13 +574,8 @@ For more details see L<DBIx::QuickORM::Manual::Transactions>.
 
 =head2 HANDLES (QUERIES)
 
-See L<DBIx::QuickORM::Handle> for more. Every source and query modifier
-returns a new handle and leaves the original unchanged. The first read of
-results sends the query, and the handle keeps the results along with its
-iteration state. The handle sends the query only once. Call C<< $h->clear >>
-to send it again. If you call C<one()> or C<only()> before any other read, they
-send a short query that asks for one or two rows. If you then read all the
-results, the handle sends the full query.
+A handle is a query. Each method that changes the query, such as C<where()> or
+C<limit()>, returns a new handle and leaves the original unchanged.
 
 =head3 A SIMPLE FETCH AND ITERATE
 
@@ -503,6 +588,37 @@ results, the handle sends the full query.
     while (my $post = $posts->next) {
         my $views = $post->field('views');
     }
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The first read sends the query, and the handle keeps the rows. In this example, C<next()> returns the rows that C<all()> fetched. Call C<clear()> to send the query again.
+
+=item 2.
+
+The handle also keeps the position of C<next()>. For a separate position, call C<iter()>.
+
+=item 3.
+
+If you call C<one()> or C<only()> first, the query fetches at most one or two rows. If you then read every row, the handle sends the full query.
+
+=back
+
+=head3 CONDITIONS
+
+    my $posts = $orm->handle('posts');
+    my $users = $orm->handle('users');
+
+    my @some   = $posts->where({views => {'>=' => 10, '<' => 100}})->all;    # both conditions
+    my @perl   = $posts->where({title => {-like => 'Perl%'}})->all;
+    my @listed = $posts->where({id => [1, 2, 3]})->all;                      # IN (...)
+    my @mailed = $users->where({email => {'!=' => undef}})->all;             # IS NOT NULL
+    my @either = $posts->where([{status => 'draft'}, {views => 0}])->all;    # an arrayref is OR
+
+For more details see C<where()> in L<DBIx::QuickORM::Handle>.
 
 =head3 BULK UPDATE
 
@@ -541,147 +657,14 @@ For more details see L<DBIx::QuickORM::Manual::Joins>.
 For more details see L<DBIx::QuickORM::Manual::Aggregates>, and
 L<DBIx::QuickORM::Handle> for every handle method.
 
-=head2 TEMP TABLES AND VIEWS
+=head2 TEMPORARY TABLES AND BACKGROUND QUERIES
 
-=head3 TEMP TABLE
+C<temp_table()> and C<temp_view()> make a temporary table or view, from field
+definitions or from the result of a query. See
+L<DBIx::QuickORM::Manual::TempTables>.
 
-    use DBIx::QuickORM::DSL ':temp';
-
-    my $scores = $orm->temp_table(sub {
-        column user_id => sub { db_type 'integer'; primary_key };
-        column score   => sub { db_type 'integer'; not_null };
-    });
-
-    $scores->handle->insert({user_id => $id, score => 10});
-
-Or using a hashref:
-
-    my $points = $orm->temp_table({
-        user_id => {db_type => 'integer', primary_key => 1},
-        score   => {db_type => 'integer', not_null    => 1},
-    });
-
-    $points->handle->insert({user_id => $id, score => 10});
-
-=head3 POPULATED TEMP TABLE
-
-    my $popular = $orm->temp_table(pk => ['id'], $orm->handle('posts')->where({views => {'>' => 100}}));
-
-    my @titles = map { $_->field('title') } $popular->handle->all;
-
-=head3 TEMP VIEW
-
-    my $drafts = $orm->temp_view(pk => ['id'], $orm->handle('posts')->where({status => 'draft'}));
-
-    my $count = $drafts->handle->count;
-
-Or from the handle:
-
-    my $published = $orm->handle('posts')->where({status => 'published'})->temp_view(pk => ['id']);
-
-    my $total = $published->handle->count;
-
-B<NOTES:>
-
-=over 4
-
-=item 1.
-
-A temporary view lasts until you drop it, until the transaction that made it rolls back, or until the connection ends.
-
-=item 2.
-
-MySQL and MariaDB have no temporary views.
-
-=back
-
-For more details see L<DBIx::QuickORM::Manual::TempTables>.
-
-=head2 ASYNC AND RELATED
-
-=head3 ASYNC
-
-    my $it = $orm->handle('posts')->async->iter;    # sends the query, returns at once
-
-    do_other_work() until $it->ready;
-
-    my @posts = $it->all;    # waits for the rows when they are not there yet
-
-C<maybe_async()> is async where the database supports it, and an ordinary query
-where it does not. The calls are the same either way:
-
-    my $it = $orm->handle('posts')->maybe_async->iter;
-
-    do_other_work() until $it->ready;    # true at once when it ran as an ordinary query
-
-    my @posts = $it->all;
-
-B<NOTES:>
-
-=over 4
-
-=item 1.
-
-An async query runs on the ORM's connection. If you run another query on that connection before reading the async rows, that query croaks.
-
-=item 2.
-
-C<async()> currently works on PostgreSQL, MySQL, and MariaDB. Other dialects may add support later.
-
-=back
-
-=head3 ASIDE
-
-    my $it    = $orm->handle('users')->aside->iter;    # on a second connection
-    my $count = $orm->handle('posts')->count;          # the ORM's connection is free
-    my @users = $it->all;
-
-B<NOTES:>
-
-=over 4
-
-=item 1.
-
-C<aside()> opens a second connection, so it cannot read a temporary table or view.
-
-=item 2.
-
-C<aside()> currently works on PostgreSQL, MySQL, and MariaDB, and not when the ORM was given a C<dbh>. Other dialects may add support later.
-
-=item 3.
-
-Croaks if started or read inside a transaction.
-
-=back
-
-=head3 FORKED
-
-    my $it    = $orm->handle('users')->forked->iter;    # in a child process
-    my @users = $it->all;
-
-B<NOTES:>
-
-=over 4
-
-=item 1.
-
-The child runs the query on a new connection of its own.
-
-=item 2.
-
-C<forked()> does not work on DuckDB or an in-memory SQLite database, or when the ORM was given a C<dbh>.
-
-=item 3.
-
-A forked query cannot read a temporary table or view.
-
-=item 4.
-
-Croaks if started or read inside a transaction.
-
-=back
-
-For more details see L<DBIx::QuickORM::Manual::Background>.
+C<async()>, C<aside()>, and C<forked()> on a handle run its query while your
+program does other work. See L<DBIx::QuickORM::Manual::Background>.
 
 =head1 MANUALS
 
@@ -790,9 +773,17 @@ takes over. See L</EXISTING DBH>.
 
 =head2 db_map => $map
 
-Optional. A L<DBIx::QuickORM::Map>, or its data, used instead of a scan. Its
-fields keep the types they have. A field with no type gets the type its table
-class declares, even if the ORM that made the map removed the type with undef.
+Optional. A L<DBIx::QuickORM::Map>, or the hashref returned by C<dump()> on a
+map, to use instead of scanning the database. If you write the hashref
+yourself, see L<DBIx::QuickORM::Map/TABLE RECORDS> for its keys.
+
+Each field keeps the type it has in the map, unless you change it with
+C<types>, or with C<type> in the C<table> sub of an ORM class. A field with no
+type in the map gets the type that its column has in the C<schema> block of
+that class.
+
+If you also pass C<autotype> or C<append_autotype>, the ORM ignores the types in
+the map, and sets the types as it does after a scan.
 
 =head2 rescan => $bool
 
@@ -813,7 +804,11 @@ Optional. Set a field's type, or remove it with undef.
 
 =head2 type_options => {$type => \%hints}
 
-Optional. Settings for a type, applied to every field of that type. Only C<format> and C<generate> are accepted.
+Optional. Hints for every field of a type. The hint C<format> is a sub that
+changes the text sent to the database
+(L<DBIx::QuickORM::Manual::ScanOverrides/type_options>). The hint C<generate>
+controls when the type generates a primary key
+(L<DBIx::QuickORM::Manual::Keys/GENERATED KEYS>). No other hint is accepted.
 
 =head2 column_types => {$name => $db_type}
 
@@ -871,7 +866,9 @@ Optional. The session time zone, C<UTC> by default. Alias: C<tz>.
 
 =head2 datetime_parsers => \@parsers
 
-Optional. More parsers for date and time text.
+Optional. More parsers for date and time text. The C<DateTime> type tries them
+when its own parsers cannot read the text. Each is a class or object with a
+C<parse_datetime()> method, or a code reference.
 
 =head2 fks => {$table => {$other_table => [\%link, ...]}}
 
@@ -907,9 +904,15 @@ Optional. Leave fields of these types out of default selects.
 Optional. The row class for tables that have no row class set. The default is
 L<DBIx::QuickORM::Row>. Pass undef to get hashrefs.
 
+These hashrefs are the row cache's own, so never change them. If you change a
+value, later reads such as C<find()> can return the changed value. For hashrefs
+that you may change, call C<data_only()> on the handle, or pass
+C<< data => 1 >> to a method such as C<find()>.
+
 =head2 row_classes => {$table => $class}
 
-Optional. Row classes for single tables. Pass undef for hashrefs.
+Optional. Row classes for single tables. Pass undef to get hashrefs for a
+table. They are the row cache's own, so never change them.
 
 =head2 row_namespace => $namespace
 
@@ -952,7 +955,7 @@ The default is C<Identity>, the safest. See L<DBIx::QuickORM::LookupTable>.
 
 =head2 retain_cache => $bool
 
-Optional. When true, every cached row is kept in memory until you call C<clear_cache()>, so repeated C<find()> calls for the same row send no query. A row is also removed when it is deleted, when a bulk write changes its table, or when a transaction that read or wrote it rolls back. The default is false, which keeps a row cached only while your code holds it. See L<DBIx::QuickORM::Manual::Caching/HOW LONG ROWS STAY IN CACHE>.
+Optional. When true, every cached row is kept in memory until you call C<clear_cache()>, so repeated C<find()> calls for the same row send no query. A row is also removed when it is deleted, when a bulk write changes its table, or when a transaction that read or wrote it rolls back. The default is false, which keeps a row cached only while your code holds it. Croaks with a C<lookup> class that has no cache, such as C<Scoped> or C<Unchecked>. See L<DBIx::QuickORM::Manual::Caching/HOW LONG ROWS STAY IN CACHE>.
 
 =head2 enforce_canon => $bool
 
@@ -1001,17 +1004,21 @@ Optional. Record which call made a row stop being canonical.
 
 Optional. The isolation level of outermost transactions, and of the session
 for statements outside them. The default is C<'read committed'>, or
-C<'server'> on SQLite, DuckDB, and Exasol. C<'server'> leaves the
-session's level alone. See L<DBIx::QuickORM::Manual::Transactions/ISOLATION>.
+C<'server'> on SQLite, DuckDB, Exasol, and the Generic dialect. C<'server'>
+leaves the session's level alone. See
+L<DBIx::QuickORM::Manual::Transactions/ISOLATION>.
 
 =head2 ping_after => $seconds
 
-Optional, off by default, and not allowed with C<dbh>. Ping a connection idle
-this many whole seconds before its next query, and connect again if the ping
-fails. With 0 it pings before every query. If a query fails, the next query
-outside a transaction pings.
+Optional, and off by default. Lets a long-running process recover from a lost
+connection. If the connection has been idle for this many whole seconds, the
+ORM pings it before the next query, and connects again if the ping fails. With
+0 it pings before every query. After a query fails, the next query pings too.
+The ORM never pings inside a transaction, or while an async query is pending.
+See L<DBIx::QuickORM::Manual::Background/LOST CONNECTIONS>.
 
-On DuckDB or an in-memory SQLite database, C<connection()> croaks if the ping
+Croaks if given together with C<dbh>, since the ORM cannot connect again. On
+DuckDB or an in-memory SQLite database, C<connection()> croaks if the ping
 fails, since the database cannot be opened again.
 
 =head2 dialect => $class_or_object
@@ -1026,9 +1033,11 @@ Optional. A L<DBIx::QuickORM::Role::SQLBuilder> class or object.
 =head2 where_builders => \@builders
 
 Optional. L<DBIx::QuickORM::Role::WhereBuilder> classes or objects, tried in
-order.
+order. The default is L<DBIx::QuickORM::WhereBuilder::RawSQL>,
+L<DBIx::QuickORM::WhereBuilder::Simple>, then
+L<DBIx::QuickORM::WhereBuilder::SQLAbstract>.
 
-=head2 arrays_as => 'in'
+=head2 arrays_as => 'in' | 'or'
 
 Optional. Controls how C<where()> writes an arrayref of values under a field.
 With C<'in'> it is written as C<IN (...)>. With C<'or'> it is written as
@@ -1094,7 +1103,19 @@ A node with C<connect> uses none of the shared keys. C<new()> croaks if such a n
 
 =item 3.
 
-C<new()> croaks if a node has no role, has both C<primary> and C<fallback>, or shares its C<primary> or C<fallback> number with another node. It also croaks on a missing, repeated, or unknown name, and on an unknown key. A name cannot be C<first>, C<any>, or C<rr>.
+C<new()> croaks in these cases:
+
+=over 4
+
+=item * A node has no role, or has both C<primary> and C<fallback>.
+
+=item * Two nodes have the same name, the same C<primary> number, or the same C<fallback> number.
+
+=item * A node has no name, or its name is C<first>, C<any>, or C<rr>.
+
+=item * A node or the shared hashref has an unknown key.
+
+=back
 
 =item 4.
 
@@ -1102,7 +1123,7 @@ C<new()> opens the main connection, and croaks if no primary or fallback node co
 
 =item 5.
 
-A node is skipped only when its connect fails or a connect sub returns nothing. If a node connects but the ORM's session setup fails on it, such as a time zone the server rejects, the ORM croaks without trying the next node, since the same setting would fail there too. A replica that cannot give a handle is marked down, and a strategy falls back with a warning, while a single named replica croaks. A replica whose session setup fails croaks.
+A node is skipped only if its connection fails, or if its C<connect> sub returns nothing. If a node connects but the ORM cannot set up the session there, such as when the server rejects the time zone, the ORM croaks. It does not try the next node, since the same setting would fail there too. For replicas, see L<DBIx::QuickORM::Manual::Replicas/WHEN A REPLICA IS DOWN>.
 
 =item 6.
 
@@ -1205,11 +1226,11 @@ Created classes are shared by every ORM in the process.
 L<DBIx::QuickORM::Manual::RowClasses/"GENERATED CLASSES AND ACCESSORS">
 describes the accessors.
 
-A created class gets accessors when its parent class turns them on with
-C<qorm_accessors()> (the L<DBIx::QuickORM::DSL/accessors> keyword defines it),
-even with C<< accessors => 0 >> in C<generate_row_classes>.
-C<< accessors => 1 >> gives accessors to every created class, and
-C<< accessors => 0 >> never removes a parent's.
+Pass C<< accessors => 1 >> in C<generate_row_classes> to give every created
+class accessors. A created class also gets them, even with
+C<< accessors => 0 >>, if its parent class turns them on. A parent does that with
+the C<accessors> keyword of L<DBIx::QuickORM::DSL>, or with a
+C<qorm_accessors()> method that returns true.
 
 =head2 ORMS THAT SHARE A NAMESPACE
 
@@ -1221,12 +1242,15 @@ For example, to copy data from an old schema to a new one:
     my $old = My::App->new(credentials => \%old, generate_row_classes => {namespace => 'My::Old::Row', accessors => 1});
     my $new = My::App->new(credentials => \%new, generate_row_classes => {namespace => 'My::New::Row', accessors => 1});
 
-Each created class keeps the parent and C<accessors> value it was created
-with. A later ORM that shares the namespace but needs another parent or
-C<accessors> value croaks. An online ORM croaks when it first connects, and an
-offline ORM when it is built. The parent differs when the ORM has a different
-C<row_class> option, or when it sets a different row class for a table whose
-class is generated. Give such an ORM a namespace of its own.
+Each created class keeps the parent and the C<accessors> value it was created
+with. C<new()> croaks if a later ORM uses the same namespace with another parent
+or another C<accessors> value. With C<< connect_to => undef >>, the first
+C<connect()> croaks instead. C<offline()> on an ORM class croaks too
+(L<DBIx::QuickORM::Manual::SchemaBuilding/OFFLINE ORMS>).
+
+The parent differs if the later ORM sets another C<row_class>, or another row
+class for a table whose class is generated. Give that ORM a namespace of its
+own.
 
 =cut
 
@@ -1235,12 +1259,21 @@ my @DEFAULT_WHERE_BUILDERS = map { "DBIx::QuickORM::WhereBuilder::$_" } qw/RawSQ
 
 sub new {
     my $class = shift;
-    my $self  = bless(@_ == 1 && ref($_[0]) eq 'HASH' ? {%{$_[0]}} : {@_}, $class);
+    my $self  = bless($class->_new_args(@_), $class);
     my $frame = delete($self->{caller}) // [caller];
 
     eval { $self->init; 1 } or rethrow_at($frame, "$class->new()", $@);
 
     return $self;
+}
+
+# Returns the arguments of new() in a new hashref.
+sub _new_args {
+    my $class = shift;
+    return {%{$_[0]}} if @_ == 1 && ref($_[0]) eq 'HASH';
+
+    croak "new() takes name => value pairs or one hashref, such as new(dbh => \$dbh)" if @_ % 2;
+    return {@_};
 }
 
 sub init {
@@ -1249,8 +1282,9 @@ sub init {
     my @unknown = sort grep { !$ARGS{$_} } keys %$self;
     croak "Unknown argument(s) to new(): " . join(', ' => @unknown) if @unknown;
 
-    # clone() builds a new ORM from these. A 'dbh' is not kept, so the ORM does not hold the handle open.
-    # Delete the scan key before saving the arguments, so a clone of a clone gets only the key passed by clone().
+    # Keep the arguments, so that clone() can build another ORM from them. With a 'dbh' they are not kept, since they
+    # would hold the handle open. The scan key tells a clone which cached scan to reuse. clone() passes it on each call,
+    # so it is removed before the arguments are kept.
     my $scan_key = delete $self->{_scan_key};
     $self->{+ARGS}     = {%$self} unless exists $self->{dbh};
     $self->{+SCAN_KEY} = $scan_key;
@@ -1268,14 +1302,15 @@ sub init {
     else { $self->_setup_pool }
     $self->_pin($to) if defined $to;
     $self->{+SQL_BUILDER} = $self->_build_sql_builder;
-    croak "'ping_after' connects again when a ping fails, which an ORM given a 'dbh' cannot do" if defined($self->{+PING_AFTER}) && !$offline && !$self->{+_CAN_CONNECT};
+    croak "'ping_after' connects again when a ping fails, which an ORM given a 'dbh' cannot do. Build the ORM with 'connect' or 'credentials' instead" if defined($self->{+PING_AFTER}) && !$offline && !$self->{+_CAN_CONNECT};
 
     $self->{+WHERE_BUILDERS} = $self->_where_builders("'where_builders'", $self->{+WHERE_BUILDERS} // [@DEFAULT_WHERE_BUILDERS]);
 
     $self->{+ROW_CLASS} = 'DBIx::QuickORM::Row' unless exists $self->{+ROW_CLASS};
     $self->{+ARRAYS_AS} //= 'in';
 
-    # read_back: -default stays on the ORM and goes to each connection. The tables' values go into the map.
+    # The '-default' mode of read_back stays on the ORM, which passes it to each new connection. The modes of single
+    # tables go into the database map.
     my $read_back = exists($self->{+READ_BACK}) ? $self->{+READ_BACK} : 'compat';
     my %tables    = ('-default' => 'compat', ref($read_back) eq 'HASH' ? %$read_back : ('-default' => $read_back));
     for my $value (values %tables) {
@@ -1288,15 +1323,16 @@ sub init {
     my %settings = map { exists($self->{$_}) ? ($_ => delete $self->{$_}) : () } qw/retain_cache enforce_canon isolation time_zone datetime_parsers dialect/;
     $settings{lookup_class} = $self->_lookup_class(delete $self->{lookup}) if exists $self->{lookup};
     my $given = delete $self->{db_map};
-    # kept here too, so a call checks it without reaching the Connection
-    $self->{+DEBUG} = $self->{+DEBUG} ? $self->_build_debug : undef;
+    # The ORM keeps the debug object too, so that its methods can check it without going through the Connection.
+    require DBIx::QuickORM::Debug if $self->{+DEBUG};
+    $self->{+DEBUG} = $self->{+DEBUG} ? DBIx::QuickORM::Debug->new : undef;
     my $rescan = delete $self->{rescan};
     if ($offline) {
         require DBIx::QuickORM::Connection::Offline;
         # An offline ORM has nothing to ping.
         delete $self->{+PING_AFTER};
         # _setup_map() below changes the map, so set up a copy and leave the given map unchanged for clone().
-        my $conn = $self->{+CONNECTION} = DBIx::QuickORM::Connection::Offline->new(%settings, %$offline, db_map => $offline->{db_map}->clone, debug => $self->{+DEBUG});
+        my $conn = $self->{+CONNECTION} = DBIx::QuickORM::Connection::Offline->new(%settings, %$offline, db_map => $offline->{db_map}->clone, debug => $self->{+DEBUG}, elective => $self->{+ELECTIVE});
         $self->_setup_map($conn->db_map, 0, $internal);
         $self->{+FINISHED_MAP} = $conn->db_map->shallow_copy;
         delete($self->{_check_map})->($conn->db_map) if $self->{_check_map};
@@ -1313,8 +1349,9 @@ sub _first_connect {
     my $given   = $pending->{given};
     my $rescan  = $pending->{rescan};
 
-    my $dbh = $self->_first_main_dbh;
-    # Once the build succeeds it is done, so a retry after a later failure does not build again. It still scans again.
+    my $dbh = $self->_main_dbh;
+    # If a later step of the first connect fails, the next attempt must not build the schema again. So a build that
+    # succeeds is deleted from $pending, and the next attempt only scans.
     if (my $build = $pending->{build}) {
         $build->($dbh, $self, $pending->{settings});
         delete $pending->{build};
@@ -1323,7 +1360,7 @@ sub _first_connect {
     # A clone looks up its original's scan in the scan cache (scan_from), so it does not scan while that scan is
     # cached.
     my $map  = defined($given) ? $self->_copy_map($given) : undef;
-    my $conn = $self->{+CONNECTION} = $self->_on_node($self->{+MAIN_NODE}, sub { $self->_connect(%{$pending->{settings}}, debug => $self->{+DEBUG}, db_map => $map, rescan => $rescan, scan_from => $self->{+SCAN_KEY}, dbh => $dbh) });
+    my $conn = $self->{+CONNECTION} = $self->_connect($self, $self->{+MAIN_NODE}, %{$pending->{settings}}, debug => $self->{+DEBUG}, db_map => $map, rescan => $rescan, scan_from => $self->{+SCAN_KEY}, dbh => $dbh);
 
     # If the map setup fails, the ORM is left not connected, so a later connect() runs all of this again.
     my $ok = eval {
@@ -1350,6 +1387,34 @@ sub _first_connect {
 
 =head1 ATTRIBUTES AND METHODS
 
+The methods are in these groups:
+
+=over 4
+
+=item * L</The connection> - C<connection()>, C<disconnect()>, C<reconnect()>, C<connect()>, C<clone()>, C<ensure_connected()>, C<ping_after()>, C<connected_to()>, C<node_roles()>
+
+=item * L</Settings> - C<db_map()>, C<supports_returning()>, C<set_enforce_canon()>, C<set_datetime_parsers()>, and accessors such as C<enforce_canon()> and C<time_zone()>
+
+=item * L</The row cache> - C<is_canon()>, C<clear_cache()>, C<canon_status()>
+
+=item * L</CRUD operations> - C<insert()>, C<insert_many()>, C<upsert()>, C<upsert_many()>, C<update_row()>, C<cas_update()>, C<delete_row()>, C<refresh_row()>, C<find()>, C<find_or_insert()>, C<vivify()>
+
+=item * L</Following foreign keys> - C<follow_fk()>, C<insert_fk()>, C<insert_many_fk()>
+
+=item * L</Handles and SQL> - C<handle()>, C<do()>
+
+=item * L</Opening a transaction> - C<txn()>
+
+=item * L</Making temporary tables and views> - C<temp_table()>, C<temp_view()>, C<temp_tables()>, C<temp()>
+
+=item * L</Loading types and row classes> - C<require_type()>, C<load_row_class()>
+
+=item * L</Arguments given to new()> - accessors such as C<types()>, C<fks()>, and C<row_class()>
+
+=back
+
+=head2 The connection
+
 =over 4
 
 =item $conn = $orm->connection
@@ -1366,17 +1431,7 @@ In a forked child it croaks if the ORM was given a C<dbh>, or on DuckDB or an in
 
 =item 2.
 
-If you passed C<ping_after> to C<new()>, C<connection()> pings the connection first in these cases, and connects again if the ping fails:
-
-=over 4
-
-=item * The connection has been idle for C<ping_after> seconds. With C<< ping_after => 0 >> it pings every time.
-
-=item * The last query failed, however little time has passed. A busy process then recovers from a lost connection.
-
-=back
-
-It never pings inside a transaction or while an async query is pending.
+If you passed C<ping_after> to C<new()>, C<connection()> may ping the connection first, and connects again if the ping fails. See C<ping_after> under L</CONSTRUCTION> for when it pings.
 
 =back
 
@@ -1393,14 +1448,13 @@ sub connection {
     return $self->_slot_connection($self);
 }
 
-# A slot is a hash with the keys 'connection' (the Connection), 'last_used' (its last use), and 'connector' (what opens
-# it). The ORM itself is the slot of its main connection, and each replica node is the slot of its replica connection.
-# Returns the slot's Connection, and first opens a new one after a fork, a failed ping, or a close. A new main
-# connection goes to the pinned node if there is a pin (see reconnect($name)), and otherwise to the first primary or
-# fallback node that connects.
+# A slot is a hash with the keys 'connection' (the Connection) and 'last_used' (its last use). The ORM itself is the
+# slot of its main connection, and each replica node is the slot of its replica connection. Returns the slot's
+# Connection, and first opens a new one after a fork, a failed ping, or a close. A new main connection goes to a node
+# chosen by _main_dbh(). For a replica that cannot connect, this returns (undef, $error).
 sub _slot_connection {
     my $self = shift;
-    my ($slot, $soft) = @_;
+    my ($slot) = @_;
 
     my $main = $slot == $self;
     my $conn = $slot->{+CONNECTION};
@@ -1422,13 +1476,13 @@ sub _slot_connection {
         croak "This ORM's database cannot be opened by a second connection (an in-memory SQLite database, or DuckDB), so a forked child cannot reconnect" unless $shared;
     }
 
-    $self->{+DEBUG}->note_clear if $main && $self->{+DEBUG};    # the new lookup table holds nothing
-    return $self->_connect_main if $main;
+    croak "This ORM has not connected yet (it was built with connect_to => undef, or by clone()). Call connect() or connect(\$name) first" if $self->{+PENDING};
 
-    my ($new, $err) = $self->_connect_like($self->{+CONNECTION}, connector => $slot->{+CONNECTOR}, slot => $slot, soft => $soft, node => $slot);
-    return (undef, $err) unless $new;
-    $slot->{+CONNECTION} = $new;
-    $slot->{+LAST_USED}  = time;
+    $self->{+DEBUG}->note_clear if $main && $self->{+DEBUG};    # the new lookup table holds nothing
+    my ($dbh, $err) = $main ? $self->_main_dbh : $self->_node_dbh($slot);
+    return (undef, $err) unless defined $dbh;
+    my $new = $self->_connect_like($self->{+CONNECTION}, dbh => $dbh, $main ? () : (node => $slot));
+    @{$slot}{+CONNECTION, +LAST_USED} = ($new, time);
     return $new;
 }
 
@@ -1450,7 +1504,7 @@ B<NOTES:>
 
 =item 1.
 
-Open transactions are rolled back and end. Committing one of them croaks, and rolling one back does nothing. If this ends the transaction of a C<txn()> block, the block croaks when it returns, because the rest of the block ran outside any transaction.
+Open transactions are rolled back and end, even if the database refuses the rollback. Committing one of them croaks, and rolling one back does nothing. If this ends the transaction of a C<txn()> block, the block croaks when it returns, because the rest of the block ran outside any transaction.
 
 =item 2.
 
@@ -1462,7 +1516,7 @@ Temporary tables and views end with the connection. A pending async query is can
 
 =item 4.
 
-Croaks if the ORM was given a C<dbh>, is offline, or uses DuckDB or an in-memory SQLite database, since it could not connect again. C<disconnect()> works whatever state a transaction is in. If the database refuses the rollback, the transaction still ends.
+Croaks if the ORM was given a C<dbh>, is offline, or uses DuckDB or an in-memory SQLite database, since it could not connect again.
 
 =item 5.
 
@@ -1470,7 +1524,7 @@ C<disconnect()> also closes every replica's connection. A replica skipped after 
 
 =item 6.
 
-With C<pool>, the next main connection goes to the first primary or fallback node that connects, trying the primaries in number order, then the fallbacks. An ORM pinned to a node connects only to that node (see C<reconnect($name)>).
+With C<pool>, the next main connection may go to another node. See L<DBIx::QuickORM::Manual::Failover/WHEN THE ORM SWITCHES>.
 
 =back
 
@@ -1566,15 +1620,9 @@ The copy never builds the schema. When the original was given C<build_schema> an
 
 =item 5.
 
-Croaks on an ORM given a C<dbh>, since the copy would share the handle.
+Croaks if the ORM was given a C<dbh>, since the copy would share the handle. Also croaks if the main connection is open to a database that allows no second connection, such as DuckDB or an in-memory SQLite database.
 
 =item 6.
-
-Croaks when the original's main connection is open to a database that does
-not allow a second connection, such as DuckDB or an in-memory SQLite database. If the
-original has not connected yet, C<clone()> does not check.
-
-=item 7.
 
 A copy of an offline ORM is offline too.
 
@@ -1606,7 +1654,7 @@ Croaks if no primary or fallback node connects. If the main connection's ping fa
 
 =item 2.
 
-Croaks if a node connects but the ORM's session setup fails on it, whether that node is for the main connection or a replica. If the main node fails its session setup, no replica is checked. If a replica fails, the replicas after it in C<pool> are not checked.
+Croaks if a node connects but the ORM cannot set up the session there, such as when the server rejects the time zone. The main connection is checked first, then the replicas in C<pool> order. If the setup fails on a node, the nodes after it are not checked.
 
 =item 3.
 
@@ -1663,7 +1711,7 @@ sub clone {
     if (my @bad = sort grep { !$CLONE_ARGS{$_} } keys %over) {
         croak "clone() takes only 'connect_to' and 'rescan', not " . join(', ' => map { "'$_'" } @bad) . ". Build an ORM with other settings with new()";
     }
-    my $args    = $self->{+ARGS} or croak "An ORM given a 'dbh' cannot be cloned, since the clone would share the handle";
+    my $args    = $self->{+ARGS} or croak "An ORM given a 'dbh' cannot be cloned, since the clone would share the handle. Build the ORM with 'connect' or 'credentials' instead";
     my $conn    = $self->{+CONNECTION};
     my $offline = $conn && $conn->isa('DBIx::QuickORM::Connection::Offline');
     croak "This ORM's database cannot be opened by a second connection (an in-memory SQLite database, or DuckDB), so clone() cannot be used"
@@ -1680,8 +1728,8 @@ sub _pin {
     my $self = shift;
     return delete $self->{+PINNED} unless @_;
     my ($name) = @_;
-    croak "A node name is required, got undef" unless defined $name;
-    croak "No node is named '$name'"           unless ($self->{+NODES} // {})->{$name};
+    croak "A node name is required, got undef"            unless defined $name;
+    croak "No node is named '$name'" . $self->_node_names unless ($self->{+NODES} // {})->{$name};
     $self->{+PINNED} = $name;
 }
 
@@ -1705,9 +1753,13 @@ sub ensure_connected {
 
     my @down;
     for my $replica (@{$self->{+REPLICAS} // []}) {
-        my $err = $self->_ensure_replica($replica) // next;
-        $replica->{down_until} = time + REPLICA_DOWN_SECONDS();
-        push @down => {replica => $replica->{name}, error => $err};
+        my $open = $replica->{+CONNECTION};
+        if ($open && $open->pid == $$) {
+            next if $open->_in_use || $open->_ping;
+            $open->_close('the ping in ensure_connected() failed');
+        }
+        my ($new, $err) = $self->_use_replica($replica);
+        push @down => {replica => $replica->{name}, error => $err} unless $new;
     }
     return @down;
 }
@@ -1751,11 +1803,20 @@ sub node_roles {
     my $self   = shift;
     my ($name) = @_;
     my $node   = defined($name) ? ($self->{+NODES} // {})->{$name} : undef;
-    croak "No node is named '" . ($name // 'undef') . "'" unless $node;
+    croak "No node is named '" . ($name // 'undef') . "'" . $self->_node_names unless $node;
     return {map { $node->{$_} ? ($_ => $node->{$_}) : () } qw/primary fallback replica/};
 }
 
+# Returns the names of the nodes, as text for an error about an unknown name.
+sub _node_names {
+    my $self  = shift;
+    my @names = sort keys %{$self->{+NODES} // {}};
+    return @names ? ". The nodes: " . join(', ' => @names) : '';
+}
+
 =pod
+
+=head2 Settings
 
 =over 4
 
@@ -1777,11 +1838,11 @@ Returns true if cached rows are kept even when your code no longer holds them.
 
 =item $bool = $orm->enforce_canon
 
-Returns true if writing row data that is not canonical croaks outside a transaction. Inside a transaction, writing that row data croaks unless you pass C<< enforce_canon => 0 >> to the write.
+Returns true if writes outside a transaction croak for row data that is not canonical. Inside a transaction they always croak for it, unless you pass C<< enforce_canon => 0 >> to the write.
 
 =item $orm->set_enforce_canon($bool)
 
-Sets whether writing row data that is not canonical croaks outside a transaction.
+Sets whether writes outside a transaction croak for row data that is not canonical.
 
 =item $debug = $orm->debug
 
@@ -1872,11 +1933,12 @@ sub datetime_parsers { $_[0]->connection->datetime_parsers }
 
 sub set_datetime_parsers {
     my $self  = shift;
-    my $frame = [caller];
-    eval { $self->connection->set_datetime_parsers(@_); 1 } or rethrow_at($frame, 'set_datetime_parsers()', $@);
+    eval { $self->connection->set_datetime_parsers(@_); 1 } or rethrow_at([caller], 'set_datetime_parsers()', $@);
 }
 
 =pod
+
+=head2 The row cache
 
 =over 4
 
@@ -1946,18 +2008,22 @@ B<NOTES:>
 
 C<clear_cache()> does not change the rows kept by a handle that already ran its query. Call C<clear()> on the handle to run the query again.
 
-=back
+=item 2.
+
+Croaks if the table is not in the database map.
 
 =back
 
-=head2 canon_status
+=back
+
+=head3 canon_status
 
 =over 4
 
 =item $status = $orm->canon_status($table, $row_or_data)
 
-Returns undef while the row data is canonical. Otherwise it returns a hashref.
-Its C<cause> key holds the reason, one of the values in the notes.
+Returns undef while the row data is canonical. Otherwise it returns a hashref
+with the reason in its C<cause> key.
 
 B<Arguments:>
 
@@ -1978,43 +2044,33 @@ $row_or_data - Required: A row object, or row data (a hashref).
 
     my $why = $orm->canon_status(users => $one);    # {cause => 'replaced', ...}
 
+The C<cause> key holds one of these values:
+
+=over 4
+
+=item * C<replaced> - Another copy of the row became canonical, through a write, a key change, or a read that found other values or fetched fewer fields. Without C<debug>, this is also the cause for a row that was read without the row cache while another copy is canonical.
+
+=item * C<not_cached> - The row was read without the row cache or before a reconnect or a fork, or the row cache was cleared. C<update()> and C<delete()> on a handle also clear the rows of their table. Without C<debug>, this is also the cause when another copy became canonical and is gone now. Your code no longer holds that copy, or its transaction rolled back.
+
+=item * C<cache_cleared> - You cleared this row with C<< clear_cache($table => $pk) >>, or a delete of this row was rolled back. Without C<debug>, the cause is C<not_cached>.
+
+=item * C<txn> - The row data was read before the open transaction began.
+
+=item * C<deleted> - The row was deleted, or a read found that it no longer exists.
+
+=item * C<key_lost> - The primary key is unknown. You set the key with C<sql()> and the database could not return it, an insert stored the key as C<NULL>, or an insert reported no row. After an insert that reported no row, the row may or may not be in the database.
+
+=item * C<not_in_db> - The row data came from C<vivify()>, or its insert was rolled back.
+
+=item * C<rolled_back> - The row data was read or written in a transaction or savepoint that rolled back, or whose outcome is unknown.
+
+=back
+
 B<NOTES:>
 
 =over 4
 
 =item 1.
-
-C<replaced> - Another copy took its place: a read of changed data or of fewer fields, a write, or a key change.
-
-=item 2.
-
-C<cache_cleared> - The cached copy of this one row was cleared, with C<< clear_cache($table => $pk) >>.
-
-=item 3.
-
-C<txn> - The row data was read before the open transaction began.
-
-=item 4.
-
-C<deleted> - The row was deleted, or a read found that it no longer exists.
-
-=item 5.
-
-C<key_lost> - The primary key is unknown. You set the key with C<sql()> and the database could not return it, an insert stored the key as C<NULL>, or an insert reported no row. After an insert that reported no row, the row may or may not be in the database.
-
-=item 6.
-
-C<not_in_db> - The row data came from C<vivify()>, or its insert was rolled back.
-
-=item 7.
-
-C<not_cached> - The row is not in the cache. It was read with the cache skipped, it was rolled back, or its table or the whole cache was cleared.
-
-=item 8.
-
-C<rolled_back> - The row data was read or written in a transaction that rolled back, or whose outcome is unknown.
-
-=item 9.
 
 With debug enabled, the hashref also reports the problematic call when it is known. The C<by> key holds it for C<deleted>, C<key_lost>, C<replaced> and C<cache_cleared>, and the C<last_clear> key holds it for C<not_cached>.
 
@@ -2032,10 +2088,9 @@ sub canon_status { my $self = shift; $self->connection->canon_status(@_) }
 sub clear_cache {
     my $self = shift;
     my ($table, @pk) = @_;
-    my $conn   = $self->connection;
+    my $conn = $self->connection;
+    croak "The table '$table' is not in the database map" . $self->_absent_note($table) if defined($table) && !$conn->db_map->table_ref($table);
     my $lookup = $conn->lookup;
-    my $debug  = $self->{+DEBUG};
-    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
     return $lookup->forget(@_) unless @pk;
     return $lookup->forget($table, $conn->_plain($conn->_pk_values($table, $pk[0])));
 }
@@ -2057,63 +2112,51 @@ sub clear_cache {
     $orm->insert(users => {name => 'Lee', prefs => raw('{"theme":"dark"}')});          # sent as given
     $orm->insert(users => {name => 'Mo',  prefs => '{"theme":"dark"}'}, raw => 1);    # sent as given
 
+These methods take the options below: C<insert()>, C<insert_many()>,
+C<upsert()>, C<upsert_many()>, C<update_row()>, C<refresh_row()>, C<find()>,
+C<find_or_insert()>, C<insert_fk()>, and C<insert_many_fk()>.
+
+=over 4
+
+=item * row_class => $class - Optional: Build the row with this class. Pass undef for row data.
+
+=item * data => $bool - Optional: Return row data, a plain hashref, instead of a row. The call then ignores C<row_class>.
+
+=item * canonical => $bool - Optional: With row data, return the row cache's own hash instead of a copy. The write methods accept that hash. Never change it. Croaks if you pass it without C<< data => 1 >> or C<< row_class => undef >>.
+
+=item * raw => $bool - Optional: Send the values as given, without deflating them.
+
+=back
+
 B<NOTES:>
 
 =over 4
 
 =item 1.
 
-These rules hold for C<insert()>, C<insert_many()>, C<upsert()>, C<upsert_many()>, C<update_row()>, C<refresh_row()>, C<find()>, C<find_or_insert()>, C<insert_fk()>, and C<insert_many_fk()>.
+Row data from C<< data => 1 >> or C<< row_class => undef >> is a shallow copy of the row cache's hash, so you may change it. The copy is not canonical, so the write methods croak on it under C<enforce_canon>.
 
 =item 2.
 
-In void context these methods do the work and return nothing. In that case nothing is read back after an insert. The row is still read back after an update and after a single-row C<upsert()>, so a row object written by C<update_row()> or C<< $row->update(...) >> stays current. The exception is an C<upsert()> whose C<update> option sets the primary key with C<sql()>.
+Without C<data> or C<row_class>, the rows use the table's row class. If the table has no row class, they use the default from C<row_class()> on the ORM. If that class is undef, the call returns the row cache's own hashes. Never change them.
 
 =item 3.
 
-With C<< data => 1 >>, they return row data instead of a row, even when C<row_class> is given.
+The values sent are deflated by their field's type. Croaks if given a reference for a field without a type. To override C<raw> for one value, wrap the value in a marker, such as C<raw()> or C<inflated()> (L<DBIx::QuickORM::Value>). Objects with C<qorm_deflate()> deflate themselves, even with C<< raw => 1 >>.
 
 =item 4.
 
-With C<< row_class => $class >>, that call builds its rows with C<$class>. If C<$class> is undef, it returns row data.
+In void context these methods do their work and return nothing. After an insert, nothing is read back. After C<update_row()> or a single-row C<upsert()>, the row is still read back, so the row object that you passed to C<update_row()> stays current. L<DBIx::QuickORM::Manual::ReadBack/VOID INSERTS> lists two exceptions for C<upsert()>.
 
 =item 5.
 
-The row data from C<< data => 1 >> or C<< row_class => undef >> is a shallow copy of the row cache's hash, so you may change it. A copy is not canonical, so the write methods croak on it under C<enforce_canon>.
-
-=item 6.
-
-With C<< canonical => 1 >> as well, they return the row cache's own hash, which the write methods accept. Never change it. Croaks if given C<canonical> without row data.
-
-=item 7.
-
-Without C<data> or C<row_class>, the rows use the table's row class. If the table has no row class, they use the default from C<row_class()> on the ORM. If that class is undef, they return the row cache's own hashes.
-
-=item 8.
-
 If given a row object, C<update_row()> and C<refresh_row()> return that same object, holding the new data.
 
-=item 9.
-
-Row data is a plain hashref. See L<DBIx::QuickORM::Manual::RowData>.
-
-=item 10.
-
-The values sent are deflated by their field's type. Croaks if given a reference for a field without a type.
-
-=item 11.
-
-With C<< raw => 1 >>, every value is sent as given, except objects with C<qorm_deflate()>, which deflate themselves. The markers of L<DBIx::QuickORM::Value> (C<raw()>, C<inflated()>, C<binary()>, C<sql()>) override that for one value.
-
-=item 12.
-
-See L<DBIx::QuickORM::Manual::ReadBack> for how a row gets updated data after a write, and for what stays committed when an error comes after the write.
-
-=item 13.
-
-Single-row operations, and handle reads whose SQL is the same for any values, use C<prepare_cached()>. Behind a pooler in transaction mode, turn off server-side prepares.
-
 =back
+
+For more details see L<DBIx::QuickORM::Manual::RowData>, and
+L<DBIx::QuickORM::Manual::ReadBack> for how a row gets updated data after a
+write, and for what stays committed when an error comes after the write.
 
 =over 4
 
@@ -2141,7 +2184,7 @@ $table - Required: Table name.
 
 =over 4
 
-=item * raw => $bool - Optional: The values are in database form already.
+=item * raw => $bool - Optional: Send the values as given, without deflating them.
 
 =item * data => $bool - Optional: Return a copy of the row data (a hashref), not a row.
 
@@ -2150,6 +2193,8 @@ $table - Required: Table name.
 =item * row_class => $class - Optional: Build the row with this class. Pass undef for the row data.
 
 =item * read_back => $mode - Optional: Controls how the row gets updated data after the write, for this call only. See L<DBIx::QuickORM::Manual::ReadBack>.
+
+=item * void => $bool - Optional: Return nothing. Void context does the same.
 
 =back
 
@@ -2165,10 +2210,6 @@ B<NOTES:>
 
 If you leave out the primary key, the key field's type may generate it. A UUID key gets a version 7 UUID.
 
-=item 2.
-
-It returns undef when no field can be read back, as when a SQLite trigger numbers the only field of a keyless table.
-
 =back
 
 For more details see L<DBIx::QuickORM::Manual::Values>.
@@ -2178,10 +2219,7 @@ For more details see L<DBIx::QuickORM::Manual::Values>.
 =cut
 
 sub insert {
-    my $self  = shift;
-    my $debug = $self->{+DEBUG};
-    # see the caller attribute of DBIx::QuickORM::Debug
-    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
+    my $self = shift;
     $self->_primitive(insert => @_);
 }
 
@@ -2215,7 +2253,7 @@ $table - Required: Table name.
 
 =item * count => $bool - Optional: Return how many rows went in. Nothing is read back.
 
-=item * raw => $bool - Optional: The values are in database form already.
+=item * raw => $bool - Optional: Send the values as given, without deflating them.
 
 =item * data => $bool - Optional: Return copies of the row data (hashrefs), not rows.
 
@@ -2227,10 +2265,16 @@ $table - Required: Table name.
 
 =item * read_back => $mode - Optional: Controls how the rows get updated data after the write, for this call only. See L<DBIx::QuickORM::Manual::ReadBack>.
 
+=item * void => $bool - Optional: The same as C<count>.
+
 =back
 
-    my $rows  = $orm->insert_many(users => [{name => 'Ola'}, {name => 'Pia'}]);
+    # these two work on every database
+    $orm->insert_many(users => [{name => 'Ola'}, {name => 'Pia'}]);
     my $count = $orm->insert_many(users => [{name => 'Rae'}, {name => 'Sol'}], count => 1);    # 2
+
+    # getting rows back without giving their keys needs a database with RETURNING
+    my $rows = $orm->insert_many(users => [{name => 'Tam'}, {name => 'Uma'}], read_back => 'full');
 
 B<NOTES:>
 
@@ -2242,15 +2286,19 @@ When the insert takes more than one statement, either every row goes in or none 
 
 =item 2.
 
-Without C<RETURNING> (MySQL, Percona, Oracle, Exasol, and SQL Server tables with triggers), every row needs its whole primary key, unless you pass C<count> or C<< read_back => 'off' >>, or call it in void context. With C<RETURNING>, a call that returns rows without giving their keys warns that it would fail on those databases. Pass C<< read_back => 'full' >> to allow it.
+To get the rows back, give every row its whole primary key, or use a database with C<RETURNING>. A key that the ORM generates, such as a UUID, counts as given. The ORM cannot use C<RETURNING> on MySQL, Oracle, and Exasol, or for SQL Server tables with triggers. There the call croaks before it writes if a row lacks its key.
 
 =item 3.
 
-C<< savepoint => 0 >> is safe only if you roll back the whole transaction when the insert fails. Without the savepoint a failure can leave some rows in, and PostgreSQL aborts the transaction.
+If you leave out the keys on a database with C<RETURNING>, the call works but warns, because it would croak on the other databases. Pass C<< read_back => 'full' >> to turn the warning off.
 
 =item 4.
 
-It returns undef for each row when no field can be read back, as when a SQLite trigger numbers the only field of a keyless table.
+With C<< read_back => 'off' >> you can leave out the keys on every database. Without C<RETURNING>, the returned rows then have no primary key.
+
+=item 5.
+
+C<< savepoint => 0 >> is safe only if you roll back the whole transaction when the insert fails. Without the savepoint a failure can leave some rows in, and PostgreSQL aborts the transaction.
 
 =back
 
@@ -2261,9 +2309,7 @@ For more details see L<DBIx::QuickORM::Manual::BulkInsert>.
 =cut
 
 sub insert_many {
-    my $self  = shift;
-    my $debug = $self->{+DEBUG};
-    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
+    my $self = shift;
     $self->_primitive(insert_many => @_);
 }
 
@@ -2298,9 +2344,13 @@ $table - Required: Table name.
 
 =item * by => \@fields - Optional: The fields of the primary key or of one unique key, in any order. The default is the primary key.
 
-=item * update => \@fields | \%values | [] - Optional: The fields to change when a row with the C<by> values already exists. The default is every field in C<\%fields> except the C<by> fields and the primary key.
+=item * update => \@fields - Optional: If a stored row has the same C<by> values (a conflict), change only these fields, to their values in C<\%fields>. The default is every field in C<\%fields> except the C<by> fields and the primary key.
 
-=item * raw => $bool - Optional: The values in C<\%fields>, and in a hashref C<update>, are in database form already. Nothing is deflated.
+=item * update => \%values - Optional: On a conflict, set these fields to these values. In C<sql()>, write a field as C<table.field> to read the stored value.
+
+=item * update => [] - Optional: On a conflict, leave the stored row as it is.
+
+=item * raw => $bool - Optional: Send the values in C<\%fields>, and in a hashref C<update>, as given, without deflating them.
 
 =item * void => $bool - Optional: Return nothing. Void context does the same.
 
@@ -2312,7 +2362,7 @@ $table - Required: Table name.
 
 =item * read_back => $mode - Optional: Controls how the row gets updated data after the write, for this call only. See L<DBIx::QuickORM::Manual::ReadBack>.
 
-=item * retry => $count - Optional: Sends the C<INSERT> again, up to C<$count> more times, when a conflict changes nothing and the row is then not found when read back. Another session may have deleted it, or a trigger may have skipped the insert. On MySQL, Percona and MariaDB, the statement always locks the stored row, so C<retry> never applies there. The default is 0. See note 6.
+=item * retry => $count - Optional: Sends the C<INSERT> again, up to C<$count> more times, when a conflict changes nothing and the row is then not found when read back. Another session may have deleted it, or a trigger may have skipped the insert. The default is 0. See L<DBIx::QuickORM::Manual::Upsert/WHEN THE STORED ROW DISAPPEARS>.
 
 =back
 
@@ -2321,10 +2371,9 @@ $table - Required: Table name.
     # the same email, so the stored row gets the new name
     $ann = $orm->upsert(users => {email => 'ann@example.com', name => 'Ann B'}, by => ['email']);
 
-The C<update> option takes three forms. An arrayref changes only the fields it names, to
-their values in C<\%fields>. A hashref sets fields to its own values. In
-C<sql()>, qualify a field with the table name to read the stored value.
-C<[]> changes nothing, so the row is inserted or left as it is.
+These calls use the three forms of C<update>:
+
+    use DBIx::QuickORM::Value qw/sql/;
 
     my $post = $orm->insert(posts => {user_id => $ann->field('id'), title => 'Hello'});
     my $id   = $post->field('id');
@@ -2353,7 +2402,7 @@ Croaks before writing in these cases:
 
 =item * The C<update> option includes a C<by> field, or is an empty hashref.
 
-=item * An arrayref C<update> names a field missing from C<\%fields>.
+=item * An arrayref C<update> includes a field that is not in C<\%fields>.
 
 =item * The C<update> option sets a primary key field with C<sql()>, without C<< void => 1 >> and outside void context.
 
@@ -2367,56 +2416,23 @@ Nothing reports whether the row was inserted or updated.
 
 =item 3.
 
-On PostgreSQL 9.5 and later, SQLite 3.24 and later, DuckDB, and the MySQL family, C<upsert()> usually writes the row with one C<INSERT> statement. Otherwise it reads the row first, then updates or inserts it in a transaction, which takes extra queries. The read locks the row, except on SQLite, DuckDB, Firebird, and Exasol. The result is the same either way.
+On some databases, and for some tables, C<upsert()> reads the row first, which takes extra queries. The result is the same. See L<DBIx::QuickORM::Manual::Upsert/HOW EACH DATABASE RUNS AN UPSERT>.
 
 =item 4.
 
-C<upsert()> also takes the slower path in these cases:
+In void context, or with C<< void => 1 >>, the C<update> option may set a primary key field with C<sql()>. The row is then not read back, and row objects you already fetched from the table are no longer canonical.
 
-=over 4
-
-=item * The table is a view.
-
-=item * On the MySQL family, a unique key other than C<by>, the primary key included, could match a stored row. A key cannot match when one of its fields is given as undef, is generated by the ORM, or is a left-out C<AUTO_INCREMENT> field.
-
-=item * On DuckDB, a conflict changes a table that another table references.
-
-=back
+    $orm->upsert(
+        users  => {email => 'ann@example.com', name => 'Ann'},
+        by     => ['email'],
+        update => {id => sql('users.id + 1000')},
+    );
 
 =item 5.
 
-In void context, or with C<< void => 1 >>, the C<update> option may set a primary key field with C<sql()>. The row is then not read back, and row objects you already fetched from the table are no longer canonical.
-
-    $orm->upsert(users => {email => 'ann@example.com', name => 'Ann'}, by => ['email'], update => {id => sql('users.id + 1000')});
+If another session deletes the stored row while C<upsert()> runs, or a trigger skips the insert, the call can croak. See L<DBIx::QuickORM::Manual::Upsert/WHEN THE STORED ROW DISAPPEARS>.
 
 =item 6.
-
-On a conflict, C<upsert()> leaves the stored row unchanged in two cases:
-
-=over 4
-
-=item * You pass C<< update => [] >>.
-
-=item * You do not pass C<update>, and every field in C<\%fields> is a C<by> field or a primary key field.
-
-=back
-
-In those cases, another session can delete the stored row after the C<INSERT> skips it and before the ORM reads it back. This can happen on PostgreSQL, SQLite and DuckDB. By default C<upsert()> then croaks, and nothing was written. Pass C<< retry => $count >> to send the C<INSERT> again, up to C<$count> more times. If the row is still missing after the last try, C<upsert()> croaks.
-
-    my $row = $orm->upsert(
-        users  => {email => 'ann@example.com', name => 'Ann'},
-        by     => ['email'],
-        update => [],
-        retry  => 2,
-    );
-
-On PostgreSQL and SQLite, C<BEFORE INSERT> row triggers fire even when the C<INSERT> skips the row, so they fire again on every try. Each try may also use up a sequence value, such as the next key of a C<SERIAL> column.
-
-C<upsert()> also croaks in those cases if a trigger skips the insert, such as a SQLite trigger that calls C<RAISE(IGNORE)>. The ORM cannot tell this apart from a deleted row. With C<retry>, the trigger runs again on every try.
-
-When the C<update> option changes fields, C<upsert()> croaks if a trigger skips the insert of a new row, and C<retry> does not apply. If the row already exists, a C<BEFORE INSERT> trigger that skips the insert skips the update too, and C<upsert()> returns the existing row unchanged.
-
-=item 7.
 
 If the row was written but is not found when read back, C<upsert()> returns it with C<was_deleted()> true instead of croaking. This happens when a trigger changes a C<by> field, or another session deletes the row first. The row holds the values you gave. C<upsert_many()> does the same for each such row.
 
@@ -2429,9 +2445,7 @@ For more details see L<DBIx::QuickORM::Manual::Upsert>.
 =cut
 
 sub upsert {
-    my $self  = shift;
-    my $debug = $self->{+DEBUG};
-    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
+    my $self = shift;
     $self->_primitive(upsert => @_);
 }
 
@@ -2467,9 +2481,13 @@ $table - Required: Table name.
 
 =item * by => \@fields - Optional: The fields of the primary key or of one unique key, in any order. The default is the primary key.
 
-=item * update => \@fields | \%values | [] - Optional: The fields to change when a row with the C<by> values already exists. An arrayref names fields to set to each row's own values. A hashref sets fields to its values, the same for every row. C<[]> leaves stored rows unchanged. The default is every given field except the C<by> fields and the primary key.
+=item * update => \@fields - Optional: If a stored row has the same C<by> values (a conflict), change only these fields, to each row's own values. The default is every given field except the C<by> fields and the primary key.
 
-=item * raw => $bool - Optional: The values in C<\@rows>, and in a hashref C<update>, are in database form already. Nothing is deflated.
+=item * update => \%values - Optional: On a conflict, set these fields to these values, the same for every row.
+
+=item * update => [] - Optional: On a conflict, leave the stored row as it is.
+
+=item * raw => $bool - Optional: Send the values in C<\@rows>, and in a hashref C<update>, as given, without deflating them.
 
 =item * count => $bool - Optional: Return the number of rows given instead of the rows.
 
@@ -2515,7 +2533,7 @@ Croaks before writing in these cases:
 
 =item * The C<update> option includes a C<by> field, or is an empty hashref.
 
-=item * An arrayref C<update> names a field missing from the rows.
+=item * An arrayref C<update> includes a field that is not in the rows.
 
 =item * The C<update> option sets a primary key field with C<sql()>, without C<count> or C<< void => 1 >> and outside void context.
 
@@ -2550,9 +2568,7 @@ For more details see L<DBIx::QuickORM::Manual::Upsert>.
 =cut
 
 sub upsert_many {
-    my $self  = shift;
-    my $debug = $self->{+DEBUG};
-    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
+    my $self = shift;
     $self->_primitive(upsert_many => @_);
 }
 
@@ -2591,9 +2607,9 @@ $row_or_data - Required: A row object (which takes the new data), or row data.
 
 =item * auto_cas => $bool - Optional: Use C<cas> on every changed field that is present in the row data.
 
-=item * enforce_canon => $bool - Optional: Croak unless the row data is canonical. 0 skips the check.
+=item * enforce_canon => $bool - Optional: Pass 0 to write row data that is not canonical.
 
-=item * raw => $bool - Optional: The values are in database form already.
+=item * raw => $bool - Optional: Send the values as given, without deflating them.
 
 =item * data => $bool - Optional: Return a copy of the row data, not a row.
 
@@ -2610,12 +2626,14 @@ $row_or_data - Required: A row object (which takes the new data), or row data.
     # writes only if email still holds what $ann read
     my $done = $orm->update_row(users => $ann, {email => 'anne@example.com'}, auto_cas => 1);
 
-If you set a primary key field with C<sql()> on a database that cannot return
-the new key, C<update_row()> croaks before it writes. Under
-C<< read_back => 'off' >> it writes, and the row loses its key. After that,
-reading a primary key field, fetch, update, and delete will croak for that row.
-C<< $row->pk >> returns undef for each key field. With debug enabled the error
-message will report the problematic call.
+Some databases, such as MySQL, cannot return a primary key that you set with
+C<sql()>. On those, C<update_row()> croaks before it writes. With
+C<< read_back => 'off' >>, it writes, and the row loses its key. After that,
+reading a primary key field croaks, and so does any attempt to fetch, update, or
+delete the row. C<pk()> on the row returns undef for each key field. With debug
+enabled, the error reports the call that lost the key.
+
+    use DBIx::QuickORM::Value qw/sql/;
 
     # on MySQL, $moved has no id
     my $moved = $orm->update_row(users => $ann, {id => sql('id + 1000')}, read_back => 'off');
@@ -2639,9 +2657,7 @@ Inside a transaction, C<enforce_canon> defaults to true. Outside a transaction, 
 =cut
 
 sub update_row {
-    my $self  = shift;
-    my $debug = $self->{+DEBUG};
-    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
+    my $self = shift;
     $self->_primitive(update_row => @_);
 }
 
@@ -2653,8 +2669,10 @@ sub update_row {
 
 =item $row = $orm->cas_update($table, $row, \%changes, cas => \@fields)
 
-Writes the changes only while the database still holds the row data's values
-for the changed fields (or the C<cas> fields). Returns undef otherwise.
+Writes the changes only if the changed fields in the database still have the
+values in the row data. With C<cas>, it compares the fields that you list
+instead. If a value differs, or the row is gone, it writes nothing and returns
+undef.
 
 B<Arguments:>
 
@@ -2678,7 +2696,7 @@ $row_or_data - Required: A row object, or any hashref holding the primary key an
 
 =item * cas => \@fields - Optional: The fields to compare, instead of the changed ones.
 
-=item * raw => $bool - Optional: The changes are in database form already.
+=item * raw => $bool - Optional: Send the changes as given, without deflating them.
 
 =item * row_class => $class - Optional: Build the row with this class.
 
@@ -2712,12 +2730,11 @@ The row data's values are compared as the database returned them, without deflat
 
 my %CAS_UPDATE_ARGS = map { $_ => 1 } qw/cas canonical raw row_class read_back/;
 
-my $FAIL = sub { my ($frame, $msg) = @_; $frame ? croak_at($frame, $msg) : croak($msg) };
+my $FAIL = sub { my ($frame, $msg) = @_; $frame //= user_call(); $frame ? croak_at($frame, $msg)                          : croak($msg) };
+my $WARN = sub { my ($frame, $msg) = @_; $frame //= user_call(); $frame ? warn("$msg at $frame->[1] line $frame->[2].\n") : carp($msg) };
 
 sub cas_update {
-    my $self  = shift;
-    my $debug = $self->{+DEBUG};
-    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
+    my $self = shift;
     return $self->_cas_update(undef, @_);
 }
 
@@ -2726,18 +2743,18 @@ sub cas_update {
 sub _cas_update {
     my $self = shift;
     my ($frame, $table, $row, $changes, @args) = @_;
-    $FAIL->($frame, "cas_update() needs a hashref of changes") unless ref($changes) eq 'HASH';
+    $FAIL->($frame, "cas_update() needs a hashref of at least one change") unless ref($changes) eq 'HASH' && %$changes;
     $FAIL->($frame, "Odd number of options to cas_update()") if @args % 2;
     my %params  = @args;
     my @unknown = sort grep { !$CAS_UPDATE_ARGS{$_} } keys %params;
-    $FAIL->($frame, "Unknown argument(s) to cas_update(): " . join(', ' => @unknown))                    if @unknown;
+    $FAIL->($frame, "Unknown argument(s) to cas_update(): " . join(', ' => @unknown) . ". It takes: " . join(', ' => sort keys %CAS_UPDATE_ARGS)) if @unknown;
+
     $FAIL->($frame, "cas_update() needs a field to compare (an empty list would write unconditionally)") if ref($params{cas}) eq 'ARRAY' && !@{$params{cas}};
 
     my $data = blessed($row) && $row->can('row_data') ? $row->row_data : $row;
-    if (my $state = ref($data) eq 'HASH' && DBIx::QuickORM::RowState->state($data)) {
-        $FAIL->($frame, "Cannot cas_update the row: " . $self->connection->_blocked_reason($data))
-            if $state eq 'key_lost' || $state eq 'rolled_back' || DBIx::QuickORM::RowState->_gone_rolled_back($data);
-        $FAIL->($frame, "Cannot cas_update a row that is not in the database. Insert it first");
+    if (ref($data) eq 'HASH' && DBIx::QuickORM::RowState->state($data)) {
+        my $reason = DBIx::QuickORM::RowState->blocked($data) && $self->connection->_blocked_reason($data);
+        $FAIL->($frame, $reason ? "Cannot call cas_update() on the row: $reason" : "Cannot call cas_update() on a row that is not in the database. Insert it first");
     }
 
     # The row data is compared as fetched, so only the changes are deflated.
@@ -2774,9 +2791,9 @@ $row_or_data - Required: A row object, or row data.
 
 =over 4
 
-=item * enforce_canon => $bool - Optional: Croak unless the row data is canonical. 0 skips the check. Inside a transaction it defaults to true. Outside a transaction, it defaults to C<enforce_canon()> on the ORM.
+=item * enforce_canon => $bool - Optional: Pass 0 to delete a row whose data is not canonical. Inside a transaction the default is 1. Outside a transaction it is C<enforce_canon()> on the ORM.
 
-=item * raw => $bool - Optional: The key is in database form already.
+=item * raw => $bool - Optional: Use the key as given, without deflating it.
 
 =back
 
@@ -2796,16 +2813,14 @@ C<was_deleted()> returns true for row objects holding this row data, even when n
 
 =cut
 
-sub delete_row { my $self = shift; $self->_delete_row($self->{+DEBUG} ? [(caller(0))[0 .. 3]] : [caller], @_) }
+sub delete_row { my $self = shift; $self->_delete_row([caller], @_) }
 
 # delete_row() on a handle also calls this, with its caller's frame, so option errors report the user's line.
 sub _delete_row {
     my $self = shift;
     my ($frame, $table, $row, @opts) = @_;
     croak_at($frame, "Odd number of options to delete_row()") if @opts % 2;
-    if (my @unknown = $self->connection->_unknown_params(delete_row => {@opts})) { croak_at($frame, "Unknown argument(s) to delete_row(): " . join(', ' => @unknown)) }
-    my $debug = $self->{+DEBUG};
-    local $debug->{caller} = $frame if $debug && !$debug->{caller};
+    if (my $unknown = $self->connection->_unknown_params(delete_row => {@opts})) { croak_at($frame, "Unknown argument(s) to delete_row(): $unknown") }
     return $self->connection->delete_row($table, $row, @opts);
 }
 
@@ -2817,8 +2832,9 @@ sub _delete_row {
 
 =item $row = $orm->refresh_row($table, $row_or_pk, %OPTS)
 
-Returns the canonical row for that primary key. If the row is not in the
-cache, it is read from the database. Returns undef when there is no such row.
+Returns the row with that primary key, or undef if no row has that key. If the
+row is in the row cache and has every field asked for, no query is sent. Pass
+C<< cache => 0 >> to read the database.
 
 B<Arguments:>
 
@@ -2840,9 +2856,9 @@ $row_or_pk - Required: A row object (which takes the new data), row data, or a p
 
 =item * db => $bool - Optional: Pass 0 to never read the database.
 
-=item * fields => \@fields - Optional: The fields to read, plus the primary key.
+=item * fields => \@fields - Optional: The fields to read, besides the primary key. If the row in the row cache has all of them, you get that whole row, with any other fields it has. Pass C<< cache => 0 >> to read only these fields from the database.
 
-=item * raw => $bool - Optional: The key is in database form already.
+=item * raw => $bool - Optional: Use the key as given, without deflating it.
 
 =item * data => $bool - Optional: Return a copy of the row data, not a row.
 
@@ -2861,7 +2877,7 @@ B<NOTES:>
 
 =item 1.
 
-A row object or row data of another table or ORM only supplies the key values. C<refresh_row()> never changes it, and returns a new row. With the C<Scoped> or C<Unchecked> C<lookup> class, row data of another table or ORM may be treated as this table's. Only row objects are always left unchanged.
+You may pass a row of another table or another ORM. Only its key values are used, and its values are never changed. The call then returns a different row object.
 
 =back
 
@@ -2870,9 +2886,7 @@ A row object or row data of another table or ORM only supplies the key values. C
 =cut
 
 sub refresh_row {
-    my $self  = shift;
-    my $debug = $self->{+DEBUG};
-    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
+    my $self = shift;
     my ($table, $key, @args) = @_;
     $self->_primitive(refresh_row => $table, $self->_key_source($table, $key), @args);
 }
@@ -2887,7 +2901,10 @@ sub refresh_row {
 
 =item $row = $orm->find($table, $pk, %OPTS)
 
-Returns the row with that primary key. Returns undef when no row has that key.
+Returns the row with that primary key, or undef if no row has that key. If the
+row is in the row cache and has every field asked for, no query is sent. You
+then get the row as this ORM last read or wrote it, even if another session has
+changed it since. Pass C<< cache => 0 >> to read the database.
 
 B<Arguments:>
 
@@ -2916,7 +2933,7 @@ B<NOTES:>
 
 =item 1.
 
-A row object or row data of another table or ORM only supplies the key values. C<find()> never changes it, even when no row has that key. With the C<Scoped> or C<Unchecked> C<lookup> class, row data of another table or ORM may be treated as this table's. Only row objects are always left unchanged.
+You may pass a row of another table or another ORM. Only its key values are used, and its values are never changed.
 
 =back
 
@@ -2925,16 +2942,16 @@ A row object or row data of another table or ORM only supplies the key values. C
 =cut
 
 sub find {
-    my $self  = shift;
-    my $debug = $self->{+DEBUG};
-    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
+    my $self = shift;
     my ($table, $pk, @args) = @_;
-    if (@args >= 4) { my $why = $self->_find_reads_nothing(@args); croak $why if $why }
     $pk = $self->_key_source($table, $pk) if ref $pk;
-    $pk = $pk->row_data                   if blessed($pk) && $pk->can('row_data');
-    return $self->_primitive(refresh_row => $table, $pk, @args) if ref($pk) || (@args && !(@args == 2 && $args[0] eq 'row_class'));
+    if (blessed($pk) && $pk->can('row_data')) {
+        $pk = $pk->row_data;
+        push @args => (raw => 1);    # a row object holds its key in database form
+    }
+    return $self->_primitive([undef, 'find'], refresh_row => $table, $pk, @args) if (ref($pk) && ref($pk) ne 'ARRAY') || (@args && !(@args == 2 && $args[0] eq 'row_class'));
 
-    # Fast path for a plain key with no options other than row_class. It skips the argument handling in _primitive().
+    # Fast path for the values of a key with no option but row_class. It skips the argument handling in _primitive().
     my @build = @args ? $self->_row_class_opt({@args}) : ();
     my $out   = $self->connection->refresh_row($table, $pk);
     return unless defined wantarray;
@@ -2943,47 +2960,34 @@ sub find {
 
 # Returns the key to look up for a key passed to find(), find_many(), or refresh_row(). The state of a row object or row
 # data may change only when it belongs to this ORM and table: a row object of this ORM and table, or row data that is
-# canonical here. Any other row is only a source of key values, so it is replaced by a hash of its primary key fields.
+# canonical here. Any other row only supplies key values, so it is replaced by an arrayref of them, or by the only one.
 sub _key_source {
     my $self = shift;
     my ($table, $key) = @_;
     return $key unless ref $key;
 
-    my $data;
-    if (blessed($key)) {
-        return $key unless $key->can('row_data');
-        my $orm = $key->can('orm') ? $key->orm : undef;
-        return $key if $orm && refaddr($orm) == refaddr($self) && ($key->table // '') eq ($table // '');
-        $data = $key->row_data;
-    }
-    elsif (ref($key) eq 'HASH') {
-        $data = $key;
-    }
-    else {
-        return $key;
-    }
+    my $row = blessed($key) && $key->can('row_data') ? $key      : undef;
+    my $orm = $row          && $row->can('orm')      ? $row->orm : undef;
+    return $key if $orm && $orm == $self && ($row->table // '') eq ($table // '');
+    my $data = $row ? $row->row_data : $key;
+    return $key unless ref($data) eq 'HASH';
 
     # Return the key unchanged when the key normalizer will croak on it, which happens for a table with no primary key or
     # row data missing a key value. Rolled-back and key-lost row data also stays unchanged, so the later fetch croaks.
     my $t  = defined($table) ? $self->db_map->table_ref($table) : undef;
     my $pk = $t && $t->{pk};
-    return $key unless $pk && @$pk && ref($data) eq 'HASH';
+    return $key unless $pk && @$pk;
     return $key if grep { !defined $data->{$_} } @$pk;
     return $key if DBIx::QuickORM::RowState->blocked($data);
-    # is_canon() croaks on a key value it cannot build a lookup key from, such as a marker. Then the key is replaced by its
-    # key fields, and the key normalizer handles the marker.
-    return $key if !blessed($key) && eval { $self->connection->is_canon($table, $key) };
-    return {map { ($_ => $data->{$_}) } @$pk};
-}
-
-# Returns the error for find() options that turn off both the row cache and the database, or undef. find() on a
-# handle calls it too, so the handle croaks and the error names the caller's line.
-sub _find_reads_nothing {
-    my $self = shift;
-    return undef if @_ % 2;
-    my %opts = @_;
-    return undef if ($opts{cache} // 1) || ($opts{db} // 1);    # undef means the default, which is true
-    return "find() needs 'cache' or 'db' to be true";
+    # is_canon() croaks on a key value it cannot build a lookup key from, such as a marker. Then the key is replaced by
+    # its key fields, and the key normalizer handles the marker. A hash of nothing but the key is not checked when the
+    # lookup table holds rows, since the key would find that same hash there.
+    my $conn     = $self->connection;
+    my $only_key = keys(%$data) == @$pk && $conn->lookup->caches;
+    local $@;
+    return $key if !$only_key && !$row && eval { $conn->is_canon($table, $key) };
+    my @values = @$data{@$pk};
+    return @values == 1 && !ref($values[0]) ? $values[0] : \@values;
 }
 
 =pod
@@ -3017,7 +3021,7 @@ $table - Required: Table name.
 
 =item * by => \@fields - Optional: The fields to find by. Default: the primary key.
 
-=item * raw => $bool - Optional: The values are in database form already, C<by> values included.
+=item * raw => $bool - Optional: Send the values as given, C<by> values included, without deflating them.
 
 =item * data => $bool - Optional: Return a copy of the row data, not a row.
 
@@ -3061,7 +3065,7 @@ Inside a transaction at C<repeatable read>, C<find_or_insert()> does not see a r
 
 =cut
 
-sub find_or_insert { my $self = shift; $self->_find_or_insert($self->{+DEBUG} ? [(caller(0))[0 .. 3]] : [caller], @_) }
+sub find_or_insert { my $self = shift; $self->_find_or_insert([caller], @_) }
 
 =pod
 
@@ -3108,7 +3112,7 @@ sub vivify {
     croak "Odd number of options to vivify()" if @args % 2;
     my %opts  = @args;
     my @build = $self->_row_class_opt(\%opts);
-    croak "Unknown argument(s) to vivify(): " . join(', ' => sort keys %opts) if %opts;
+    croak "Unknown argument(s) to vivify(): " . join(', ' => sort keys %opts) . ". It takes: row_class" if %opts;
 
     my $data = $self->connection->deflate($table, $fields);
     DBIx::QuickORM::RowState->mark_vivified($data);
@@ -3117,6 +3121,8 @@ sub vivify {
 }
 
 =pod
+
+=head2 Following foreign keys
 
 =over 4
 
@@ -3168,7 +3174,7 @@ Narrow the handle with C<and()>. C<where()> would replace the link.
 
 =item 2.
 
-C<one()> and C<only()> can return the cached row without a query (see C<follow_fk()> in L<DBIx::QuickORM::Role::Row/follow_fk>). If the primary key has a type and you pass row data (a hashref) holding the link fields, they send a query.
+C<one()> and C<only()> can return a row from the row cache without a query, and that row can be out of date. To read the database, call C<ignore_cache()> on the handle. See L<DBIx::QuickORM::Manual::Caching/READS>.
 
 =back
 
@@ -3178,7 +3184,7 @@ For more details see L<DBIx::QuickORM::Manual::ForeignKeys>.
 
 =cut
 
-sub follow_fk { my $self = shift; $self->_follow_fk($self->{+DEBUG} ? [(caller(0))[0 .. 3]] : [caller], @_) }
+sub follow_fk { my $self = shift; $self->_follow_fk([caller], @_) }
 
 =pod
 
@@ -3221,17 +3227,19 @@ $other_table - Required: The table to insert into.
 
 =back
 
-    my $one  = $orm->insert_fk(users => $author, 'posts', {title => 'One'});
-    my $more = $orm->insert_many_fk(users => $author, 'posts', {title => 'A'}, {title => 'B'});
+    my $one   = $orm->insert_fk(users => $author, 'posts', {title => 'One'});
+    my $count = $orm->insert_many_fk(users => $author, 'posts', count => 1, {title => 'A'}, {title => 'B'});    # 2
 
 =back
 
 =cut
 
-sub insert_fk      { my $self = shift; $self->_insert_fk($self->{+DEBUG} ? [(caller(0))[0 .. 3]] : [caller], insert      => @_) }
-sub insert_many_fk { my $self = shift; $self->_insert_fk($self->{+DEBUG} ? [(caller(0))[0 .. 3]] : [caller], insert_many => @_) }
+sub insert_fk      { my $self = shift; $self->_insert_fk([caller], insert      => @_) }
+sub insert_many_fk { my $self = shift; $self->_insert_fk([caller], insert_many => @_) }
 
 =pod
+
+=head2 Handles and SQL
 
 =over 4
 
@@ -3250,15 +3258,17 @@ B<Arguments:>
 
 =item 1.
 
-$table - Required, or one of the others: Table name.
+$what - Required: One of these:
 
-=item 2.
+=over 4
 
-\$sql or \[$sql, @binds] - Required, or one of the others: An SQL query.
+=item * C<$table> - A table name.
 
-=item 3.
+=item * C<\$sql> or C<\[$sql, @binds]> - An SQL query.
 
-$source - Required, or one of the others: A L<DBIx::QuickORM::Role::Source>, such as a temporary table.
+=item * C<$source> - A L<DBIx::QuickORM::Role::Source> object, such as a temporary table.
+
+=back
 
 =back
 
@@ -3273,6 +3283,10 @@ B<NOTES:>
 
 The binds of an SQL query are not deflated, and its rows can never be written through the ORM.
 
+=item 2.
+
+Do not end an SQL query with a semicolon. Methods such as C<one()>, C<count()>, and C<where()> put the query in a subquery, where a semicolon is a syntax error.
+
 =back
 
 =back
@@ -3281,6 +3295,7 @@ The binds of an SQL query are not deflated, and its rows can never be written th
 
 sub handle {
     my $self = shift;
+    croak "handle() takes one argument: a table name, \\\$sql, \\[\$sql, \@binds], or a source. Put a condition in where(), such as handle('users')->where({id => 1})" if @_ > 1;
     my ($what) = @_;
 
     my $type = ref($what);
@@ -3292,7 +3307,7 @@ sub handle {
         : $self->db_map->table_ref($what)          ? $self->_table_source($what)
         :                                            croak "The table '$what' is not in the database map" . $self->_absent_note($what);
 
-    return DBIx::QuickORM::Handle->new(orm => $self, source => $source);
+    return bless({orm => $self, source => $source}, 'DBIx::QuickORM::Handle');
 }
 
 =pod
@@ -3326,9 +3341,9 @@ B<Options:>
 
 =over 4
 
-=item * caller => \@frame - A frame from C<caller()> to report in string errors (see note 8).
+=item * caller => \@frame - Optional: The place that a string error reports, as a frame from C<caller()>. The default is the line that called C<do()>.
 
-=item * attrs => \%attrs - Attributes for C<prepare()> on the database handle.
+=item * attrs => \%attrs - Optional: Attributes for C<prepare()> on the database handle.
 
 =back
 
@@ -3341,7 +3356,7 @@ B<NOTES:>
 
 =item 1.
 
-If the ORM has no open connection, it connects first. If you passed C<ping_after> to C<new()>, it may ping the database first, and connects again if the ping fails (see C<connection()>).
+If the ORM has no open connection, it connects first. If you passed C<ping_after> to C<new()>, it may ping the database first, and connects again if the ping fails (see C<ping_after> under L</CONSTRUCTION>).
 
 =item 2.
 
@@ -3361,7 +3376,7 @@ After SQL that changes rows, row objects you already fetched keep their old valu
 
 =item 6.
 
-Pass values as binds, not as text in C<$sql>. Interpolated text can add more statements on PostgreSQL and SQL Server, and on MySQL, Percona and MariaDB if your connection turns multi-statements on. Bound values cannot. On SQLite only the first statement runs (L<DBIx::QuickORM::Manual::Dialects/SQL WITH SEVERAL STATEMENTS>).
+Pass values as binds, not as text in C<$sql>. Interpolated text can add more statements on PostgreSQL and SQL Server, and on MySQL and MariaDB if your connection turns multi-statements on. Bound values cannot. On SQLite only the first statement runs (L<DBIx::QuickORM::Manual::Dialects/SQL WITH SEVERAL STATEMENTS>).
 
 =item 7.
 
@@ -3369,7 +3384,7 @@ For SQL that returns rows, use C<handle(\[$sql, @binds])>. To prepare a statemen
 
 =item 8.
 
-If the error is a string, C<(from do() at FILE line N)> is appended, naming the line that called C<do()>, or the C<caller> frame when given. Nothing is appended when the error already ends with C<at FILE line N.> for that frame. Database errors stay L<DBIx::QuickORM::Exception::DB> objects.
+A string error reports the line that called C<do()>, or the C<caller> frame if you pass one. Database errors stay L<DBIx::QuickORM::Exception::DB> objects.
 
 =back
 
@@ -3388,6 +3403,8 @@ sub do {
 }
 
 =pod
+
+=head2 Opening a transaction
 
 =over 4
 
@@ -3415,7 +3432,9 @@ sub { ... } - Optional: The block. The transaction commits when it returns and r
 
 =item * retry => $n - Optional: Run the block up to C<$n> more times after a retriable error.
 
-=item * isolation => $level - Optional: C<'read committed'>, C<'repeatable read'>, C<'serializable'>, C<'read uncommitted'>, C<'snapshot'> (SQL Server only), or C<'server'>. The default is the C<isolation> given to C<new()>. If that was not given, the default is C<'read committed'>, or C<'server'> on SQLite, DuckDB, and Exasol.
+=item * isolation => $level - Optional: C<'read committed'>, C<'repeatable read'>, C<'serializable'>, C<'read uncommitted'>, C<'snapshot'> (SQL Server only), or C<'server'>. The default is the C<isolation> given to C<new()>. If that was not given, the default is C<'read committed'>, or C<'server'> on SQLite, DuckDB, Exasol, and the Generic dialect.
+
+=item * caller => \@frame - Optional: The line that warnings and errors report as the start of the transaction, as a frame from C<caller()>. The default is the line that called C<txn()>.
 
 =back
 
@@ -3438,7 +3457,11 @@ Croaks if given C<retry> or C<isolation> for a nested transaction.
 
 =item 2.
 
-SQLite, DuckDB, and Exasol cannot set an isolation level. DuckDB and Exasol have no savepoints.
+SQLite, DuckDB, Exasol, and the Generic dialect cannot set an isolation level, so C<isolation> croaks there unless it is C<'server'>.
+
+=item 3.
+
+DuckDB and Exasol have no savepoints, so C<txn()> croaks there when a transaction is already open. With the Generic dialect it croaks too, unless you set the dialect's C<savepoints> option.
 
 =back
 
@@ -3449,15 +3472,16 @@ For more details see L<DBIx::QuickORM::Manual::Transactions>.
 =cut
 
 sub txn {
-    my $self  = shift;
-    my $debug = $self->{+DEBUG};
-    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
+    my $self = shift;
     my $code = ref($_[0]) eq 'CODE' ? shift : (@_ % 2 && ref($_[-1]) eq 'CODE') ? pop : undef;
     croak "txn() takes one block, first or last, and name => value pairs" if @_ % 2;
-    return $self->connection->txn($code ? $code : (), @_, caller => [caller]);
+    my %opts = @_;
+    return $self->connection->txn($code ? $code : (), %opts, caller => $opts{caller} // [caller]);
 }
 
 =pod
+
+=head2 Making temporary tables and views
 
 =over 4
 
@@ -3468,9 +3492,7 @@ sub txn {
 =item $temp = $orm->temp_table(%OPTS, $what)
 
 Creates a temporary table and returns its
-L<DBIx::QuickORM::Source::Table::Temp>. Given only options, it returns a
-L<DBIx::QuickORM::SchemaBuilder::Table::Temp> instead. Call C<build()> on that to
-create the table.
+L<DBIx::QuickORM::Source::Table::Temp>.
 
 B<Arguments:>
 
@@ -3478,7 +3500,21 @@ B<Arguments:>
 
 =item 1.
 
-$what - Optional, first or last: A block describing the table, C<\%columns>, a handle or C<\[$select, @binds]> to fill it from, or C<\$create_sql>. C<\%columns> maps each column name to the arguments accepted by C<add_column()> in L<DBIx::QuickORM::SchemaBuilder::Table>, so no DSL is needed.
+$what - Optional, first or last: One of these:
+
+=over 4
+
+=item * C<sub { ... }> - A block that describes the table.
+
+=item * C<\%columns> - Column names, each with the arguments accepted by C<add_column()> in L<DBIx::QuickORM::SchemaBuilder::Table>. This form needs no DSL.
+
+=item * C<$handle> or C<\[$select, @binds]> - A query to fill the table from.
+
+=item * C<\$create_sql> - The statement that creates the table.
+
+=back
+
+Without C<$what>, it returns a L<DBIx::QuickORM::SchemaBuilder::Table::Temp> and creates nothing yet. Describe the table on that object, then call C<build()> on it.
 
 =back
 
@@ -3527,7 +3563,15 @@ With C<\%columns>, give the key with C<pk> or with C<primary_key> on its columns
 
 =item 4.
 
-On MySQL, Percona and MariaDB, C<temp_table()> croaks if C<\$create_sql> holds several statements and a later one fails or is a query. The table it created stays until the connection closes, so drop it yourself to use the name again.
+Give one statement in C<\$create_sql>. What happens to several statements depends on the database (L<DBIx::QuickORM::Manual::Dialects/SQL WITH SEVERAL STATEMENTS>).
+
+=item 5.
+
+C<temp_table()> currently works on PostgreSQL, MySQL, MariaDB, SQLite, and DuckDB. Other dialects may add support later.
+
+=item 6.
+
+Open a transaction with C<txn()>. The ORM does not know about a C<BEGIN> that you send yourself, and C<temp_table()> may commit it.
 
 =back
 
@@ -3571,15 +3615,18 @@ The binds are written into the view as literals.
 
 =item 2.
 
-Croaks on MySQL and MariaDB, which have no temporary views.
+C<temp_view()> currently works on PostgreSQL, SQLite, and DuckDB. MySQL and MariaDB have no temporary views. Other dialects may add support later.
 
 =back
 
 =item @names = $orm->temp_tables
 
-Returns the names of the current connection's temporary tables and views, sorted.
+=item $count = $orm->temp_tables
+
+Returns the names of the current connection's temporary tables and views, sorted. In scalar context, returns how many there are.
 
     my @names = $orm->temp_tables;
+    my $count = $orm->temp_tables;
 
 =item $temp = $orm->temp($name)
 
@@ -3606,20 +3653,17 @@ For more details see L<DBIx::QuickORM::Manual::TempTables>.
 
 my $TEMP_COUNT = 0;
 
-# rethrow_at() keeps a string error's own location and appends the caller's.
 sub temp_table {
     my $self  = shift;
-    my $frame = [caller];
     my $temp;
-    eval { $temp = $self->_temp_table(0, $self->_temp_args(temp_table => @_)); 1 } or rethrow_at($frame, 'temp_table()', $@);
+    eval { $temp = $self->_temp_table(0, $self->_temp_args(temp_table => @_)); 1 } or rethrow_at([caller], 'temp_table()', $@);
     return $temp;
 }
 
 sub temp_view {
     my $self  = shift;
-    my $frame = [caller];
     my $temp;
-    eval { $temp = $self->_temp_view(0, $self->_temp_args(temp_view => @_)); 1 } or rethrow_at($frame, 'temp_view()', $@);
+    eval { $temp = $self->_temp_view(0, $self->_temp_args(temp_view => @_)); 1 } or rethrow_at([caller], 'temp_view()', $@);
     return $temp;
 }
 
@@ -3627,20 +3671,14 @@ sub temp_view {
 sub _temp_args {
     my $self = shift;
     my ($method, @args) = @_;
-    # an arrayref may be a 'pk' value, never a definition
-    my $def = sub { my $r = ref($_[0]); $r && $r ne 'ARRAY' };
-    my $bad = "$method() takes its definition first or last, and name => value options";
-    unless (@args % 2) {
-        # last, a ref may be an option's value: _temp_opts checks those
-        croak $bad if @args && $def->($args[0]);
-        return @args;
-    }
-    # undef: no definition
-    return @args               if !defined($args[0])  || $def->($args[0]);
-    return (pop(@args), @args) if !defined($args[-1]) || $def->($args[-1]);
-    # last, it may be 'pk'
-    croak "$method() takes a SELECT as \\[\$sql, \@binds], not a plain arrayref" if ref($args[0]) eq 'ARRAY';
-    croak $bad;
+    croak "$method() takes a SELECT as \\[\$sql, \@binds], not a plain arrayref" if @args % 2 && ref($args[0]) eq 'ARRAY';
+
+    # The definition is a reference or undef. It is never an arrayref, which is the value of 'pk'.
+    my $what = @args % 2 ? (ref($args[0]) || !defined($args[0]) ? shift(@args) : pop(@args)) : undef;
+    return ($what, @args) unless ref($args[0]) || (defined($what) && (!ref($what) || ref($what) eq 'ARRAY'));
+
+    my $kinds = $method eq 'temp_view' ? "a handle, \\\$select, or \\[\$select, \@binds]" : "a block, \\%columns, a handle, \\[\$select, \@binds], or \\\$create_sql";
+    croak "$method() takes its definition first or last, and name => value options. A definition is $kinds";
 }
 
 sub temp_tables { $_[0]->connection->temp_names }
@@ -3654,6 +3692,8 @@ sub temp {
 }
 
 =pod
+
+=head2 Loading types and row classes
 
 =over 4
 
@@ -3673,7 +3713,7 @@ $type - Required: A type name: C<JSON>, or C<+My::Type> for a full class name.
 
 =item 2.
 
-$context - Optional: The option or setting where the type was given. It is added to the error message if the class cannot be loaded.
+$context - Optional: Where the type was given: an option, such as C<types>, or a field, such as C<field 'tags' of the table 'users'>. The error message includes it if the class cannot be loaded.
 
 =back
 
@@ -3687,9 +3727,19 @@ sub require_type {
     my $self = shift;
     my ($type, $context) = @_;
 
-    my $class = $self->_type_class($type);
-    load_class(defined($context) ? "'$context' names the type '$type', which" : "The type '$type'", $class) unless $class->can('deflate');
+    my $class = $type  =~ m/^\+(.+)$/ ? $1 : "DBIx::QuickORM::Type::$type";
+    my $valid = $class =~ m/^\w+(?:::\w+)*$/;
+    return $class if $valid && $class->can('deflate');
 
+    my ($of) = ($context // '') =~ m/^(column|field|computed field) /;
+    my $what = $of ? "The $context has the type '$type', which" : defined($context) ? "'$context' names the type '$type', which" : "The type '$type'";
+    return $class if $valid && load_class($what, $class, 1);
+
+    # The class does not exist. Likely mistakes are a type of the database in 'type', and a full class name without '+'.
+    my $hint = ($of // '') eq 'column' ? "'type' takes a class that converts values, and 'db_type' takes a type of the database. " : '';
+    croak "$hint$what is not a valid type name" unless $valid;
+    $hint .= "The type name '$type' stands for $class. Write '+$type' for the class $type itself. " if $type =~ m/^\w.*::/;
+    load_class("$hint$what", $class);
     return $class;
 }
 
@@ -3726,6 +3776,8 @@ sub load_row_class {
 }
 
 =pod
+
+=head2 Arguments given to new()
 
 =over 4
 
@@ -3813,12 +3865,12 @@ Returns the C<like_aggregates> arrayref of function names given to C<new()>, or 
 
 =cut
 
-my %TAKES_ROW  = (update_row => 1, refresh_row => 1);
-my %READS_BACK = map { $_ => 1 } qw/insert insert_many update_row upsert upsert_many/;    # the methods that take read_back
-my %VOID       = (insert => 1, insert_many => 1, upsert_many => 1);                       # the methods that read nothing back in void context
+# The methods that add rows. The other two, update_row() and refresh_row(), take a row.
+my %ADDS_ROWS  = map { $_ => 1 } qw/insert insert_many upsert upsert_many/;
+my $BUILD_ARGS = [qw/canonical data row_class/];                              # the options that _row_class_opt() takes out
 
-# An optional first argument, [$frame, $name, $how], comes from a caller that holds the user's frame and its own
-# method name (_insert_fk(), find_or_insert(), a row's writes). Errors then name that method and croak at that frame.
+# An optional first argument, [$frame, $name, $how], comes from a caller with its own method name (find(), _insert_fk(),
+# find_or_insert(), a row's writes). Errors then name that method, and croak at $frame if the caller holds the user's.
 # $how is what _read_back_how() already returned for the write, so it does not warn twice.
 sub _primitive {
     my $self = shift;
@@ -3829,29 +3881,29 @@ sub _primitive {
     my @changes = $method eq 'update_row' ? (shift @args) : ();
     $FAIL->($frame, "Odd number of options to $name()") if @args % 2;
     my %opts = @args;
-    # with count, data is left for the Connection to refuse
-    my $data  = $opts{count} ? undef : delete $opts{data};
-    my @build = $self->_row_class_opt(\%opts, $data // $opts{data});
+    $FAIL->($frame, "$name() takes 'count' or 'data', not both") if $opts{count} && exists $opts{data} && $method =~ m/_many\z/;
+    my $data  = delete $opts{data};
+    my @build = $self->_row_class_opt(\%opts, $data);
     my $void  = !defined wantarray;
-    # upsert() takes void too, so its update may set the primary key with sql(), which skips the read-back
-    $opts{void} = 1 if $void && ($VOID{$method} || $method eq 'upsert');
+    my $adds  = $ADDS_ROWS{$method};
+    $opts{void} = 1 if $void && $adds;
     # options are checked here, so the error names the caller's line
     my $conn = $self->connection;
-    if (my @unknown = $conn->_unknown_params($method, \%opts)) { $FAIL->($frame, "Unknown argument(s) to $name(): " . join(', ' => @unknown)) }
+    if (my $unknown = $conn->_unknown_params($method, \%opts, $BUILD_ARGS)) { $FAIL->($frame, "Unknown argument(s) to $name(): $unknown") }
+    # checked here too, because the Connection would name refresh_row() in an error of find()
+    $FAIL->($frame, "$name() needs 'cache' or 'db' to be true") if !($opts{db} // 1) && !($opts{cache} // 1);
 
     # How the rows come back is decided here, so a refusal or a warning names the caller's line.
-    if ($READS_BACK{$method}) {
-        my $rows = $method eq 'update_row' ? \@changes : ref($arg) eq 'ARRAY' ? $arg : [$arg];
-        $opts{_read_back_how} = $how // $self->_read_back_how($frame, $name, $method, $table, \%opts, $rows);
+    if ($method ne 'refresh_row') {
+        my $rows = !$adds ? \@changes : ref($arg) eq 'ARRAY' ? $arg : [$arg];
+        $opts{_read_back_how} = $how // $self->_read_back_how($conn, $frame, $name, $method, $table, \%opts, $rows);
+
+        # Row data from a rolled-back transaction is not inserted, from the row or from its hash.
+        my $dead = $adds && DBIx::QuickORM::RowState->insert_refused(@$rows);
+        $FAIL->($frame, "$name() cannot write " . (ref($arg) eq 'ARRAY' ? 'one of the rows' : 'the row') . ": " . $conn->_blocked_reason($dead)) if $dead;
     }
 
-    # Row data from a rolled-back transaction is not inserted, from the row or from its hash.
-    if ($method eq 'insert' || $method eq 'insert_many' || $method eq 'upsert' || $method eq 'upsert_many') {
-        my $dead = DBIx::QuickORM::RowState->insert_refused(ref($arg) eq 'ARRAY' ? @$arg : $arg);
-        $FAIL->($frame, "Cannot $name a row: " . $conn->_blocked_reason($dead)) if $dead;
-    }
-
-    my $row = $TAKES_ROW{$method} && blessed($arg) && $arg->can('row_data') ? $arg : undef;
+    my $row = !$adds && blessed($arg) && $arg->can('row_data') ? $arg : undef;
     $FAIL->($frame, "A row object passed to $name() must take new data with set_row_data(). Pass \$row->row_data instead")
         if $row && (!$row->can('set_row_data') || $row->isa('DBIx::QuickORM::AggregateRow'));
 
@@ -3872,8 +3924,8 @@ sub _primitive {
 
 sub _read_back_how {
     my $self = shift;
-    my ($frame, @args) = @_;
-    my ($how, $refused, $warning) = $self->connection->_read_back(@args);
+    my ($conn, $frame,   @args)    = @_;
+    my ($how,  $refused, $warning) = $conn->_read_back(@args);
     $FAIL->($frame, $refused) if $refused;
     if ($warning) { $frame ? warn("$warning at $frame->[1] line $frame->[2].\n") : carp($warning) }
     return $how;
@@ -3888,7 +3940,7 @@ sub _find_or_insert {
     my %opts = @args;
 
     my @unknown = sort grep { !$FIND_OR_INSERT_ARGS{$_} } keys %opts;
-    croak_at($frame, "Unknown argument(s) to find_or_insert(): " . join(', ' => @unknown)) if @unknown;
+    croak_at($frame, "Unknown argument(s) to find_or_insert(): " . join(', ' => @unknown) . ". It takes: " . join(', ' => sort keys %FIND_OR_INSERT_ARGS)) if @unknown;
     croak_at($frame, "find_or_insert() needs the fields as a hashref") unless ref($fields) eq 'HASH';
     my $conn = $self->connection;
     croak_at($frame, "find_or_insert() needs a table name") unless defined($table) && !ref($table);
@@ -3898,26 +3950,22 @@ sub _find_or_insert {
     my $by = $opts{by} // $t->{pk} // croak_at($frame, "find_or_insert() needs 'by': the table '$table' has no primary key");
     croak_at($frame, "'by' must be a non-empty arrayref of field names") unless ref($by) eq 'ARRAY' && @$by;
     my @missing = grep { !exists $fields->{$_} } @$by;
-    croak_at($frame, "find_or_insert() finds by (" . join(', ' => @missing) . "), which the fields do not give") if @missing;
+    croak_at($frame, "find_or_insert() looks for the row by its primary key, unless 'by' names other fields, and the given fields have no " . join(', ' => map { "'$_'" } @missing) . ". Add the value, or name other fields with 'by'") if @missing;
 
-    my $debug = $self->{+DEBUG};
-    # the reads and the insert below can replace row data
-    local $debug->{caller} = $frame if $debug && !$debug->{caller};
     $conn->_check_fields($table, $t, sort keys %$fields);
     my $where = $conn->_deflate($table, $t, {map { $_ => $fields->{$_} } @$by}, $opts{raw});
-    my @undef = grep { !defined $where->{$_} } @$by;
-    croak_at($frame, "find_or_insert() cannot find by an undef value: (" . join(', ' => @undef) . ")") if @undef;
+    my @bad   = grep { !defined($where->{$_}) || is_sql($where->{$_}) } @$by;
+    croak_at($frame, "find_or_insert() needs a defined value that is not sql() for each 'by' field: (" . join(', ' => @bad) . ")") if @bad;
 
     # This runs before the find, so a refusal or a warning does not depend on whether the find returns a row.
-    my $how = $self->_read_back_how($frame, 'find_or_insert', insert => $table, {%opts, void => !defined wantarray}, [$fields]);
+    my $how = $self->_read_back_how($conn, $frame, 'find_or_insert', insert => $table, {%opts, void => !defined wantarray}, [$fields]);
 
-    my $h    = $self->handle($table)->data_only(canonical => 1)->where($where);
-    $h = $h->limit(2) if $conn->dialect->supports_limit;
     my $find = sub {
-        $h->clear;    # a retry after a failed insert must run the query again
-        my @found = $h->all;
-        croak_at($frame, "find_or_insert() found more than one row in '$table' by (" . join(', ' => @$by) . ")") if @found > 1;
-        return $found[0];
+        # A program's own builders may narrow every query, so they write this one. The connection is asked for each
+        # time, since the ORM may reconnect after a failed insert.
+        my $found = $self->_default_builders ? $self->connection->_find_by($table, $where) : [$self->handle($table)->data_only(canonical => 1)->where($where)->all];
+        croak_at($frame, "find_or_insert() found more than one row in '$table' by (" . join(', ' => @$by) . ")") if @$found > 1;
+        return $found->[0];
     };
 
     my $data = $find->();
@@ -3939,6 +3987,13 @@ sub _row {
     my ($table, $data, %opts) = @_;
     return undef unless $data;
 
+    # The common case, without the closure that _row_builder() makes for a list of rows.
+    if (!%opts) {
+        my $record = defined($table) ? $self->db_map->table($table) : undef;
+        my $class  = $self->_row_class($table, $record) // return $data;
+        return bless({orm => $self, table => $table, row_data => $data, qorm_table => $record}, $class) if $self->{+FAST_BLESS}->{$class};
+    }
+
     my $build = $self->_row_builder($table, %opts) or return $data;
     return $build->($data);
 }
@@ -3950,10 +4005,10 @@ sub _row_builder {
     # With row_class => undef in the call, the caller gets row data, copied by _data_copier() when it may be the row
     # cache's own hash. When the table or ORM has an undef row class, the caller gets the hashes without a copy.
     return $self->_data_copier($table, $opts{canonical}) if exists($opts{row_class}) && !defined($opts{row_class});
-    my $class = $opts{row_class} // $self->_row_class($table) // return undef;
 
     # Each row keeps its table's map object, so a dropped or reused temporary table does not change what it reads.
     my $record = defined($table) ? $self->db_map->table($table) : undef;
+    my $class  = $opts{row_class} // $self->_row_class($table, $record) // return undef;
     my $fast   = $self->{+FAST_BLESS}->{$class} //= $class->can('fast_bless') && $class->fast_bless ? 1 : 0;
     return sub { bless({orm => $self, table => $table, row_data => $_[0], qorm_table => $record}, $class) }
         if $fast;
@@ -3970,10 +4025,8 @@ sub _data_copier {
 
     my $pk = $self->db_map->pk($table);
     return undef unless $pk && @$pk && $self->connection->lookup->caches;
-    return \&_copy_data;
+    return sub { +{%{$_[0]}} };
 }
-
-sub _copy_data { +{%{$_[0]}} }
 
 # Takes row_class and canonical out of the options, and returns what _row_builder() needs. With data, row_class is
 # ignored.
@@ -3981,33 +4034,23 @@ sub _row_class_opt {
     my $self = shift;
     my ($opts, $data) = @_;
     my $canonical = delete $opts->{canonical};
-    my @canonical = $canonical ? (canonical => 1) : ();
+    my $given     = exists $opts->{row_class};
+    my $class     = delete $opts->{row_class};
+    croak "'row_class' must be a class name or undef"               if ref($class) && !$data;
+    return (row_class => undef, $canonical ? (canonical => 1) : ()) if $data || ($given && !defined $class);
 
-    if ($data) {
-        delete $opts->{row_class};
-        return (row_class => undef, @canonical);
-    }
-
-    unless (exists $opts->{row_class}) {
-        croak "'canonical' applies only to row data, so it needs 'data => 1'" if $canonical;
-        return ();
-    }
-
-    my $class = delete $opts->{row_class};
-    croak "'row_class' must be a class name or undef" if ref $class;
-    return (row_class => undef, @canonical) unless defined $class;
-
-    croak "'canonical' applies only to row data, so it needs 'data => 1', not a row class" if $canonical;
+    croak "'canonical' applies only to row data, so it needs 'data => 1'" . ($given ? ', not a row class' : '') if $canonical;
+    return () unless $given;
     $self->load_row_class($class);
     return (row_class => $class);
 }
 
 sub _row_class {
-    my $self    = shift;
-    my ($table) = @_;
-    my $t       = defined($table) ? $self->db_map->table_ref($table) : undef;
-    return $t->{row_class} if $t && exists $t->{row_class};
-    return $self->{+ROW_CLASS};
+    my $self = shift;
+    my ($table, $record) = @_;    # $record is the table's map object, from a caller that has it
+    $record //= $self->db_map->table($table) if defined $table;
+    my $t = ref($record) ? $record->() : {};
+    return exists($t->{row_class}) ? $t->{row_class} : $self->{+ROW_CLASS};
 }
 
 my $STR      = sub { defined($_[0]) && !ref($_[0]) && length($_[0]) };
@@ -4021,8 +4064,10 @@ my $HASH_OF = sub {
         ref($_[0]) eq 'HASH' && !grep { !$check->($_) } values %{$_[0]};
     };
 };
-my $LINK = sub {
-    ref($_[0]) eq 'HASH' && %{$_[0]} && !grep { !$STR->($_) } values %{$_[0]};
+my $HASH  = sub { ref($_[0]) eq 'HASH' };
+my $LINK  = $HASH_OF->($STR);
+my $LINKS = sub {
+    ref($_[0]) eq 'ARRAY' && !grep { !$LINK->($_) || !%$_ } @{$_[0]};
 };
 
 my $PACKAGE  = sub { $STR->($_[0]) && $_[0] =~ m/^[^\W\d]\w*(?:::\w+)*\z/ };
@@ -4032,6 +4077,8 @@ my $GENERATE = sub {
     return 0 if defined($gen->{namespace}) && !$PACKAGE->($gen->{namespace});
     return !ref($gen->{accessors});
 };
+# What each argument of new() must be, and its check. The arguments that name tables, fields, and types are checked
+# against the map later (see _setup_map).
 my %SHAPES = (
 
     row_class            => ['a class name or undef',     $OPT_STR],
@@ -4050,6 +4097,17 @@ my %SHAPES = (
 
     replica_assignment => ["'first', 'any', or 'rr'", sub { defined($_[0]) && !ref($_[0]) && $_[0] =~ m/^(?:first|any|rr)\z/ }],
 
+    types => ['a hashref of table => {field => type, undef, or {class => type, format => code, generate => mode}}', $HASH_OF->($HASH_OF->(sub { $OPT_STR->($_[0]) || $HASH->($_[0]) }))],
+
+    type_options    => ['a hashref of type => {format => code, generate => mode}', sub { !defined($_[0]) || $HASH_OF->($HASH)->($_[0]) }],
+    autotype        => ['undef or an arrayref of type names',                      sub { !defined($_[0]) || $STR_LIST->($_[0]) }],
+    append_autotype => ['an arrayref of type names',                               $STR_LIST],
+    fks             => ['a hashref of table => {table => [{field => field}]}',     $HASH_OF->($HASH_OF->($LINKS))],
+    pks             => ['a hashref of table or view => [fields]',                  $HASH_OF->($STR_LIST)],
+    omit            => ['a hashref of table => [fields]',                          $HASH_OF->($STR_LIST)],
+    default_fields  => ['a hashref of table => [fields]',                          $HASH_OF->($STR_LIST)],
+    row_classes     => ['a hashref of table => class name or undef',               $HASH_OF->($OPT_STR)],
+
     auto_omit => [
         'undef, or a hashref of types => [type names] and db_types => [type names]',
         sub {
@@ -4064,7 +4122,7 @@ my %SHAPES = (
         }
     ],
 
-    elective => ['an arrayref of table names', sub { $STR_LIST->($_[0]) }],
+    elective => ['an arrayref of table names', $STR_LIST],
 
     where_builders => [
         'a non-empty arrayref of where builders: classes or objects',
@@ -4074,7 +4132,7 @@ my %SHAPES = (
     ],
 );
 
-%ARGS = map { $_ => 1 } keys(%SHAPES), qw/dialect column_types datetime_parsers isolation tz dbh connect credentials db_map rescan _scan_key row_classes omit default_fields types type_options autotype append_autotype fks pks read_back multi_statements sql_builder _build_schema _check_map _declared_types _offline _internal/;
+%ARGS = map { $_ => 1 } keys(%SHAPES), qw/dialect column_types datetime_parsers isolation tz dbh connect credentials db_map rescan _scan_key read_back multi_statements sql_builder _build_schema _check_map _declared_types _offline _internal/;
 
 sub _check_args {
     my $self = shift;
@@ -4096,12 +4154,12 @@ sub _check_args {
     DBIx::QuickORM::Dialect->_given_class($self->{dialect})             if defined $self->{dialect};
     DBIx::QuickORM::Dialect->_check_column_types($self->{column_types}) if exists $self->{column_types};
 
-    # A new hashref, so an ORM class's stored argument is never changed.
     if (defined(my $gen = $self->{+GENERATE_ROW_CLASSES})) {
         my @bad = ref($gen) ? sort grep { !m/^(?:namespace|accessors)\z/ } keys %$gen : ();
         croak "'generate_row_classes' has the unknown key(s) " . join(', ' => @bad) . ". Only 'namespace' and 'accessors' are supported" if @bad;
         my ($ns, $acc) = ref($gen) ? @$gen{qw/namespace accessors/} : $gen;
         croak "'generate_row_classes' needs a 'namespace' to name the classes under, such as {namespace => 'My::App::Row', accessors => 1}" unless defined $ns;
+        # Store a new hashref, so that the argument stored in the ORM class does not change.
         $self->{+GENERATE_ROW_CLASSES} = {namespace => $ns, accessors => $acc ? 1 : 0};
     }
 }
@@ -4110,29 +4168,31 @@ my %FOLLOW_ARGS = (link => 1, via => 1);
 
 sub _follow_fk {
     my $self = shift;
-    my ($frame, $table, $data, $other, %params) = @_;
+    my ($frame, $table, $data, $other, @args) = @_;
 
+    croak_at($frame, "Odd number of options to follow_fk()") if @args % 2;
+    my %params  = @args;
     my @unknown = sort grep { !$FOLLOW_ARGS{$_} } keys %params;
-    croak_at($frame, "Unknown argument(s) to follow_fk(): " . join(', ' => @unknown)) if @unknown;
+    croak_at($frame, "Unknown argument(s) to follow_fk(): " . join(', ' => @unknown) . ". It takes: " . join(', ' => sort keys %FOLLOW_ARGS)) if @unknown;
 
     my $conn = $self->connection;
     my $map  = $conn->db_map;
-    croak_at($frame, "The table '$table' is not in the database map") unless defined($table) && $map->table_ref($table);
-    croak_at($frame, "follow_fk() needs the table to follow to")      unless defined($other) && length($other);
+    croak_at($frame, "The table '$table' is not in the database map" . $self->_absent_note($table)) unless defined($table) && $map->table_ref($table);
+    croak_at($frame, "follow_fk() needs the table to follow to")                                    unless defined($other) && length($other);
 
-    my $link   = $self->_link_for($frame, $map, $table, $other, \%params);
+    my $plan   = $self->_follow_plan($frame, $map, $table, $other, \%params);
+    my $link   = $plan->{link};
     my $is_row = blessed($data) && $data->can('row_data');
     $data = $data->row_data if $is_row;
     croak_at($frame, "follow_fk() needs row data (a hashref) or a row object") unless ref($data) eq 'HASH';
-    if (my @missing = grep { !exists $data->{$_} } sort keys %$link) {
-        my $debug = $self->{+DEBUG};
-        # the read can replace the row's canonical copy
-        local $debug->{caller} = $frame if $debug && !$debug->{caller};
+    my @missing = grep { !exists $data->{$_} } sort keys %$link;
+    # A row built by vivify() is not in the database, so a field it lacks has no value.
+    if (@missing && (DBIx::QuickORM::RowState->state($data) // '') ne 'vivified') {
         $data   = $conn->refresh_row($table, $data, fields => $self->_with_held($table, $data, @missing)) or croak_at($frame, "Cannot follow the foreign key: the row is no longer in the table '$table'");
         $is_row = 1;
     }
 
-    return $self->_fk_handle($other, {map { ($link->{$_} => $data->{$_}) } keys %$link}, $is_row);
+    return $self->_fk_handle($other, {map { ($link->{$_} => $data->{$_}) } keys %$link}, $is_row, $plan);
 }
 
 my %INSERT_FK_ARGS = (
@@ -4149,28 +4209,27 @@ sub _insert_fk {
     while (@args) {
         my $arg = shift @args;
         if (ref($arg) eq 'HASH') { push @rows => $arg; next }
+        croak_at($frame, "$name() takes each row as its own hashref, not an arrayref of rows")                   if ref($arg) eq 'ARRAY';
         croak_at($frame, "$name() takes option => value pairs and hashrefs of fields, not " . ($arg // 'undef')) if ref($arg) || !defined($arg);
-        croak_at($frame, "Unknown argument to $name(): $arg")         unless $INSERT_FK_ARGS{$method}->{$arg};
+        croak_at($frame, "Unknown argument to $name(): $arg. It takes: " . join(', ' => sort keys %{$INSERT_FK_ARGS{$method}})) unless $INSERT_FK_ARGS{$method}->{$arg};
+
         croak_at($frame, "The option '$arg' to $name() has no value") unless @args;
         $opts{$arg} = shift @args;
     }
-    croak_at($frame, "insert_fk() inserts one row. Use insert_many_fk() for more") if $method eq 'insert' && @rows != 1;
+    croak_at($frame, "insert_fk() needs the row to insert, as a hashref of fields") if $method eq 'insert' && !@rows;
+    croak_at($frame, "insert_fk() inserts one row. Use insert_many_fk() for more")  if $method eq 'insert' && @rows > 1;
 
-    my $conn  = $self->connection;
-    my $map   = $conn->db_map;
-    my $debug = $self->{+DEBUG};
-    # the reads and the inserts below can replace row data
-    local $debug->{caller} = $frame if $debug && !$debug->{caller};
-    croak_at($frame, "The table '$table' is not in the database map") unless defined($table) && $map->table_ref($table);
-    croak_at($frame, "$name() needs the table to insert into")        unless defined($other) && length($other);
+    my $conn = $self->connection;
+    my $map  = $conn->db_map;
+    croak_at($frame, "The table '$table' is not in the database map" . $self->_absent_note($table)) unless defined($table) && $map->table_ref($table);
+    croak_at($frame, "$name() needs the table to insert into")                                      unless defined($other) && length($other);
     my $link = $self->_link_for($frame, $map, $table, $other, {map { ($_ => delete $opts{$_}) } grep { exists $opts{$_} } qw/link via/}, $name);
 
     $data = $data->row_data if blessed($data) && $data->can('row_data');
     croak_at($frame, "$name() needs row data (a hashref) or a row object") unless ref($data) eq 'HASH';
-    if (my $state = DBIx::QuickORM::RowState->state($data)) {
-        croak_at($frame, "Cannot insert rows linked to a '$table' row: " . $conn->_blocked_reason($data))
-            if $state eq 'key_lost' || $state eq 'rolled_back' || DBIx::QuickORM::RowState->_gone_rolled_back($data);
-        croak_at($frame, "Cannot insert rows linked to a '$table' row that is not in the database");
+    if (DBIx::QuickORM::RowState->state($data)) {
+        my $reason = $conn->_blocked_reason($data);
+        croak_at($frame, "Cannot insert rows linked to a '$table' row" . (defined($reason) ? ": $reason" : ' that is not in the database'));
     }
     if (my @missing = grep { !exists $data->{$_} } sort keys %$link) {
         $data = $conn->refresh_row($table, $data, fields => $self->_with_held($table, $data, @missing)) or croak_at($frame, "Cannot insert linked rows: the row is no longer in the table '$table'");
@@ -4194,7 +4253,7 @@ sub _link_for {
     my ($frame, $map, $table, $other, $opts, $insert_method) = @_;
     croak_at($frame, "Give 'link' or 'via', not both")                  if defined($opts->{link}) && defined($opts->{via});
     return $self->_via_link($frame, $map, $table, $other, $opts->{via}) if defined $opts->{via};
-    return $self->_fk_link($frame, $map, $table, $other, $opts->{link}, $insert_method);
+    return $self->_fk_link($frame, $map, $table, $other, $opts->{link}, $insert_method, $opts->{join});
 }
 
 sub _via_link {
@@ -4203,7 +4262,7 @@ sub _via_link {
 
     croak_at($frame, "'via' must be a hashref of field => field") unless ref($via) eq 'HASH' && %$via;
     for my $t ($table, $other) {
-        croak_at($frame, "The table '$t' is not in the database map") unless $map->table_ref($t);
+        croak_at($frame, "The table '$t' is not in the database map" . $self->_absent_note($t)) unless $map->table_ref($t);
     }
     for my $ours (sort keys %$via) {
         my $theirs = $via->{$ours};
@@ -4216,13 +4275,14 @@ sub _via_link {
 
 sub _fk_link {
     my $self = shift;
-    my ($frame, $map, $table, $other, $given, $insert_method) = @_;
+    my ($frame, $map, $table, $other, $given, $insert_method, $join) = @_;
 
     my $forward = ($map->table_ref($table)->{fk} // {})->{$other} // [];
     croak_at($frame, "'$table' has a foreign key to '$other', which is not in the database map" . $self->_absent_note($other)) if @$forward && !$map->table_ref($other);
     croak_at($frame, "The table '$other' is not in the database map" . $self->_absent_note($other)) unless $map->table_ref($other);
     my @back  = map { +{reverse %$_} } @{($map->table_ref($other)->{fk} // {})->{$table} // []};
     my @links = $insert_method ? @back : (@$forward, @back);
+    return $links[0] if @links == 1 && !defined $given;
 
     my $key = sub {
         my ($l) = @_;
@@ -4236,26 +4296,78 @@ sub _fk_link {
         if ($insert_method && !$found{$key->($given)} && first { $key->($_) eq $key->($given) } @$forward) {
             croak_at($frame, "$insert_method() inserts rows that point at the '$table' row, but the link (" . join(', ' => map { "$_ => $given->{$_}" } sort keys %$given) . ") points from it");
         }
-        return $found{$key->($given)} // croak_at($frame, "The link (" . join(', ' => map { "$_ => $given->{$_}" } sort keys %$given) . ") matches no foreign key between '$table' and '$other'");
+        return $found{$key->($given)} // croak_at($frame, "The link (" . join(', ' => map { "$_ => $given->{$_}" } sort keys %$given) . ") matches no foreign key between '$table' and '$other'" . (%found ? ". Use " . $self->_link_choices(@found{sort keys %found}) : ''));
     }
 
     my @keys = sort keys %found;
     croak_at($frame, "$insert_method() inserts rows that point at the '$table' row, and '$other' has no foreign key to '$table'") if $insert_method && !@keys;
-    croak_at($frame, "There is no foreign key between '$table' and '$other'") unless @keys;
-    croak_at($frame, "There is more than one foreign key between '$table' and '$other'. Choose one with 'link'") if @keys > 1;
+    unless (@keys) {
+        my $from = $join ? $join->_from_choices($map, $other) : '';
+        croak_at($frame, "There is no foreign key between '$table' and '$other'. " . ($from ? "Start the link at another table of the join with $from, or name" : 'Name') . " the linked fields with via => {a field of '$table' => a field of '$other'}");
+    }
+    croak_at($frame, "There is more than one foreign key between '$table' and '$other'. Choose one with 'link': " . $self->_link_choices(@found{@keys})) if @keys > 1;
     return $found{$keys[0]};
 }
 
+# Returns a hashref with the link that follow_fk() uses, and with how its handle reads, from _fk_plan(). It is made once
+# for each pair of tables and each 'link' that was given, and kept on the ORM. Nothing empties it, because the map does
+# not change for permanent tables. It is not kept for a 'via', or for a temporary table, whose name can come back with
+# other keys.
+sub _follow_plan {
+    my $self = shift;
+    my ($frame, $map, $table, $other, $params) = @_;
+
+    # _link_for() refuses every other form of link.
+    my ($given, $via) = @{$params}{qw/link via/};
+    my $keep = !defined($via) && (!defined($given) || (ref($given) eq 'HASH' && %$given));
+    my $key  = $keep ? "$table\0" . $self->_plan_id($other, $given) : '';
+    return $self->{+FOLLOW_PLANS}->{$key} if $keep && $self->{+FOLLOW_PLANS}->{$key};
+
+    my $link = $self->_link_for($frame, $map, $table, $other, $params);
+    my $plan = {link => $link, %{$self->_fk_plan($other, values %$link)}};
+    $self->{+FOLLOW_PLANS}->{$key} = $plan if $keep && !grep { $map->table_ref($_)->{temp} } $table, $other;
+    return $plan;
+}
+
+# The key of a kept plan, without the table that the link starts from.
+sub _plan_id {
+    my $self = shift;
+    my ($other, $link) = @_;
+    return join "\0" => $other, map { ($_, $link->{$_} // '') } sort keys %{$link // {}};
+}
+
+# Returns the links as text for an error, such as "link => {editor_id => 'id'} or link => {user_id => 'id'}".
+sub _link_choices {
+    my $self = shift;
+    return join ' or ' => map {
+        my $link = $_;
+        'link => {' . join(', ' => map { "$_ => '$link->{$_}'" } sort keys %$link) . '}'
+    } @_;
+}
+
+# Returns the primary key that a row's link points at, as {field => value} in database form, with undef for a NULL. $id
+# is the link's _plan_id(). Returns undef for whatever needs follow_fk(): a link that has no kept plan yet, a link to
+# other fields than the whole primary key, a row that lacks a link field, and a row with no table.
+sub _link_key {
+    my $self = shift;
+    my ($row, $id) = @_;
+
+    my $plan = $self->{+FOLLOW_PLANS}->{($row->table // '') . "\0$id"};
+    return undef unless $plan && $plan->{by_pk};
+
+    my ($link, $data) = ($plan->{link}, $row->row_data);
+    return undef if grep { !exists($data->{$_}) || ref($data->{$_}) } keys %$link;
+    return {map { ($link->{$_} => $data->{$_}) } keys %$link};
+}
+
 sub _temp_table {
-    my $self        = shift;
-    my $from_handle = shift;
-    my $what        = @_ % 2 ? shift : undef;
-    croak "temp_table() takes a name as name => \$name" if defined($what) && !ref($what);
-    my %opts = $self->_temp_opts(temp_table => @_);
+    my $self = shift;
+    my ($from_handle, $what, @opts) = @_;
+    my %opts = $self->_temp_opts(temp_table => @opts);
     my $name = $opts{name} // $self->_temp_name;
 
-    # The hashref form needs no DSL. It maps column names to their add_column() options, and the columns are
-    # added in name order.
+    # A hashref maps column names to the options of add_column(). A hash has no order, so the columns are added in name
+    # order.
     if (ref($what) eq 'HASH') {
         croak "temp_table(\\%columns) needs at least one column" unless %$what;
         my $builder = DBIx::QuickORM::SchemaBuilder::Table::Temp->new(orm => $self, name => $name);
@@ -4297,11 +4409,10 @@ sub _temp_table {
 }
 
 sub _temp_view {
-    my $self        = shift;
-    my $from_handle = shift;
-    my $what        = shift;
+    my $self = shift;
+    my ($from_handle, $what, @opts) = @_;
     croak "temp_view() needs a handle or \\[\$select, \@binds], first or last" unless ref($what);
-    my %opts = $self->_temp_opts(temp_view => @_);
+    my %opts = $self->_temp_opts(temp_view => @opts);
     my $name = $opts{name} // $self->_temp_name;
 
     my $conn    = $self->connection;
@@ -4319,9 +4430,9 @@ sub _temp_opts {
     my $self = shift;
     my ($method, %opts) = @_;
     my @bad = sort grep { !$TEMP_OPTS{$_} } keys %opts;
-    croak "$method() got unknown option(s): " . join(', ' => @bad) if @bad;
-    croak "$method(): 'name' must be a non-empty string"           if exists($opts{name}) && !(defined($opts{name}) && !ref($opts{name}) && length($opts{name}));
-    croak "$method(): 'pk' must be an arrayref of field names"     if exists($opts{pk})   && !(ref($opts{pk}) eq 'ARRAY' && @{$opts{pk}});
+    croak "$method() got unknown option(s): " . join(', ' => @bad) . ". It takes: " . join(', ' => sort keys %TEMP_OPTS) if @bad;
+    croak "$method(): 'name' must be a non-empty string"       if exists($opts{name}) && !(defined($opts{name}) && !ref($opts{name}) && length($opts{name}));
+    croak "$method(): 'pk' must be an arrayref of field names" if exists($opts{pk})   && !(ref($opts{pk}) eq 'ARRAY' && @{$opts{pk}});
     return %opts;
 }
 
@@ -4337,7 +4448,7 @@ sub _temp_select {
         }
         my $source = $what->source;
         my ($sql, $binds) = $self->sql_builder->select($source, $dialect, $what->_select_request);
-        return ($source, $sql, $binds, $what->_temp_row_class);
+        return ($source, $sql, $binds, $what->_row_class_arg);
     }
 
     my $type  = ref($what);
@@ -4365,7 +4476,7 @@ sub _build_temp_table {
             $column->{db_type} = $db_type;
             push @{$spec->{checks}} => {sql => \$check} if defined $check;
         }
-        $column->{type} = $self->require_type($column->{type}, "column '$column->{name}'") if defined $column->{type};
+        $column->{type} = $self->require_type($column->{type}, "column '$column->{name}' of the temporary table '$name'") if defined $column->{type};
         $dialect->_resolve_column($column, "The column '$column->{name}' of the temporary table '$name'", $self->_type_mapper);
     }
 
@@ -4385,7 +4496,7 @@ sub _fill_columns {
     my $source = $handle->source;
     croak "fill() cannot name a join's columns. Give it \\[\$select_sql, \@binds] instead" if $source->isa('DBIx::QuickORM::Source::Join');
     my $fields = $source->select_fields($handle->fields);
-    croak "fill() needs to know the field names the handle selects. Give the handle fields(), or give fill() \\[\$select_sql, \@binds]" unless ref($fields);
+    croak "fill() cannot tell which fields the handle selects. Call fields() on the handle, or pass \\[\$select_sql, \@binds] to fill()" unless ref($fields);
     my @names = ref($fields) eq 'HASH' ? sort keys %$fields : @$fields;
     my %have  = map { ($_->{name} => 1) } @{$spec->{columns}};
     $have{$_} or croak "fill(): the handle selects '$_', which the temporary table does not have" for @names;
@@ -4423,7 +4534,7 @@ sub _setup_temp {
     for my $link (@links) {
         my ($what, $other, $ours, $theirs) = @$link;
         my $target = $other eq $name ? $record : $self->db_map->table_ref($other);
-        croak "$what references the table '$other', which is not in the database map" unless $target;
+        croak "$what references the table '$other', which is not in the database map" . $self->_absent_note($other) unless $target;
         $target->{fields}->{$_} or croak "$what references the column '$_' of '$other', which it does not have" for @$theirs;
         my %link;
         @link{@$ours} = @$theirs;
@@ -4442,7 +4553,7 @@ sub _setup_temp {
     }
 
     $self->_apply_key_types($one);
-    $self->_apply_passthrough($one);
+    $self->_finish_fields($one);
 }
 
 sub _temp_name { sprintf('qorm_tmp_%d_%08x', ++$TEMP_COUNT, int(rand(2**32))) }
@@ -4451,10 +4562,10 @@ sub _table_source {
     my $self    = shift;
     my ($table) = @_;
     my $sources = $self->{+TABLE_SOURCES} //= {};
-    return $sources->{$table // ''} if $sources->{$table // ''};
+    return $sources->{$table} if $sources->{$table};
     my $map = $self->db_map;
-    my $t   = defined($table) ? $map->table_ref($table) : undef;
-    return DBIx::QuickORM::Source::Table::Temp->new(orm => $self, table => $table, db_map => $map, kind => $t->{view} ? 'view' : 'table') if $t && $t->{temp};
+    my $t   = $map->table_ref($table);
+    return DBIx::QuickORM::Source::Table::Temp->new(orm => $self, table => $table, db_map => $map, kind => $t->{view} ? 'view' : 'table') if $t->{temp};
     return $sources->{$table} = DBIx::QuickORM::Source::Table->new(table => $table, db_map => $map);
 }
 
@@ -4472,29 +4583,39 @@ sub _with_held {
     return [(sort grep { $fields->{$_} } keys %$data), @missing];
 }
 
+# Returns what a handle on the rows of $other with these fields needs to know: its state, and whether the fields are the
+# whole primary key.
+sub _fk_plan {
+    my $self = shift;
+    my ($other, @fields) = @_;
+    my $t      = $self->db_map->table_ref($other) or croak "The table '$other' is not in the database map" . $self->_absent_note($other);
+    my $theirs = join "\0" => sort @fields;
+    my ($by_pk, @unique) = map { $_ && @$_ && join("\0" => sort @$_) eq $theirs ? 1 : 0 } $t->{pk}, @{$t->{unique} // []};
+    return {by_pk => $by_pk, typed => $t->{pk_types} ? 1 : 0, state => (grep { $_ } $by_pk, @unique) ? 'single' : 'multi'};
+}
+
 sub _fk_handle {
     my $self = shift;
-    my ($other, $values, $is_row) = @_;
+    my ($other, $values, $is_row, $plan) = @_;
+    $plan //= $self->_fk_plan($other, keys %$values);
 
-    my $map = $self->db_map;
-    my $t   = $map->table_ref($other) or croak "The table '$other' is not in the database map";
+    # With the whole primary key, the handle can read the row by its key, from the row cache or the database. That path
+    # takes the key in database form. The data of a row is in that form, but data built by hand may hold a typed key in
+    # its Perl form. So for hand-built data with a typed key the query runs, and it deflates the key.
+    my $by_pk = $plan->{by_pk} && ($is_row || !$plan->{typed}) && !grep { ref } values %$values;
 
-    my $theirs = join "\0" => sort keys %$values;
-    my $single = grep { join("\0" => sort @$_) eq $theirs } grep { $_ && @$_ } $t->{pk}, @{$t->{unique} // []};
+    # A NULL matches no row, so its handle gets an empty key and reads nothing.
+    my $null = grep { !defined } values %$values;
+    my $key  = $null ? {} : $by_pk ? {%$values} : undef;
 
-    # A row's data holds plain database values, which find() takes raw. Hand-built data may hold a typed key in its Perl
-    # form. For hand-built data, the handle reads by primary key, the path that find() uses, only when the key is
-    # untyped. Otherwise the query runs, and it deflates the key.
-    my $by_pk = $t->{pk} && @{$t->{pk}} && join("\0" => sort @{$t->{pk}}) eq $theirs && !grep { !defined || ref } values %$values;
-    $by_pk &&= $is_row || !$t->{pk_types};
-
-    return DBIx::QuickORM::Handle->new(
+    my %handle = (
         orm    => $self,
         source => $self->_table_source($other),
         where  => {map { ("$other.$_" => $values->{$_} // sql('IS NULL AND 1 = 0')) } keys %$values},
-        state  => $single ? 'single' : 'multi',
-        $by_pk ? (pk_values => {%$values}) : (),
+        state  => $plan->{state},
+        $key ? (pk_values => $key) : (),
     );
+    return bless(\%handle, 'DBIx::QuickORM::Handle');
 }
 
 sub _connector_for {
@@ -4505,41 +4626,34 @@ sub _connector_for {
     croak "new() needs exactly one of 'dbh', 'connect', or 'credentials'" . (@forms ? ", got: " . join(', ' => @forms) : '') unless @forms == 1;
 
     my ($form) = @forms;
-    my $arg    = delete $args->{$form};
-    my $can    = $form ne 'dbh';
+    my $arg = delete $args->{$form};
 
     if ($form eq 'connect') {
         croak "'connect' must be a code reference" unless ref($arg) eq 'CODE';
-        return ($arg, $can);
+        return $arg;
     }
 
     if ($form eq 'dbh') {
         croak "'dbh' must be a DBI database handle" unless blessed($arg) && $arg->isa('DBI::db');
-        my $code = sub {
-            croak "This ORM was given a 'dbh', so it cannot open another database connection" unless $arg;
+        return sub {
+            croak "This ORM was given a 'dbh', so it cannot open another database connection. Build the ORM with 'connect' or 'credentials' instead" unless $arg;
             my $dbh = $arg;
             undef $arg;
             return $dbh;
         };
-        return ($code, $can);
     }
 
     croak "'credentials' must be a hashref with a 'dsn'" unless ref($arg) eq 'HASH' && $STR->($arg->{dsn});
     my @unknown = sort grep { !m/^(?:dsn|user|pass|attrs)$/ } keys %$arg;
-    croak "Unknown key(s) in 'credentials': " . join(', ' => @unknown) if @unknown;
-    croak "'attrs' in 'credentials' must be a hashref"                 if defined($arg->{attrs}) && ref($arg->{attrs}) ne 'HASH';
+    croak "Unknown key(s) in 'credentials': " . join(', ' => @unknown) . ". The keys are: attrs, dsn, pass, user" if @unknown;
+    croak "'attrs' in 'credentials' must be a hashref"                                                            if defined($arg->{attrs}) && ref($arg->{attrs}) ne 'HASH';
 
     my ($dsn, $user, $pass) = @{$arg}{qw/dsn user pass/};
     croak "Do not turn AutoCommit off in 'credentials' attrs. The ORM manages transactions"
         if $arg->{attrs} && exists($arg->{attrs}->{AutoCommit}) && !$arg->{attrs}->{AutoCommit};
 
     my $attrs = {%{$arg->{attrs} // {}}, RaiseError => 1, AutoCommit => 1};
-    return (sub { DBI->connect($dsn, $user, $pass, $attrs) }, $can);
-}
-
-sub _build_debug {
-    require DBIx::QuickORM::Debug;
-    return DBIx::QuickORM::Debug->new;
+    return sub { DBI->connect($dsn, $user, $pass, $attrs) };
 }
 
 sub _build_sql_builder {
@@ -4558,6 +4672,9 @@ sub _build_sql_builder {
     return $builder;
 }
 
+# True when the ORM has the default SQL builder and where builders, whose SQL holds no plain value.
+sub _default_builders { $_[0]->{+DEFAULT_BUILDERS} //= ref($_[0]->{+SQL_BUILDER}) eq 'DBIx::QuickORM::SQLBuilder::SQLAbstract' && "@{$_[0]->{+WHERE_BUILDERS}}" eq "@DEFAULT_WHERE_BUILDERS" ? 1 : 0 }
+
 sub _where_builders {
     my $self = shift;
     my ($what, $builders) = @_;
@@ -4574,12 +4691,19 @@ sub _where_builders {
     return [@$builders];
 }
 
+# Builds the Connection of a slot on the node named $name, and sets up its session. In a pool of more than one node, an
+# error gets a line naming the node. An error object passes through as it is.
 sub _connect {
     my $self = shift;
-    my %args = @_;
-    my $slot = delete($args{slot}) // $self;
-    $args{dbh} //= $self->{+CONNECTOR}->();
-    my $conn = DBIx::QuickORM::Connection->new(read_back => $self->{+READ_BACK}, %args);
+    my ($slot, $name, %args) = @_;
+
+    my $conn;
+    unless (eval { $conn = DBIx::QuickORM::Connection->new(read_back => $self->{+READ_BACK}, elective => $self->{+ELECTIVE}, %args); 1 }) {
+        my $err = $@;
+        die $err if ref($err) || keys(%{$self->{+NODES}}) == 1;
+        chomp($err);
+        die "$err\n    (on the node '$name')\n";
+    }
     return $conn unless defined $self->{+PING_AFTER};
 
     # If a statement fails, the next connection() pings, so a busy process recovers from a lost connection instead
@@ -4602,7 +4726,7 @@ sub _close_connection {
     my $conn = $self->{+CONNECTION};
     unless ($self->{+_CAN_CONNECT}) {
         croak "An offline ORM has no database connection, so $name cannot be used" if $conn && $conn->isa('DBIx::QuickORM::Connection::Offline');
-        croak "This ORM was given a 'dbh', so it cannot open another database connection, which $name needs";
+        croak "This ORM was given a 'dbh', so it cannot open another database connection, which $name needs. Build the ORM with 'connect' or 'credentials' instead";
     }
 
     return unless $conn && $conn->pid;    # never opened, or already closed
@@ -4625,9 +4749,11 @@ my %NODE_KEYS        = map { $_ => 1 } qw/dsn user pass attrs connect primary fa
 sub _setup_pool {
     my $self = shift;
 
+    my @forms = grep { exists $self->{$_} } qw/dbh connect credentials/;
+    $self->{+_CAN_CONNECT} = !exists $self->{dbh};
+
     my @nodes;
     if (exists $self->{pool}) {
-        my @forms = grep { exists $self->{$_} } qw/dbh connect credentials/;
         croak "'pool' cannot be combined with " . join(', ' => map { "'$_'" } @forms) . ". List every node in the pool" if @forms;
 
         my @list   = @{delete $self->{pool}};
@@ -4644,14 +4770,10 @@ sub _setup_pool {
             croak "Two nodes in 'pool' are named '$name'"                                                   if $seen{$name}++;
             push @nodes => $self->_pool_node($name, $node, $shared);
         }
-        $self->{+_CAN_CONNECT} = 1;
     }
     else {
-        my @forms = grep { exists $self->{$_} } qw/dbh connect credentials/;
         croak "new() needs 'pool', or exactly one of 'dbh', 'connect', or 'credentials'" unless @forms;
-        my ($code, $can) = $self->_connector_for($self);
-        $self->{+_CAN_CONNECT} = $can;
-        @nodes = ({name => 'primary', primary => 1, connector => $code});
+        @nodes = ({name => 'primary', primary => 1, connector => $self->_connector_for($self)});
     }
 
     for my $role (qw/primary fallback/) {
@@ -4664,12 +4786,9 @@ sub _setup_pool {
     }
     croak "'pool' needs at least one node with 'primary'" unless grep { $_->{primary} } @nodes;
 
-    my @replicas = grep { $_->{replica} } @nodes;
-    $replicas[$_]->{index} = $_ for 0 .. $#replicas;
-
     $self->{+NODES}        = {map { ($_->{name} => $_) } @nodes};
     $self->{+MAIN_ORDER}   = [(sort { $a->{primary} <=> $b->{primary} } grep { $_->{primary} } @nodes), (sort { $a->{fallback} <=> $b->{fallback} } grep { $_->{fallback} } @nodes)];
-    $self->{+REPLICAS}     = \@replicas;
+    $self->{+REPLICAS}     = [grep { $_->{replica} } @nodes];
     $self->{+REPLICA_TURN} = 0;
     $self->{+CONNECTOR}    = $self->{+MAIN_ORDER}->[0]->{connector};
     return;
@@ -4682,7 +4801,7 @@ sub _pool_node {
 
     croak "The node '$name' in 'pool' must be a hashref" unless ref($node) eq 'HASH';
     my @bad = sort grep { !$NODE_KEYS{$_} } keys %$node;
-    croak "Unknown key(s) in the node '$name': " . join(', ' => @bad) if @bad;
+    croak "Unknown key(s) in the node '$name': " . join(', ' => @bad) . ". The keys are: " . join(', ' => sort keys %NODE_KEYS) if @bad;
 
     my %record = (name => $name);
     for my $role (qw/primary fallback/) {
@@ -4713,55 +4832,38 @@ sub _pool_node {
     my %attrs = (%{$shared->{attrs} // {}}, %{$node->{attrs} // {}});
     $creds{attrs} = \%attrs if %attrs;
 
-    ($record{connector}) = $self->_connector_for({credentials => \%creds});
+    $record{connector} = $self->_connector_for({credentials => \%creds});
     return \%record;
 }
 
-# For the first connect, returns a new handle from the pinned node if there is a pin, and otherwise from the first
-# primary or fallback node that connects. The node becomes the main node. Only a failure to get a handle moves on to the
-# next node. The session setup runs later, in the first connect, and croaks if it fails.
-sub _first_main_dbh {
+# Returns a new handle for the main connection, from the pinned node if there is a pin (see reconnect($name)), and
+# otherwise from the first primary or fallback node that connects, which becomes the main node. Every walk starts from
+# the top of the order, so the ORM returns to the first primary once it is back. Only a failure to get a handle moves on
+# to the next node. A handle the ORM cannot use and a failed session setup croak later, in the caller.
+sub _main_dbh {
     my $self = shift;
-    return $self->_walk_main(sub {
-        my $dbh;
-        return (0, $@) unless eval { $dbh = $_[0]->{connector}->(); 1 };
-        return defined($dbh) ? (1, $dbh) : (0, $self->_no_handle($_[0]->{name}));
-    });
-}
-
-# Opens a new main connection on the first primary or fallback node that connects, and makes it the main node. Every
-# new main connection starts from the top of the order, so the ORM returns to the first primary once it is back. A
-# pinned ORM tries only the pinned node.
-sub _connect_main {
-    my $self = shift;
-    croak "This ORM has not connected yet (it was built with connect_to => undef, or by clone()). Call connect() or connect(\$name) first" if $self->{+PENDING};
-
-    my $new = $self->_walk_main(sub {
-        my ($new, $err) = $self->_connect_like($self->{+CONNECTION}, connector => $_[0]->{connector}, soft => 1, node => $_[0]);
-        return $new ? (1, $new) : (0, $err);
-    });
-    @{$self}{+CONNECTION, +LAST_USED} = ($new, time);
-    return $new;
-}
-
-# Tries each primary and fallback node in order with the given sub, which returns (1, $result) or (0, $error). A pinned
-# ORM tries only the pinned node. The first node that succeeds becomes the main node, and its result is returned.
-sub _walk_main {
-    my $self = shift;
-    my ($try) = @_;
 
     my @errors;
     my $pinned = $self->{+PINNED};
     for my $node ($pinned ? $self->{+NODES}->{$pinned} : @{$self->{+MAIN_ORDER}}) {
-        my ($ok, $got) = $try->($node);
-        unless ($ok) {
-            push @errors => [$node, $got];
-            next;
+        my ($dbh, $err) = $self->_node_dbh($node);
+        if (defined $dbh) {
+            @{$self}{+MAIN_NODE, +CONNECTOR} = ($node->{name}, $node->{connector});
+            return $dbh;
         }
-        @{$self}{+MAIN_NODE, +CONNECTOR} = ($node->{name}, $node->{connector});
-        return $got;
+        push @errors => [$node, $err];
     }
     $self->_no_main_node(@errors);
+}
+
+# Returns a new handle from the node's connector, or (undef, $error) when it dies or returns nothing.
+sub _node_dbh {
+    my $self = shift;
+    my ($node) = @_;
+    my $dbh;
+    return (undef, $@)                               unless eval { $dbh = $node->{connector}->(); 1 };
+    return (undef, $self->_no_handle($node->{name})) unless defined $dbh;
+    return $dbh;
 }
 
 # The error for a connect sub that returned nothing, which counts as a node that is down.
@@ -4784,44 +4886,44 @@ sub _no_main_node {
     croak "No primary or fallback node could connect:\n" . join('' => map { "  $_->[0]->{name}: " . ($_->[1] =~ s/\s+\z//r) . "\n" } @errors);
 }
 
-# Checks the arguments of replica() on a handle, and returns the choice stored on the handle: {one => $index}, or
-# {strategy => $strategy, list => \@indexes}. An index is a position in the list of replica nodes.
+# Checks the arguments of replica() on a handle, and returns the choice stored on the handle: {one => $node}, or
+# {strategy => $strategy, list => \@nodes}, where a node is its record.
 sub _replica_choice {
     my $self = shift;
     my @args = @_;
 
-    my $replicas = $self->{+REPLICAS} // [];
-    return {one => $self->_replica_index($args[0])} if @args == 1 && !(defined($args[0]) && !ref($args[0]) && $REPLICA_STRATEGY{$args[0]});
+    return {one => $self->_replica_node($args[0])} if @args == 1 && !(defined($args[0]) && !ref($args[0]) && $REPLICA_STRATEGY{$args[0]});
 
     my $strategy = @args ? shift(@args) : $self->{+REPLICA_ASSIGNMENT};
     croak "replica() takes a strategy (first, any, or rr) before a list of replicas, got '" . ($strategy // 'undef') . "'"
         unless defined($strategy) && !ref($strategy) && $REPLICA_STRATEGY{$strategy};
-    return {strategy => $strategy, list => [@args ? map { $self->_replica_index($_) } @args : 0 .. @$replicas - 1]};
+    return {strategy => $strategy, list => [@args ? map { $self->_replica_node($_) } @args : @{$self->{+REPLICAS} // []}]};
 }
 
-sub _replica_index {
+sub _replica_node {
     my $self = shift;
     my ($name) = @_;
     croak "replica() takes replica names" unless defined($name) && !ref($name) && length($name);
-    my $node = ($self->{+NODES} // {})->{$name} or croak "No replica is named '$name'";
+    my $node = ($self->{+NODES} // {})->{$name};
+    unless ($node) {
+        my @names = map { $_->{name} } @{$self->{+REPLICAS} // []};
+        croak "No replica is named '$name'. " . (@names ? "The replicas: " . join(', ' => @names) : "This ORM has no replica nodes");
+    }
     croak "The node '$name' is not a replica. Give it replica => 1 in 'pool' to read from it" unless $node->{replica};
-    return $node->{index};
+    return $node;
 }
 
-# Returns the Connection a replica handle's query runs on, the replica's record, an error, and warnings. The handle
-# raises the error and warnings, so the warnings and a connect error name the caller's line. A session setup error is
-# rethrown as it is. When every replica in the strategy's list is down, or
-# the list is empty, it returns the main Connection and no record. On an error it returns no Connection.
+# Returns the Connection that the query of a replica handle runs on, and the replica's record. When every replica in the
+# strategy's list is down, or the list is empty, it returns the main Connection and no record. It croaks for a replica
+# that connects but fails its session setup, or that returns a handle the ORM cannot use.
 sub _replica_connection {
-    my $self     = shift;
+    my $self = shift;
     my ($choice) = @_;
-    my $replicas = $self->{+REPLICAS};
 
-    if (defined(my $index = $choice->{one})) {
-        my $replica = $replicas->[$index];
+    if (my $replica = $choice->{one}) {
         my ($conn, $err) = $self->_use_replica($replica);
-        return ($conn, $replica) if $conn;
-        return (undef, undef, "The replica '$replica->{name}' could not connect: " . ($err =~ s/\s+\z//r));
+        $FAIL->(undef, "The replica '$replica->{name}' could not connect: " . ($err =~ s/\s+\z//r)) unless $conn;
+        return ($conn, $replica);
     }
 
     my @list = @{$choice->{list}};
@@ -4833,48 +4935,24 @@ sub _replica_connection {
         @list = (@list[$start .. $#list], @list[0 .. $start - 1]);
     }
 
-    my ($now, @warnings) = (time);
-    for my $replica (@{$replicas}[@list]) {
-        next if $replica->{down_until} && $replica->{down_until} > $now;
-        my ($conn, $err);
-        # A replica that connects but fails its session setup, or returns a handle the ORM cannot use, croaks. The error
-        # goes back to the handle, which raises it after the warnings for the replicas already found down.
-        return (undef, undef,    $@,    @warnings) unless eval { ($conn, $err) = $self->_use_replica($replica); 1 };
-        return ($conn, $replica, undef, @warnings) if $conn;
-        push @warnings => "The replica '$replica->{name}' could not connect, so queries skip it for " . REPLICA_DOWN_SECONDS() . " seconds. The error: $err";
+    for my $replica (@list) {
+        next if ($replica->{down_until} // 0) > time;
+        my ($conn, $err) = $self->_use_replica($replica);
+        return ($conn, $replica) if $conn;
+        $WARN->(undef, "The replica '$replica->{name}' could not connect, so queries skip it for " . REPLICA_DOWN_SECONDS() . " seconds. The error: $err");
     }
 
-    return ($self->connection, undef, undef, @warnings);
+    return $self->connection;
 }
 
 # Returns the replica's Connection, connecting it when needed, or (undef, $error) after marking it down.
 sub _use_replica {
     my $self = shift;
     my ($replica) = @_;
-    my ($conn, $err) = $self->_slot_connection($replica, 1);
-    if ($conn) {
-        delete $replica->{down_until};
-        return $conn;
-    }
-    $replica->{down_until} = time + REPLICA_DOWN_SECONDS();
-    return (undef, $err);
-}
-
-# For ensure_connected(): returns undef when the replica is connected and answers a ping, or the error.
-sub _ensure_replica {
-    my $self = shift;
-    my ($replica) = @_;
-
-    my $conn = $replica->{+CONNECTION};
-    if ($conn && $conn->pid == $$) {
-        return undef if $conn->_in_use || $conn->_ping;
-        $conn->_close('the ping in ensure_connected() failed');
-    }
-
-    ($conn, my $err) = $self->_slot_connection($replica, 1);
-    return $err unless $conn;
-    delete $replica->{down_until};
-    return undef;
+    my ($conn, $err) = $self->_slot_connection($replica);
+    if   ($conn) { delete $replica->{down_until} }
+    else         { $replica->{down_until} = time + REPLICA_DOWN_SECONDS() }
+    return ($conn, $err);
 }
 
 sub _close_replicas {
@@ -4888,61 +4966,28 @@ sub _close_replicas {
     return;
 }
 
-# Opens a new Connection with the settings of $conn. Pass 'connector' to open it with another connector, the current
-# main node's by default. Pass 'slot' to choose the slot whose last use is reset when a statement fails, the main slot
-# by default. Pass 'node', the node's record, when the connector opens a pool node. With 'soft', it returns
-# (undef, $error) instead of dying when the connector dies or returns nothing. Once there is a handle, a handle the ORM
-# cannot use or a failed session setup always dies, so the node is not skipped.
+# Opens a new Connection with the settings of $conn, and dies on every error. Options:
+#   - node: the record of a replica, to open it there. A failed statement then resets the last use of the replica's
+#     slot. The default is the current main node, and the main slot.
+#   - dbh: the handle of the node, when it is open already.
 sub _connect_like {
     my $self = shift;
     my ($conn, %opts) = @_;
-    my $connector = $opts{connector} // $self->{+CONNECTOR};
+    my $node = $opts{node} // $self->{+NODES}->{$self->{+MAIN_NODE}};
+    my $dbh  = $opts{dbh}  // $node->{connector}->() // confess $self->_no_handle($node->{name});
 
-    # Without 'node', the connection goes to the current main node.
-    my $name = $opts{node} ? $opts{node}->{name} : $self->{+MAIN_NODE};
-
-    my $dbh;
-    if ($opts{soft}) {
-        eval { $dbh = $connector->(); 1 } or return (undef, $@);
-        return (undef, $self->_no_handle($name)) unless defined $dbh;
-    }
-    else {
-        $dbh = $connector->();
-        confess $self->_no_handle($name) unless defined $dbh;
-    }
-
-    if (my $node = $opts{node}) {
-        my $why = DBIx::QuickORM::Connection->_dbh_problem($dbh);
-        if    ($why) { $why = "The connect sub of the node '$node->{name}' returned a handle the ORM cannot use: $why" }
-        elsif ((my $driver = $dbh->{Driver}->{Name}) ne $self->{+DRIVER}) {
-            $why = "The node '$node->{name}' uses the driver '$driver', but the ORM's first connection uses '$self->{+DRIVER}'. Every node must use the same driver";
-        }
-        confess $why if $why;
-    }
+    my $why = DBIx::QuickORM::Connection->_dbh_problem($dbh);
+    confess "The connect sub of the node '$node->{name}' returned a handle the ORM cannot use: $why" if $why;
+    my $driver = $dbh->{Driver}->{Name};
+    confess "The node '$node->{name}' uses the driver '$driver', but the ORM's first connection uses '$self->{+DRIVER}'. Every node must use the same driver" if $driver ne $self->{+DRIVER};
 
     my @args = (
         dbh     => $dbh,
-        slot    => $opts{slot},
         db_map  => $self->{+FINISHED_MAP},
         dialect => $conn->_given_dialect,
         map { $_ => $conn->$_ } qw/retain_cache enforce_canon debug isolation time_zone datetime_parsers lookup_class/,
     );
-    return $self->_on_node($name, sub { $self->_connect(@args) });
-}
-
-# Runs the session setup in $code for the node $name. In a pool of more than one node, an error gets a line naming the
-# node. An error object passes through as it is.
-sub _on_node {
-    my $self = shift;
-    my ($name, $code) = @_;
-    return $code->() unless keys(%{$self->{+NODES} // {}}) > 1;
-
-    my $got;
-    return $got if eval { $got = $code->(); 1 };
-    my $err = $@;
-    die $err if ref $err;
-    chomp($err);
-    die "$err\n    (on the node '$name')\n";
+    return $self->_connect($opts{node} // $self, $node->{name}, @args);
 }
 
 my @DEFAULT_AUTOTYPE = qw/UUID JSON DateTime Boolean/;
@@ -4950,7 +4995,6 @@ my @DEFAULT_AUTOTYPE = qw/UUID JSON DateTime Boolean/;
 sub _copy_map {
     my $self = shift;
     my ($given) = @_;
-    return undef unless defined $given;
 
     my $data = blessed($given) && $given->isa('DBIx::QuickORM::Map') ? $given->dump : $given;
     croak "'db_map' must be a DBIx::QuickORM::Map or a hashref of map data" unless ref($data) eq 'HASH';
@@ -4969,11 +5013,10 @@ sub _without_absent {
 
     my %args;
     for my $arg (TYPES(), OMIT(), DEFAULT_FIELDS(), PKS(), ROW_CLASSES(), READ_BACK_TABLES(), FKS()) {
-        my $given = $self->{$arg};
-        next unless ref($given) eq 'HASH';
+        my $given = $self->{$arg} or next;
         $args{$arg} = {map { $absent{$_} ? () : ($_ => $given->{$_}) } keys %$given};
     }
-    for my $links (grep { ref($_) eq 'HASH' } values %{$args{+FKS} // {}}) {
+    for my $links (values %{$args{+FKS} // {}}) {
         $links = {map { $absent{$_} ? () : ($_ => $links->{$_}) } keys %$links};
     }
     return %args;
@@ -4986,14 +5029,7 @@ sub _lacks_elective {
     return scalar grep { $_ eq $name } @{$self->{+ELECTIVE} // []};
 }
 
-sub _absent_note {
-    my $self   = shift;
-    my ($name) = @_;
-    my $gone   = $self->connection->_gone_note($name);
-    return $gone                                                   if length $gone;
-    return " (it is elective, and this database does not have it)" if $self->_lacks_elective($name);
-    return '';
-}
+sub _absent_note { $_[0]->connection->_absent_note($_[1]) }
 
 sub _setup_map {
     my $self = shift;
@@ -5010,7 +5046,7 @@ sub _setup_map {
     $self->_apply_default_fields($map);
     $self->_apply_row_classes($map, $internal);
     $self->_apply_key_types($map);
-    $self->_apply_passthrough($map);
+    $self->_finish_fields($map);
     $self->_apply_read_back($map, $given);
     $self->_install_accessors($map) unless $internal;
 }
@@ -5042,14 +5078,9 @@ sub _apply_read_back {
 sub _autotype_list {
     my $self = shift;
 
-    my $asked  = exists $self->{+AUTOTYPE};
-    my $append = exists $self->{+APPEND_AUTOTYPE};
-    croak "'autotype' must be undef or an arrayref of type names" if $asked && defined($self->{+AUTOTYPE}) && !$STR_LIST->($self->{+AUTOTYPE});
-    croak "'append_autotype' must be an arrayref of type names" if $append && !$STR_LIST->($self->{+APPEND_AUTOTYPE});
-
     return [
-        (map { $self->_load_type(autotype        => $_) } $asked  ? @{$self->{+AUTOTYPE} // []}  : @DEFAULT_AUTOTYPE),
-        (map { $self->_load_type(append_autotype => $_) } $append ? @{$self->{+APPEND_AUTOTYPE}} : ()),
+        (map { $self->_load_type(autotype => $_) } exists $self->{+AUTOTYPE} ? @{$self->{+AUTOTYPE} // []} : @DEFAULT_AUTOTYPE),
+        (map { $self->_load_type(append_autotype => $_) } @{$self->{+APPEND_AUTOTYPE} // []}),
     ];
 }
 
@@ -5059,112 +5090,102 @@ sub _type_mapper {
     return $self->{+TYPE_MAPPER} //= DBIx::QuickORM::Process::TypeMapper->new(dialect => $self->{+CONNECTION}->dialect, types => $self->_autotype_list, column_types => $self->{+COLUMN_TYPES});
 }
 
-# Sets the type class of every field in the map. The first of these that has an answer decides it:
-#   1. The types argument. An undef there removes the type.
-#   2. A map given to new(): the type the field already has.
-#   3. The type declared for the column in its table class.
-#   4. Autotype. A map given to new() skips this step.
-# When new() asks for autotyping, a given map is treated like a scanned one.
-sub _set_field_types {
-    my $self = shift;
-    my ($map, $given, $types) = @_;
-
-    my $keep     = $given && !exists $self->{+AUTOTYPE} && !exists $self->{+APPEND_AUTOTYPE};
-    my $declared = $self->{_declared_types} ? $self->{_declared_types}->() : {};
-    my $mapper   = $keep                    ? undef                        : $self->_type_mapper;
-    my $dialect  = $self->{+CONNECTION}->dialect;
-
-    my $tables = $map->dump;
-    for my $table (keys %$tables) {
-        my $fields = $tables->{$table}->{fields};
-        my ($set, $mine) = ($types->{$table} // {}, $declared->{$table} // {});
-        for my $name (keys %$fields) {
-            my $field = $fields->{$name};
-            my $class;
-
-            if ($set->{$name} && exists $set->{$name}->{class}) {
-                $class = $set->{$name}->{class};
-                $class = $self->require_type($class, TYPES()) if defined $class;
-            }
-            elsif ($keep && defined $field->{orm_type}) { $class = $self->require_type("+$field->{orm_type}", 'db_map') }
-            elsif (defined $mine->{$name})              { $class = $self->require_type($mine->{$name}, "$table.$name") }
-            elsif ($mapper)                             { $class = $mapper->orm_type_for($name, $field) }
-
-            if (defined $class) { $field->{orm_type} = $class }
-            else                { delete $field->{orm_type} }
-        }
-    }
-}
-
+# Checks the arguments types and type_options, and gives every field its type class and its hints.
 sub _apply_types {
     my $self = shift;
     my ($map, $given) = @_;
 
-    my %hints = (
+    my %known = (
         format   => ['a code reference',                     sub { ref($_[0]) eq 'CODE' }],
         generate => ["'none', 'prefer_db', or 'prefer_orm'", sub { defined($_[0]) && $_[0] =~ m/^(?:none|prefer_db|prefer_orm)\z/ }],
     );
-    my $hint = sub {
-        my ($arg, $name, $value) = @_;
-        croak "'$arg' needs $hints{$name}->[0] for '$name'" unless $hints{$name}->[1]->($value);
-        return $value;
+    my $check = sub {
+        my ($arg, $what, $hints, @keys) = @_;
+        my @bad = sort grep { !$known{$_} } keys %$hints;
+        croak "Unknown key(s) for $what in '$arg': " . join(', ' => @bad) . '. The keys are: ' . join(', ' => @keys, sort keys %known) if @bad;
+        for my $name (sort keys %$hints) {
+            croak "\u$what needs $known{$name}->[0] for '$name' in '$arg'" unless $known{$name}->[1]->($hints->{$name});
+        }
     };
 
-    my $spec  = sub { $OPT_STR->($_[0]) || ref($_[0]) eq 'HASH' };
-    my $asked = $self->_table_arg($map, TYPES(), 'a hashref of table => {field => type, undef, or {class => type, format => code, generate => mode}}', $HASH_OF->($spec));
-    my %types;
-    for my $table (sort keys %$asked) {
-        my $fields = $asked->{$table};
+    my (%classes, %class_hints);
+    my $types = $self->_table_arg($map, TYPES());
+    for my $table (sort keys %$types) {
+        my $fields = $types->{$table};
         $self->_check_fields($map, TYPES(), $table, sort keys %$fields);
 
         for my $name (keys %$fields) {
             my $field = $map->field($table, $name);
-            my $set   = $types{$table}->{$name} = ref($fields->{$name}) ? $fields->{$name} : {class => $fields->{$name}};
-            my @bad   = sort grep { $_ ne 'class' && !$hints{$_} } keys %$set;
-            croak "'types' gives the field '$name' of the table '$table' the unknown key(s): " . join(', ' => @bad) if @bad;
-
-            for my $h (sort keys %hints) {
-                delete $field->{$h};
-                $field->{$h} = $hint->(TYPES(), $h, $set->{$h}) if exists $set->{$h};
-            }
+            my %hints = ref($fields->{$name}) ? %{$fields->{$name}} : (class => $fields->{$name});
+            $classes{$table}->{$name} = delete $hints{class} if exists $hints{class};
+            $check->(TYPES(), "the field '$name' of the table '$table'", \%hints, 'class');
+            delete @{$field}{keys %known};
+            @{$field}{keys %hints} = values %hints;
         }
     }
-    $self->_set_field_types($map, $given, \%types);
 
     my $options = $self->{+TYPE_OPTIONS} // {};
-    croak "'type_options' must be a hashref of type => {format => code, generate => mode}" unless $HASH_OF->(sub { ref($_[0]) eq 'HASH' })->($options);
-
-    my %by_type;
     for my $type (sort keys %$options) {
-        my @bad = sort grep { !$hints{$_} } keys %{$options->{$type}};
-        croak "'type_options' gives the type '$type' the unknown key(s): " . join(', ' => @bad) if @bad;
+        my $hints = $options->{$type};
+        $check->(TYPE_OPTIONS(), "the type '$type'", $hints);
         my $class = $self->require_type($type, TYPE_OPTIONS());
-        $by_type{$class}{$_} = $hint->(TYPE_OPTIONS(), $_, $options->{$type}->{$_}) for grep { exists $options->{$type}->{$_} } sort keys %hints;
+        $class_hints{$class}->{$_} = $hints->{$_} for keys %$hints;
     }
 
-    for my $table (sort keys %{$map->tables}) {
-        my $fields = $map->table_ref($table)->{fields};
-        for my $name (sort keys %$fields) {
+    $self->_set_field_types($map, $given, \%classes, \%class_hints);
+}
+
+# Sets the type class of every field in the map, and then the hints of the class that the field lacks. The first of these
+# that applies sets the type:
+#   1. The types argument. An undef there removes the type.
+#   2. The type that the field has already, in a map given to new() without autotype or append_autotype.
+#   3. The type that the table class declares for the column.
+#   4. Autotype, for a scanned map, and for a map given to new() with autotype or append_autotype.
+sub _set_field_types {
+    my $self = shift;
+    my ($map, $given, $classes, $class_hints) = @_;
+
+    my $keep     = $given && !exists $self->{+AUTOTYPE} && !exists $self->{+APPEND_AUTOTYPE};
+    my $declared = $self->{_declared_types} ? $self->{_declared_types}->() : {};
+    my $mapper   = $keep                    ? undef                        : $self->_type_mapper;
+
+    my @bad;
+    my $tables = $map->dump;
+    for my $table (keys %$tables) {
+        my $fields = $tables->{$table}->{fields};
+        my ($set, $mine) = ($classes->{$table} // {}, $declared->{$table} // {});
+        for my $name (keys %$fields) {
             my $field = $fields->{$name};
-            for my $h (sort keys %hints) {
-                my $value = $by_type{$field->{orm_type} // ''}{$h};
-                $field->{$h} //= $value if defined $value;
-                next unless defined($field->{$h}) && !$field->{orm_type};
-                croak "The field '$name' of the table '$table' has a $h but no type. A $h applies only to a typed field";
+            my $class;
+
+            if (exists $set->{$name}) {
+                $class = $set->{$name};
+                $class = $self->require_type($class, "field '$name' of the table '$table' in 'types'") if defined $class;
+            }
+            elsif ($keep && defined $field->{orm_type}) { $class = $self->require_type("+$field->{orm_type}", "field '$name' of the table '$table' in 'db_map'") }
+            elsif (defined $mine->{$name})              { $class = $self->require_type($mine->{$name}, "column '$name' of the table '$table'") }
+            elsif ($mapper)                             { $class = $mapper->orm_type_for($name, $field) }
+
+            if (defined $class) {
+                $field->{orm_type} = $class;
+                my $hints = $class_hints->{$class} or next;
+                $field->{$_} //= $hints->{$_} for keys %$hints;
+            }
+            else {
+                delete $field->{orm_type};
+                my $hint = defined($field->{format}) ? 'format' : defined($field->{generate}) ? 'generate' : next;
+                push @bad => "The field '$name' of the table '$table' has '$hint' but no type, and '$hint' applies only to a field with a type. Give the field a type too";
             }
         }
     }
+    croak((sort @bad)[0]) if @bad;
 }
 
 sub _apply_fks {
     my $self = shift;
     my ($map) = @_;
 
-    my $links = sub {
-        ref($_[0]) eq 'ARRAY' && !grep { !$LINK->($_) } @{$_[0]};
-    };
-    my $fks = $self->_table_arg($map, FKS(), 'a hashref of table => {table => [{field => field}]}', $HASH_OF->($links));
-
+    my $fks = $self->_table_arg($map, FKS());
     for my $table (sort keys %$fks) {
         for my $other (sort keys %{$fks->{$table}}) {
             croak "'fks' names the table '$other', which is not in the database map" unless $map->table_ref($other);
@@ -5181,14 +5202,14 @@ sub _apply_fks {
 sub _apply_pks {
     my $self  = shift;
     my ($map) = @_;
-    my $pks   = $self->_table_arg($map, PKS(), 'a hashref of table or view => [fields]', $STR_LIST);
+    my $pks   = $self->_table_arg($map, PKS());
     for my $name (sort keys %$pks) {
         my $record = $map->table_ref($name);
-        croak "'pks' gives '$name' no fields" unless @{$pks->{$name}};
-        croak "'pks' names the table '$name', which has a primary key (" . join(', ' => @{$record->{pk}}) . "), so 'pk' cannot declare one"
+        croak "'pks' lists no fields for '$name'" unless @{$pks->{$name}};
+        croak "The table '$name' already has a primary key (" . join(', ' => @{$record->{pk}}) . "), so neither 'pks' nor the 'pk' of a table sub can set another"
             if !$record->{view} && $record->{pk} && @{$record->{pk}};
         $self->_check_fields($map, PKS(), $name, @{$pks->{$name}});
-        $map->table_ref($name)->{pk} = [@{$pks->{$name}}];
+        $record->{pk} = [@{$pks->{$name}}];
     }
 }
 
@@ -5196,8 +5217,8 @@ sub _apply_default_fields {
     my $self = shift;
     my ($map) = @_;
 
-    my $omit   = $self->_table_arg($map, OMIT(),           'a hashref of table => [fields]', $STR_LIST);
-    my $fields = $self->_table_arg($map, DEFAULT_FIELDS(), 'a hashref of table => [fields]', $STR_LIST);
+    my $omit   = $self->_table_arg($map, OMIT());
+    my $fields = $self->_table_arg($map, DEFAULT_FIELDS());
 
     my @both = sort grep { exists $fields->{$_} } keys %$omit;
     croak "'omit' and 'default_fields' both name the table(s): " . join(', ' => @both) if @both;
@@ -5232,15 +5253,12 @@ sub _apply_default_fields {
             $key{$_} = 1 for map { keys %$_ } @$links;
         }
 
-        my @out = grep {
+        my @keep = grep {
             my $field = $t->{fields}->{$_};
             my $type  = $field->{orm_type};
-            !$key{$_} && ($db{$field->{type} // ''} || ($type && grep { $type->isa($_) } @classes));
+            $key{$_} || !($db{$field->{type} // ''} || ($type && grep { $type->isa($_) } @classes));
         } keys %{$t->{fields}};
-        next unless @out;
-
-        my %out = map { $_ => 1 } @out;
-        $self->_set_default_fields($map, AUTO_OMIT(), $table, grep { !$out{$_} } keys %{$t->{fields}});
+        $self->_set_default_fields($map, AUTO_OMIT(), $table, @keep) if @keep < keys %{$t->{fields}};
     }
 }
 
@@ -5248,7 +5266,7 @@ sub _apply_row_classes {
     my $self = shift;
     my ($map, $internal) = @_;
 
-    my $classes = $self->_table_arg($map, ROW_CLASSES(), 'a hashref of table => class name or undef', $OPT_STR);
+    my $classes = $self->_table_arg($map, ROW_CLASSES());
     $map->table_ref($_)->{row_class} = $classes->{$_} for keys %$classes;
 
     if (defined($self->{+GENERATE_ROW_CLASSES}) && !$internal) {
@@ -5273,7 +5291,7 @@ sub _row_namespace_class {
     my $class = $self->_namespace_class(ROW_NAMESPACE(), $ns, $name) // return undef;
     my $what  = "'row_namespace' gives the table '$name' the row class '$class', which";
     return undef unless $class->can('new') || load_class($what, $class, 1);
-    $class->DOES('DBIx::QuickORM::Role::Row') or croak "$what does not do DBIx::QuickORM::Role::Row";
+    $class->DOES('DBIx::QuickORM::Role::Row') or croak "$what does not compose DBIx::QuickORM::Role::Row";
     return $class;
 }
 
@@ -5284,12 +5302,9 @@ sub _generate_row_classes {
     my ($map) = @_;
     my $base  = $self->{+ROW_CLASS};
 
-    my (%resolved, %users);
-    for my $name (keys %{$map->tables}) {
-        my $t     = $map->table_ref($name);
-        my $class = $resolved{$name} = exists($t->{row_class}) ? $t->{row_class} : $base;
-        $users{$class}++ if defined $class;
-    }
+    my %resolved = map { ($_ => $self->_row_class($_, $map->table($_))) } keys %{$map->tables};
+    my %users;
+    $users{$_}++ for grep { defined } values %resolved;
 
     for my $name (sort keys %resolved) {
         my $t      = $map->table_ref($name);
@@ -5298,7 +5313,7 @@ sub _generate_row_classes {
             next if $users{$parent} == 1 && !(defined($base) && $parent eq $base);
         }
         else {
-            next if exists $t->{row_class};    # given undef, so hashrefs
+            next if exists $t->{row_class};    # the table's row class is set to undef, so its rows stay hashrefs
         }
 
         # With no parent, only row_namespace can give the table a class.
@@ -5323,7 +5338,7 @@ sub _generated_class {
 
     if (my $had = $GENERATED{$class}) {
         return $class if $had->{parent} eq $parent && $had->{accessors} == $gen->{accessors};
-        croak "$what an earlier ORM created with the parent '$had->{parent}' and accessors $had->{accessors}. This ORM gives the parent '$parent' and accessors $gen->{accessors}. Use another namespace";
+        croak "$what an earlier ORM created with the parent '$had->{parent}' and accessors $had->{accessors}. This ORM needs the parent '$parent' and accessors $gen->{accessors}. Use another namespace";
     }
     return $class if $class->can('new') || load_class($what, $class, 1);
 
@@ -5343,15 +5358,13 @@ sub _generated_class {
 # Installs accessors on the row classes that ask for them. Croaks if such a class is not for the one table that uses
 # it.
 sub _install_accessors {
-    my $self  = shift;
+    my $self = shift;
     my ($map) = @_;
-    my $base  = $self->{+ROW_CLASS};
 
     my %tables;
     for my $name (sort keys %{$map->tables}) {
-        my $t     = $map->table_ref($name);
-        my $class = exists($t->{row_class}) ? $t->{row_class} : $base;
-        push @{$tables{$class}} => $name if defined $class;
+        my $class = $self->_row_class($name, $map->table($name)) // next;
+        push @{$tables{$class}} => $name;
     }
 
     my %classes;
@@ -5414,28 +5427,31 @@ sub _apply_key_types {
     }
 }
 
-sub _apply_passthrough {
+# The last step for the fields, which needs their final types.
+sub _finish_fields {
     my $self = shift;
     my ($map) = @_;
 
     for my $table (values %{$map->dump}) {
         for my $field (values %{$table->{fields}}) {
+            my $type = $field->{orm_type};
+
+            # SQLite gives a computed field of a view, such as UPPER(name), no column type. If no type class took the
+            # field, its values must go in as text, since a blob never equals a text.
+            $field->{affinity} = $type ? 'binary' : 'string' if $table->{view} && defined($field->{db_type}) && !length($field->{db_type});
+
             delete $field->{passthrough};
-            my $type = $field->{orm_type} or next;
-            $field->{passthrough} = 1 if $type->can('inflate_is_identity') && $type->inflate_is_identity($field);
+            $field->{passthrough} = 1 if $type && $type->can('inflate_is_identity') && $type->inflate_is_identity($field);
         }
     }
 }
 
+# Returns an argument that is a hashref of table => value, after checking that the map has its tables.
 sub _table_arg {
     my $self = shift;
-    my ($map, $arg, $want, $check) = @_;
+    my ($map, $arg) = @_;
 
-    return {} unless exists $self->{$arg};
-
-    my $value = $self->{$arg};
-    croak "'$arg' must be $want" unless $HASH_OF->($check)->($value);
-
+    my $value = $self->{$arg} // {};
     for my $table (sort keys %$value) {
         croak "'$arg' names the table '$table', which is not in the database map" unless $map->table_ref($table);
     }
@@ -5459,23 +5475,13 @@ sub _lookup_class {
     return $name =~ m/^\+(.+)$/ ? $1 : "DBIx::QuickORM::LookupTable::$name";
 }
 
-sub _type_class {
-    my $self = shift;
-    my ($type) = @_;
-
-    my $class = $type =~ m/^\+(.+)$/ ? $1 : "DBIx::QuickORM::Type::$type";
-    croak "'$type' is not a valid type name" unless $class =~ m/^\w+(?:::\w+)*$/;
-
-    return $class;
-}
-
 sub _load_type {
     my $self = shift;
     my ($arg, $type) = @_;
 
     my $class = $self->require_type($type, $arg);
 
-    croak "'$arg' names the type '$class', which does not use the role DBIx::QuickORM::Role::Type" unless $class->can('type_info');
+    croak "'$arg' names the type '$class', which does not compose DBIx::QuickORM::Role::Type" unless $class->can('type_info');
     my $info = $class->type_info;
     croak "'$arg' names the type '$class', whose db_type_map() has neither 'claims' nor 'patterns'" unless @{$info->{claims} // []} || @{$info->{patterns} // []};
     return $class;
@@ -5491,7 +5497,7 @@ sub _add_fk {
     for my $have (@$known) {
         next   unless join("\0" => sort keys %$have) eq $ours;
         return unless grep { $have->{$_} ne $link->{$_} } keys %$link;
-        croak "'fks' gives the table '$table' a foreign key to '$other' on (" . join(', ' => sort keys %$link) . ") that differs from the one it has";
+        croak "'fks' defines a foreign key from '$table' to '$other' on (" . join(', ' => sort keys %$link) . "), but the table already has a different one on the same field(s)";
     }
 
     push @$known => {%$link};

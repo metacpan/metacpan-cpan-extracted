@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::Boolean::Strict;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use parent 'DBIx::QuickORM::Type::Boolean';
 

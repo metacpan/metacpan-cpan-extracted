@@ -11,6 +11,10 @@ my $MAX_BODY = 512;
 
 sub new {
     my ($class, %args) = @_;
+    if (($args{lifecycle_mode} // '') eq 'lifecycle-v1') {
+        require Praxo::Adapters::OtelLifecycle;
+        return Praxo::Adapters::OtelLifecycle->new(%args);
+    }
     return bless {
         endpoint => $args{endpoint} // '',
         service_name => $args{service_name} // 'praxo-core',

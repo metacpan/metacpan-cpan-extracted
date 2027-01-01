@@ -1,15 +1,15 @@
 #!/usr/bin/perl
 #
-#   @(#)$Id: t78varchar.t,v 2014.1 2014/04/21 06:38:37 jleffler Exp $
-#
-#   Off-by-one bug in VARCHAR when used next to BLOB or CLOB fields
+# File:        t78varchar.t
+# Description: Off-by-one bug in VARCHAR when used next to BLOB or CLOB fields
 #   Bug, basic test case and diagnosis provided by Tom Girsch.
 #   Second source of bug provided by Doug Conrey a day or so earlier,
 #   without the diagnosis.
 #
-#   Copyright 2006    Tom Girsch <tom_girsch@hilton.com>
-#   Copyright 2006    Doug Conrey <doug_conrey@oci.com>
-#   Copyright 2006-14 Jonathan Leffler
+# Copyright 2006      Doug Conrey <doug_conrey@oci.com>
+# Copyright 2006      Tom Girsch <tom_girsch@hilton.com>
+# Copyright 2006-2014 Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 
 use strict;
 use warnings;

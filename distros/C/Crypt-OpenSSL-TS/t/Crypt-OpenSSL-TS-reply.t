@@ -96,7 +96,7 @@ $ok = eval {
 		($dump->{hash_algo} eq 'sha256')
 	) || die "reply details\n";
 	(scalar @{check_ts_reply_certs($reply)} > 0) && die "certs should not be included\n";
-	check_ts_serial_file($tpath->child('tsaserial'), 2) || die "invalid serial\n";
+	check_ts_serial_file($tpath->child('tsaserial'), 1) || die "invalid serial\n";
 	1;
 };
 chomp $@;
@@ -120,7 +120,7 @@ $ok = eval {
 		($dump->{hash_algo} eq 'sha256')
 	) || die "reply details\n";
 	(scalar @{check_ts_reply_certs($reply)} > 0) || die "certs should be included\n";
-	check_ts_serial_file($tpath->child('tsaserial'), 2) || die "invalid serial\n";
+	check_ts_serial_file($tpath->child('tsaserial'), 1) || die "invalid serial\n";
 	1;
 };
 chomp $@;
@@ -144,7 +144,7 @@ $ok = eval {
 		($dump->{hash_algo} eq 'sha256')
 	) || die "reply details\n";
 	(scalar @{check_ts_reply_certs($reply)} > 0) && die "certs should not be included\n";
-	check_ts_serial_file($tpath->child('tsaserial'), 2) || die "invalid serial\n";
+	check_ts_serial_file($tpath->child('tsaserial'), 1) || die "invalid serial\n";
 	1;
 };
 chomp $@;
@@ -190,7 +190,7 @@ $ok = eval {
 		($dump->{hash_algo} eq 'sha256')
 	) || die "reply details\n";
 	(scalar @{check_ts_reply_certs($reply)} > 0) && die "certs should be not included\n";
-	check_ts_serial_file($tpath->child('tsaserial'), 2) || die "invalid serial\n";
+	check_ts_serial_file($tpath->child('tsaserial'), 1) || die "invalid serial\n";
 	1;
 };
 chomp $@;
@@ -214,7 +214,7 @@ $ok = eval {
 		($dump->{hash_algo} eq 'sha256')
 	) || die "reply details\n";
 	(scalar @{check_ts_reply_certs($reply)} > 0) && die "certs should be not included\n";
-	check_ts_serial_file($tpath->child('tsaserial'), 2) || die "invalid serial\n";
+	check_ts_serial_file($tpath->child('tsaserial'), 1) || die "invalid serial\n";
 	1;
 };
 chomp $@;
@@ -238,7 +238,7 @@ $ok = eval {
 		($dump->{hash_algo} eq 'sha512')
 	) || die "reply details\n";
 	(scalar @{check_ts_reply_certs($reply)} > 0) && die "certs should be not included\n";
-	check_ts_serial_file($tpath->child('tsaserial'), 2) || die "invalid serial\n";
+	check_ts_serial_file($tpath->child('tsaserial'), 1) || die "invalid serial\n";
 	1;
 };
 chomp $@;
@@ -285,7 +285,7 @@ $ok = eval {
 		($dump->{hash_algo} eq 'md5')
 	) || die "reply details\n";
 	(scalar @{check_ts_reply_certs($reply)} > 0) && die "certs should be not included\n";
-	check_ts_serial_file($tpath->child('tsaserial'), 2) || die "invalid serial\n";
+	check_ts_serial_file($tpath->child('tsaserial'), 1) || die "invalid serial\n";
 	1;
 };
 chomp $@;
@@ -293,7 +293,7 @@ ok( $ok, "reply: new allowed digests and query w new digest added");
 diag( "failed: $@" ) unless($ok);
 unlink $tpath->child('tsaserial');
 
-# check reply: missing index file
+# check reply: missing serial file
 $query = generate_ts_query();
 $ok = eval {
 	config_reset();
@@ -303,16 +303,16 @@ $ok = eval {
 	my $dump = check_ts_reply_info($reply);
 	(scalar %{$dump} > 0) || die "query dump failed\n";
 	(
-		($dump->{status} eq 'Rejected.' ) && ($dump->{status_descr} eq 'Error during serial number generation.') && 
+		($dump->{status} eq 'Rejected.' ) && ($dump->{status_descr} eq 'error during serial number generation') && 
 		($dump->{failure_info} eq 'the additional information requested could not be understood or is not available')
 	) || die "reply details\n";
 	1;
 };
 chomp $@;
-ok( $ok, "reply: missing index file");
+ok( $ok, "reply: missing serial file");
 diag( "failed: $@" ) unless($ok);
 
-# check reply: index file w invalid content
+# check reply: serial file w invalid content
 { open my $fh, '>', $tpath->child('tsaserial'); print $fh "TEST\nDUMMY\n" }
 $query = generate_ts_query();
 $ok = eval {
@@ -328,11 +328,11 @@ $ok = eval {
 		($dump->{hash_algo} eq 'sha256')
 	) || die "reply details\n";
 	(scalar @{check_ts_reply_certs($reply)} > 0) && die "certs should not be included\n";
-	check_ts_serial_file($tpath->child('tsaserial'), 2) || die "invalid serial\n";
+	check_ts_serial_file($tpath->child('tsaserial'), 1) || die "invalid serial\n";
 	1;
 };
 chomp $@;
-ok( $ok, "reply: invalid index file w invalid content");
+ok( $ok, "reply: invalid serial file w invalid content");
 diag( "failed: $@" ) unless($ok);
 
 # check reply: missing key file
@@ -426,7 +426,7 @@ $ok = eval {
 		($dump->{hash_algo} eq 'sha256')
 	) || die "reply details\n";
 	(scalar @{check_ts_reply_certs($reply)} > 0) && die "certs should not be included\n";
-	check_ts_serial_file($tpath->child('tsaserial'), 2) || die "invalid serial\n";
+	check_ts_serial_file($tpath->child('tsaserial'), 1) || die "invalid serial\n";
 	1;
 };
 chomp $@;

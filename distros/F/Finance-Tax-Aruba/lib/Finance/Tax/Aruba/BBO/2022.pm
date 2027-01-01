@@ -1,5 +1,5 @@
 package Finance::Tax::Aruba::BBO::2022;
-our $VERSION = '0.017';
+our $VERSION = '0.018';
 use Moose;
 use namespace::autoclean;
 
@@ -40,7 +40,7 @@ Finance::Tax::Aruba::BBO::2022 - BBO calculator for the year 2022
 
 =head1 VERSION
 
-version 0.017
+version 0.018
 
 =head1 DESCRIPTION
 

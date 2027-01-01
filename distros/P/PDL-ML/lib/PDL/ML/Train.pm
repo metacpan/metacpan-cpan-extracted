@@ -26,8 +26,11 @@ sub _extract_loss {
     if (blessed($loss) && $loss->isa('PDL')) {
         croak "Non-scalar PDL loss in $phase epoch $epoch batch $batch_idx (nelem=" . $loss->nelem . ')'
             unless $loss->nelem == 1;
-        croak "BAD loss in $phase at epoch $epoch batch $batch_idx"
-            if $loss->badflag && $loss->isbad->any;
+        if ($loss->badflag) {
+            $loss->check_badflag;
+            croak "BAD loss in $phase at epoch $epoch batch $batch_idx"
+                if $loss->badflag;
+        }
         $loss = $loss->sclr;
     }
     if (!_is_finite_num($loss)) {

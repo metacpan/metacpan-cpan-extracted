@@ -56,7 +56,7 @@ that the legacy device can use HTTPS. The serialcard loader currently needs
 plain HTTP; PETdisk MAX examples use HTTP; native Meatloaf TLS behavior
 depends on device/firmware or emulator support and certificate validation.
 Do not force HTTP-to-HTTPS redirection for legacy endpoints without testing
-the actual client. The reference site at petsgi.org is HTTP-only at present.
+the actual client. The reference site at petsgi.org supports HTTPS with a public certificate, and retains plain HTTP for vintage clients.
 No real credentials, personal data or sensitive submissions should be sent
 over HTTP. Host TLS setup and testing is a separate administrative step. The author
 independently verified an HTTPS native X16 Meatloaf LOAD/RUN at

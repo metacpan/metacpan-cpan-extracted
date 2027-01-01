@@ -2,9 +2,9 @@ package DBIx::QuickORM::Source::Join;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
-use Carp qw/croak confess/;
+use Carp qw/confess/;
 use Scalar::Util qw/refaddr/;
 
 use DBIx::QuickORM::JoinRow();
@@ -12,9 +12,8 @@ use DBIx::QuickORM::JoinRow();
 use Object::HashBase qw{
     <db_map
     +components
+    +tables
     +labels
-    +label_of
-    +records
     +temp_records
 };
 
@@ -65,7 +64,7 @@ C<link> is C<< {from_field => field} >>. It maps fields of the component named C
 
 =item 3.
 
-Croaks if a table is not in the map, if a component name is already taken, or if the C<from> option does not match an earlier component.
+Croaks if a table is not in the map, or if a component name is already taken.
 
 =item 4.
 
@@ -84,30 +83,17 @@ Returns the L<DBIx::QuickORM::Map> that holds the joined tables.
 sub init {
     my $self = shift;
 
-    my $map        = $self->{+DB_MAP} or croak "A 'db_map' is required";
+    my $map        = $self->{+DB_MAP};
     my $components = $self->{+COMPONENTS};
-    croak "'components' must be an arrayref of at least the base table" unless ref($components) eq 'ARRAY' && @$components;
 
-    my (%seen, %labels, %label_of, %records);
+    my %seen;
     for my $i (0 .. $#$components) {
-        my ($as, $table, $from) = @{$components->[$i]}{qw/as table from/};
-        my $t = $map->table_ref($table) or confess "The table '$table' is not in the database map";
+        my ($as, $table) = @{$components->[$i]}{qw/as table/};
+        my $t = $map->table_ref($table) or confess "The table '$table' is not in the database map";    # a dropped temporary table
         push @{$self->{+TEMP_RECORDS}} => [$table, $t] if $t->{temp};
-        confess "The join has no component named '$from'"      if $i && !$seen{$from};
-        confess "The join already has a component named '$as'" if $seen{$as}++;
-
-        my @fields = sort keys %{$t->{fields}};
-        for my $k (0 .. $#fields) {
-            my $label = "qorm_${i}_$k";
-            $labels{$label}              = [$i, $fields[$k]];
-            $label_of{"$as.$fields[$k]"} = $label;
-            $records{$label}             = $records{"$as.$fields[$k]"} = $t->{fields}->{$fields[$k]};
-        }
+        confess "The join already has a component named '$as'. Give this one another name with 'as'" if $seen{$as}++;
+        push @{$self->{+TABLES}} => $t;
     }
-
-    $self->{+LABELS}   = \%labels;
-    $self->{+LABEL_OF} = \%label_of;
-    $self->{+RECORDS}  = \%records;
 }
 
 =pod
@@ -136,7 +122,10 @@ sub table     { undef }
 sub pk        { undef }
 sub query_sql { () }
 
-sub field_records { $_[0]->{+RECORDS} }
+sub field_records { $_[0]->_labels->{records} }
+sub _row_names    { $_[0]->_labels->{names} }
+sub _tables       { @{$_[0]->{+COMPONENTS}} }
+sub _temporary    { my $temps = $_[0]->{+TEMP_RECORDS}; return $temps ? $temps->[0]->[0] : undef }
 
 =pod
 
@@ -162,9 +151,9 @@ $table - Required: The table to join.
 
 =over 4
 
-=item * as => $name - Optional: The component name for the new table. Default: the table name.
+=item * as => $name - Optional: The component name for the new table. The default is the table name.
 
-=item * from => $name - Optional: The component the new table joins from. Default: the base table.
+=item * from => $name - Optional: The component that the new table joins from. The default is the base table.
 
 =item * link => \%link - Required: C<< {from_field => field} >>, the fields the join matches on.
 
@@ -176,7 +165,7 @@ B<NOTES:>
 
 =item 1.
 
-Croaks if C<$type> is not C<inner> or C<left>. Also croaks if C<$table> is not in the map, if the component name is already taken, or if the C<from> option does not match an earlier component.
+Croaks if C<$table> is not in the map, or if the component name is already taken.
 
 =back
 
@@ -187,8 +176,7 @@ Croaks if C<$type> is not C<inner> or C<left>. Also croaks if C<$table> is not i
 sub extend {
     my $self = shift;
     my ($type, $table, %opts) = @_;
-
-    croak "A join is 'inner' or 'left'" unless $type eq 'inner' || $type eq 'left';
+    $self->_check_temps;
     my $component = {type => $type, table => $table, as => $opts{as} // $table, from => $opts{from} // $self->{+COMPONENTS}->[0]->{as}, link => $opts{link}};
     # _db_map is private: the handle passes its current map, which may have gained a temporary table since this join was built.
     return ref($self)->new(db_map => $opts{_db_map} // $self->{+DB_MAP}, components => [@{$self->{+COMPONENTS}}, $component]);
@@ -240,8 +228,17 @@ sub component_table {
     my $components = $self->{+COMPONENTS};
     return $components->[0]->{table} unless defined $as;
     my ($c) = grep { $_->{as} eq $as } @$components;
-    confess "The join has no component named '$as'" unless $c;
+    confess "The join has no component named '$as'. Its components: " . join(', ' => map { $_->{as} } @$components) unless $c;
     return $c->{table};
+}
+
+# Returns, as text for an error, each 'from' that lets join() find a foreign key between a component and $table. Returns
+# '' if no component has one.
+sub _from_choices {
+    my $self = shift;
+    my ($map, $table) = @_;
+    my $has_fk = sub { (($map->table_ref($_[0]) // {})->{fk} // {})->{$_[1]} };
+    return join ' or ' => map { "from => '$_->{as}'" } grep { $has_fk->($_->{table}, $table) || $has_fk->($table, $_->{table}) } @{$self->{+COMPONENTS}};
 }
 
 =pod
@@ -284,10 +281,11 @@ sub select_fields {
     my $self = shift;
     my ($given) = @_;
 
-    my $label_of = $self->{+LABEL_OF};
+    my $label_of = $self->_labels->{label_of};
     my @bad      = grep { !ref($_) && !$label_of->{$_} } ref($given) eq 'HASH' ? values %$given : @{$given // []};
-    confess "A join names fields as component.field, and '$bad[0]' is not a field of a component" if @bad;
-    return $given                                                                                 if ref($given) eq 'HASH';
+    confess "A join names fields as component.field, and '$bad[0]' is not a field of a component. The components: " . join(', ' => map { $_->{as} } @{$self->{+COMPONENTS}}) if @bad;
+
+    return $given if ref($given) eq 'HASH';
 
     my $map = $self->{+DB_MAP};
     my @names;
@@ -368,7 +366,7 @@ $orm - Required: The L<DBIx::QuickORM>.
 
 =item 2.
 
-\@raw - Required: The fetched rows.
+\@raw - Required: The fetched rows, as hashrefs keyed by C<component.field>.
 
 =item 3.
 
@@ -394,7 +392,7 @@ If a left-joined component matched nothing, it is undef.
 
 =item 2.
 
-Each component is built with the row class of its table. A canon row that appears more than once in the result gets one row object.
+Each component is built with the row class of its table. If the same canonical copy appears in several rows of the result, those rows share one row object for it.
 
 =item 3.
 
@@ -411,53 +409,42 @@ sub results {
     my ($orm, $raw, $ingest, %opts) = @_;
     confess "A join handle's row_class can only be undef (for each row's raw data). Its components use their tables' row classes" if defined $opts{row_class};
 
+    # The fetched rows are keyed by component.field, so each one is the raw data of its join row.
+    return ($raw, undef) if exists($opts{row_class}) && !$ingest;
+
     my $components = $self->{+COMPONENTS};
-    my $labels     = $self->{+LABELS};
     my $map        = $self->{+DB_MAP};
     my $lookup     = $orm->connection->lookup;
 
-    my @pks  = map { my $pk = $map->pk($_->{table}); $pk && @$pk ? $pk : undef } @$components;
-    my @left = map { ($_->{type} // '') eq 'left' } @$components;
+    my $first = $raw->[0] // {};           # every row has the same keys
+    my @rows  = map { [$_, []] } @$raw;    # each row, with a list for the part of each component
 
-    my @rows;
-    for my $row (@$raw) {
-        my (%data, @parts);
-        for my $label (keys %$row) {
-            my ($i, $field) = @{$labels->{$label}};
-            $data{"$components->[$i]->{as}.$field"} = $parts[$i]->{$field} = $row->{$label};
+    # The handle's own table goes last. The row cache keeps the data that it got last. So when a table is joined to itself
+    # and the joined side has other fields, the rows of the handle's own table are the canonical ones.
+    for my $i (reverse 0 .. $#$components) {
+        my ($as, $table, $type) = @{$components->[$i]}{qw/as table type/};
+        my $t      = $map->table_ref($table);
+        my @pk     = @{$t->{pk} // []};
+        my @fields = grep { exists $first->{"$as.$_"} } keys %{$t->{fields}};
+        my @keys   = map  { "$as.$_" } @fields;
+        my $left   = ($type // '') eq 'left';
+        my @tell   = @pk ? @pk : @fields;       # all undef when a left join matched nothing
+
+        my @found;
+        for my $row (@rows) {
+            my %part;
+            @part{@fields} = @{$row->[0]}{@keys};
+            next if $left && !grep { defined $part{$_} } @tell;
+            $row->[1]->[$i] = \%part;
+            push @found => $row->[1];
         }
 
-        for my $i (0 .. $#$components) {
-            my $part = $parts[$i] //= {};
-            next unless $left[$i];
-            my $pk = $pks[$i];
-            $parts[$i] = undef unless grep { defined $part->{$_} } $pk ? @$pk : keys %$part;
-        }
-
-        push @rows => [\%data, \@parts];
+        next unless $ingest && @pk;
+        my $canon = $lookup->ingest_many($table, [map { $_->[$i] } @found]);
+        $found[$_]->[$i] = $canon->[$_] for 0 .. $#found;
     }
 
-    # Call ingest_many() once per table, with its parts in row order and, within a row, in join order. For each table,
-    # that matches the order that one ingest() call per part would use.
-    if ($ingest) {
-        my (@tables, %slots);
-        for my $i (grep { $pks[$_] } 0 .. $#$components) {
-            my $table = $components->[$i]->{table};
-            push @tables           => $table unless $slots{$table};
-            push @{$slots{$table}} => $i;
-        }
-        for my $table (@tables) {
-            my $idx  = $slots{$table};
-            my @refs = map {
-                my $p = $_->[1];
-                map { defined $p->[$_] ? \$p->[$_] : () } @$idx
-            } @rows;
-            my $out = $lookup->ingest_many($table, [map { $$_ } @refs]);
-            ${$refs[$_]} = $out->[$_] for 0 .. $#refs;
-        }
-    }
-
-    return (\@rows, sub { $_[0]->[0] }) if exists $opts{row_class};
+    return ($raw, undef) if exists $opts{row_class};
 
     my @aliases  = map { $_->{as} } @$components;
     my @builders = map { $orm->_row_builder($_->{table}) } @$components;
@@ -470,10 +457,31 @@ sub results {
             my $make = $builders[$i];
             $rows{$aliases[$i]} = $built{refaddr($part)} //= $make ? $make->($part) : $part;
         }
-        return DBIx::QuickORM::JoinRow->new(aliases => \@aliases, rows => \%rows, data => $data);
+        return bless({aliases => \@aliases, rows => \%rows, data => $data}, 'DBIx::QuickORM::JoinRow');
     };
 
     return (\@rows, $build);
+}
+
+# Returns the labels of the join's columns. They are made at the first read, since a chain of join() calls makes a
+# source for each call and reads only the last. 'names' maps each label to its component.field, 'label_of' maps it back,
+# and 'records' maps both to the field's record.
+sub _labels {
+    my $self = shift;
+    return $self->{+LABELS} //= do {
+        my (%names, %label_of, %records);
+        for my $i (0 .. $#{$self->{+TABLES}}) {
+            my ($as, $fields) = ($self->{+COMPONENTS}->[$i]->{as}, $self->{+TABLES}->[$i]->{fields});
+            my $k = 0;
+            for my $field (sort keys %$fields) {
+                my ($label, $name) = ("qorm_${i}_" . $k++, "$as.$field");
+                $names{$label}   = $name;
+                $label_of{$name} = $label;
+                $records{$label} = $records{$name} = $fields->{$field};
+            }
+        }
+        +{names => \%names, label_of => \%label_of, records => \%records};
+    };
 }
 
 sub _check_temps {

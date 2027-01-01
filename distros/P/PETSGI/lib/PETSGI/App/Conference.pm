@@ -11,12 +11,13 @@ sub new {
     my $template = delete $args{template} or die "template required\n";
     my $root = delete $args{root} or die "program root required\n";
     my $cache = delete $args{cache};
+    my $max = delete $args{cache_max_entries} || 0;
     my $self = $class->SUPER::new(
         %args,
         fallback => PETSGI::App::Files->new(
             root => $root, profile => 'petdisk-max', read_only => 1,
         ),
-        ($cache ? (materializer => PETSGI::Materializer::File->new(root => $cache, ttl => 120)) : ()),
+        ($cache ? (materializer => PETSGI::Materializer::File->new(root => $cache, ttl => 120, max_entries=>$max)) : ()),
     );
     $self->view(name => 'HELLO.PRG', render => sub {
         return page {

@@ -1,12 +1,12 @@
 #!/usr/bin/perl
 #
-#   @(#)$Id: t92rows.t,v 2014.1 2014/04/21 06:38:37 jleffler Exp $
+# File:        t92rows.t
+# Description: Test basic handling of ROW types
 #
-#   Test basic handling of ROW types
-#
-#   Copyright 2001    Informix Software Inc
-#   Copyright 2002-03 IBM
-#   Copyright 2004-14 Jonathan Leffler
+# Copyright 2001      Informix Software Inc
+# Copyright 2002-2003 IBM
+# Copyright 2004-2014 Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 #
 # Extracted from t91udts.t
 

@@ -19,12 +19,14 @@ requires "SQL::Abstract" => "2.000003";
 requires "Storable" => "0";
 requires "UUID" => "0.36";
 requires "perl" => "5.014000";
+recommends "Atomic::Pipe::XS" => "0.006";
 suggests "DBD::DuckDB" => "0";
 suggests "DBD::MariaDB" => "1.23";
 suggests "DBD::Pg" => "0";
 suggests "DBD::mysql" => "4.056";
 
 on 'test' => sub {
+  requires "Carp" => "1.25";
   requires "DateTime::Format::Strptime" => "0";
   requires "Test2::Tools::QuickDB" => "0.000066";
   requires "Test2::V0" => "0.000060";

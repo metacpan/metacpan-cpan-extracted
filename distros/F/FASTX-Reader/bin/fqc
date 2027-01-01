@@ -9,6 +9,7 @@ use Getopt::Long;
 use FindBin qw($Bin);
 use lib "$Bin/../lib";
 use File::Basename;
+use File::Spec;
 use FASTX::Reader;
 use Data::Dumper;
 use JSON::PP;
@@ -22,7 +23,7 @@ my $counter = 0;
 my $opt_invalid = 'n/a';
 my $opt_separator ="\t";
 my $opt_sortby = 'order';
-my ($opt_abs, $opt_basename, $opt_thousand, $opt_fastx, $opt_csv, $opt_json, $opt_rev, $opt_screen, $opt_tsv, $opt_help, $opt_pretty_json, $opt_verbose);
+my ($opt_abs, $opt_basename, $opt_thousand, $opt_fastx, $opt_csv, $opt_json, $opt_rev, $opt_screen, $opt_tsv, $opt_help, $opt_pretty_json, $opt_verbose, $opt_version);
 my $sort_direction = 'asc';
 GetOptions(
   'a|abspath'    => \$opt_abs,
@@ -38,6 +39,7 @@ GetOptions(
   't|tsv'        => \$opt_tsv,
   'v|verbose'    => \$opt_verbose,
   'x|screen'     => \$opt_screen,
+  'version'      => \$opt_version,
 ) or die "Error in command-line options. Use --help for usage.\n";
 
 init();
@@ -63,10 +65,10 @@ foreach my $input_file (@ARGV) {
 
   if (! -e "$input_file") {
     
-    $output{$abs_path}{count} = $opt_invalid;
+    $output{$abs_path}{count}       = $opt_invalid;
     $output{$abs_path}{print_count} = $opt_invalid;
-    $output{$abs_path}{parser} = "NONE";
-    $output{$abs_path}{compressed} = "$opt_invalid";
+    $output{$abs_path}{parser}      = "NONE";
+    $output{$abs_path}{compressed}  = $opt_invalid;
     print STDERR "NOT FOUND\r" if ($opt_verbose);
     print STDERR color('red'), "[WARNING] ", color('reset'), "File <$input_file> not found. Skipping.\n";
     next;
@@ -147,6 +149,11 @@ if ($opt_json) {
 
 sub init {
 
+  if ($opt_version) {
+    say "fqc $FASTX::Reader::VERSION";
+    exit 0;
+  }
+
   pod2usage({-exitval => 0, -verbose => 2}) if $opt_help;
 
   if (! defined $ARGV[0]) {
@@ -223,7 +230,7 @@ fqc - A FASTA/FASTQ sequence counter
 
 =head1 VERSION
 
-version 1.17.0
+version 1.18.0
 
 =head1 SYNOPSIS
 
@@ -280,7 +287,7 @@ Same as JSON but in "pretty" format.
 
 =item I<-x, --screen>
 
-This feature requires L<Term::ASCIITable>.
+This feature requires L<Text::ASCIITable>.
 Print an ASCII-art table like:
 
   .---------------------------------------------------.
@@ -326,6 +333,10 @@ Increase verbosity
 =item I<-h, --help>
 
 Display this help page
+
+=item I<--version>
+
+Display the version of FASTX::Reader
 
 =back
 

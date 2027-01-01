@@ -5,6 +5,7 @@ use warnings;
 
 use Dispatch::Fu qw(dispatch on);
 use PETSGI::Request;
+use PETSGI::HTTPRange qw(byte_range);
 use Util::H2O::More qw(baptise);
 
 sub new {
@@ -83,6 +84,7 @@ sub request_from_cgi {
             content_length => $ENV{CONTENT_LENGTH} || '',
             accept         => $ENV{HTTP_ACCEPT} || '',
             range          => $ENV{HTTP_RANGE} || '',
+            if_range       => $ENV{HTTP_IF_RANGE} || '',
         },
         environment => { %ENV },
     );
@@ -221,11 +223,18 @@ sub encode_response {
         $headers{'Content-Length'} = $size;
         $headers{'X-PETSGI-Size'} = $size if $response->kind ne 'directory';
     }
+    my $status=$response->status;
+    if ($status==200 && $response->kind ne 'stat' && $response->kind ne 'empty'
+        && $request->method =~ /\A(?:GET|HEAD)\z/
+        && !exists($request->query->{op})) {
+        ($status,$body)=byte_range($request->method,$request->headers->{range},
+            $request->headers->{if_range},$body,\%headers);
+    }
     return {
-        status       => $response->status,
+        status       => $status,
         content_type => $response->content_type,
         headers      => \%headers,
-        body         => $response->status == 200 ? $body : '',
+        body         => $status == 200 || $status == 206 ? $body : '',
     };
 }
 

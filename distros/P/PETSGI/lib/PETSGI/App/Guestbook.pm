@@ -11,7 +11,12 @@ sub new {
     require DBI;
     my $db=DBI->connect('dbi:SQLite:dbname='.$o{db},'','',{RaiseError=>1,PrintError=>0,AutoCommit=>1});
     $db->sqlite_busy_timeout(5000);
-    return bless {db=>$db},$class;
+    my %allowed=(x16=>{serialcard=>1,meatloaf=>1},pet40=>{'petdisk-max'=>1},
+        c64=>{meatloaf=>1,ultimate=>1},c128=>{meatloaf=>1},c64u=>{meatloaf=>1,ultimate=>1});
+    my ($platform,$interface)=@o{qw(platform interface)};
+    die "invalid guestbook origin" if (defined $platform || defined $interface) &&
+        !(defined $platform && defined $interface && $allowed{$platform} && $allowed{$platform}{$interface});
+    return bless {db=>$db,platform=>$platform,interface=>$interface},$class;
 }
 sub initialize {
     my ($s)=@_;
@@ -20,7 +25,31 @@ sub initialize {
         message1 TEXT NOT NULL CHECK(length(message1) BETWEEN 1 AND 24),
         message2 TEXT NOT NULL DEFAULT '' CHECK(length(message2)<=24),
         nonce TEXT NOT NULL UNIQUE, digest TEXT NOT NULL,
-        created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)});
+        created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, platform TEXT, interface TEXT)});
+    $s->{db}->do('BEGIN IMMEDIATE');
+    eval {$s->_origin_columns; $s->{db}->do('COMMIT');1} or do {
+        my $e=$@;eval {$s->{db}->do('ROLLBACK')};die $e;
+    };
+}
+# Called within a write transaction. Legacy entries stay unattributed.
+sub _origin_columns {
+    my ($s)=@_;
+    my %columns=map {$_->{name}=>1} @{$s->{db}->selectall_arrayref('PRAGMA table_info(entry)',{Slice=>{}})};
+    for my $column (qw(platform interface)) {
+        $s->{db}->do("ALTER TABLE entry ADD COLUMN $column TEXT") unless $columns{$column};
+    }
+}
+sub origin_label {
+    my ($r)=@_;
+    if (($r->{interface}//'') eq 'ultimate') {
+        return 'C64 Ultimate / UCI' if ($r->{platform}//'') eq 'c64u';
+        return 'C64 / Ultimate II+' if ($r->{platform}//'') eq 'c64';
+        return 'Unknown';
+    }
+    my %machine=(x16=>'X16',pet40=>'PET 4032',c64=>'C64 / GO64',c128=>'C128',c64u=>'C64 Ultimate');
+    my %access=(serialcard=>'Serialcard',meatloaf=>'Meatloaf','petdisk-max'=>'PETdisk MAX');
+    return 'Unknown' unless $machine{$r->{platform}//''} && $access{$r->{interface}//''};
+    return $machine{$r->{platform}}.' / '.$access{$r->{interface}};
 }
 sub nonce {
     open my $fh,'<:raw','/dev/urandom' or die $!;
@@ -99,6 +128,7 @@ sub mutate {
     my $db=$s->{db}; my ($id,$notice,$error);
     $db->do('BEGIN IMMEDIATE');
     my $ok=eval {
+        $s->_origin_columns;
         my $old=$db->selectrow_hashref('SELECT id,digest FROM entry WHERE nonce=?',undef,$f->{nonce});
         if ($old) {
             if ($old->{digest} eq $digest) {$id=$old->{id};$notice='ALREADY SIGNED - NO DUPLICATE GREETING.'}
@@ -106,7 +136,7 @@ sub mutate {
         } elsif ($db->selectrow_array('SELECT COUNT(*) FROM entry')>=MAX_ENTRIES) {
             $error='THE DEMO GUESTBOOK IS FULL.';
         } else {
-            $db->do('INSERT INTO entry(alias,message1,message2,nonce,digest) VALUES(?,?,?,?,?)',undef,@$f{qw(alias message1 message2 nonce)},$digest);
+            $db->do('INSERT INTO entry(alias,message1,message2,nonce,digest,platform,interface) VALUES(?,?,?,?,?,?,?)',undef,@$f{qw(alias message1 message2 nonce)},$digest,$s->{platform},$s->{interface});
             $id=$db->sqlite_last_insert_rowid;
             $notice='YOUR GREETING IS SAVED. MERRY CHRISTMAS!';
         }

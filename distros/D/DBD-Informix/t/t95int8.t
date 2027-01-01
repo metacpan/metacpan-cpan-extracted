@@ -1,14 +1,14 @@
 #!/usr/bin/perl
 #
-#   @(#)$Id: t95int8.t,v 2014.1 2014/04/21 06:38:37 jleffler Exp $
-#
-#   Test handling of INT8/SERIAL8
+# File:        t95int8.t
+# Description: Test handling of INT8/SERIAL8
 #
 #   Based on problem report by Steve Vornbrock <stevev@wamnet.com>.
 #
-#   Copyright 2003    Steve Vornbrock
-#   Copyright 2003    IBM
-#   Copyright 2004-14 Jonathan Leffler
+# Copyright 2003      IBM
+# Copyright 2003      Steve Vornbrock
+# Copyright 2004-2014 Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 
 use strict;
 use warnings;

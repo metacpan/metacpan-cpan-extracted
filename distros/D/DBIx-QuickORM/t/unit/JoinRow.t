@@ -12,7 +12,6 @@ is($jrow->row('rep'), undef,                                 "or undef for a lef
 is($jrow->data,       {'orders.id' => 1, 'rep.id' => undef}, "data is the fetched values");
 ok(!$jrow->can($_), "no $_ method") for qw/update delete insert/;
 
-like(dies { $jrow->row('nope') },                                   qr/^The join has no component named 'nope'/, "An unknown component croaks");
-like(dies { DBIx::QuickORM::JoinRow->new(rows => {}, data => {}) }, qr/^'aliases' must be an arrayref/,          "aliases are required");
+like(dies { $jrow->row('nope') },                                   qr/^The join has no component named 'nope'\. Its components: orders, rep at/, "An unknown component croaks");
 
 done_testing;

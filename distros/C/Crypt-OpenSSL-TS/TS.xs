@@ -2,8 +2,9 @@
 #include "perl.h"
 #include "XSUB.h"
 
-#include <stdlib.h>
 #include <errno.h>
+#include <stdlib.h>
+#include <unistd.h>
 #include <openssl/crypto.h>
 #include <openssl/evp.h>
 #include <openssl/bio.h>
@@ -12,6 +13,7 @@
 #include <openssl/err.h>
 #include <openssl/pem.h>
 #include <openssl/x509v3.h>
+#include <openssl/x509_vfy.h>
 #include <openssl/opensslv.h>
 
 #define _TS_NONONCE		0
@@ -61,6 +63,57 @@ static struct t_conf_item conf[] = {
 	{ "ess_cert_id_chain", NULL },
 	{ "ess_cert_id_alg", NULL },
 };
+
+/* --- Windows(tm) Fcntl lock replacement --- */
+
+#ifdef _WIN32
+#include <windows.h>
+
+typedef struct {
+	HANDLE handle;
+	OVERLAPPED ov;
+} serialLock;
+
+static int serial_lock(serialLock *lock, const char *serial_file) {
+	const char *lock_file = NULL;
+	int ret = 0;
+
+	if (serial_file == NULL)
+		goto err;
+	if ((lock_file = malloc(strlen(serial_file) + 5 + 1)) == NULL)
+		goto err;
+	strcpy(lock_file, serial_file);
+	strcat(lock_file, ".lck");
+	
+	if ((lock->handle = CreateFileA(
+		lock_file, GENERIC_READ | GENERIC_WRITE,
+		FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_ALWAYS,
+		FILE_ATTRIBUTE_NORMAL, NULL
+	)) == INVALID_HANDLE_VALUE)
+		goto err;
+
+	ZeroMemory(&lock->ov, sizeof(lock->ov));
+
+	if (!LockFileEx(lock->handle, LOCKFILE_EXCLUSIVE_LOCK, 0, 1, 0, &lock->ov)) {
+		CloseHandle(lock->handle);
+		goto err;
+	}
+	ret = 1;
+
+err:
+	free(lock_file);
+
+	return ret;
+}
+
+static int serial_unlock(serialLock *lock) {
+	int ret = UnlockFileEx(lock->handle, 0, 1, 0, &lock->ov) ? 0 : -1;
+
+	CloseHandle(lock->handle);
+
+	return ret
+}
+#endif
 	
 /* --- general utilities --- */
 
@@ -248,7 +301,7 @@ struct t_reply_status *get_reply_status(TS_RESP *reply) {
 		}
 		for (i = 0; (texts != NULL) && (i < cnt); ++i) {
 			const ASN1_UTF8STRING *sa = sk_ASN1_UTF8STRING_value(texts, i);
-			const char *sc = ASN1_STRING_get0_data(sa);
+			const char *sc = (const char*)ASN1_STRING_get0_data(sa);
 #if OPENSSL_VERSION_NUMBER >= 0x40100000L
 			size_t sl = ASN1_STRING_get_length(sa);
 #else
@@ -654,23 +707,56 @@ static int conf_parse_flag(const char *flag) {
 	return -1;
 }
 
-static ASN1_INTEGER *next_serial(const char *serial_file) {
-	int ret = 0;
+static ASN1_INTEGER *ts_serial_cb(TS_RESP_CTX *ctx, void *data) {
+	const char *serial_file = (const char *)data;	
 	ASN1_INTEGER *serial = NULL;
 	BIO *serialBIO = NULL;
 	char buf[1024];
 	BIGNUM *bn = NULL;
+	FILE *fp;
+	int fd = -1;
+	int ret = 0;
+#ifdef _WIN32
+	serialLock lock = {0};
+#else
+	struct flock lock = {0};
+#endif
 
+	// open the serial file into BIO
+	if ((serialBIO = BIO_new_file(serial_file, "r+")) == NULL)
+		goto err;
+	if (!BIO_get_fp(serialBIO, &fp))
+		goto err;
+	if ((fd = fileno(fp)) < 0)
+		goto err;
+
+	// lock the serial file
+#ifdef _WIN32
+	if (!serial_lock(&lock, serial_file))
+		goto err; 
+	fd = 0;
+#else
+	lock.l_type = F_WRLCK;
+	lock.l_whence = SEEK_SET;
+	lock.l_start = 0;
+	lock.l_len = 0;
+	while (fcntl(fd, F_SETLKW, &lock) < 0) {
+		if (errno == EINTR) continue;	// signal while waiting, retry
+		goto err;
+	}
+#endif
+
+	// acquire current serial number
 	if ((serial = ASN1_INTEGER_new()) == NULL)
 		goto err;
-	if ((serialBIO = BIO_new_file(serial_file, "r")) == NULL)
-		goto err;
 	if (!a2i_ASN1_INTEGER(serialBIO, serial, buf, sizeof(buf))) {
-		// if serial cannot be acquired then restart from 1
+		// if serial cannot be acquired then restart from 0
 		ERR_clear_error();
-		if (!ASN1_INTEGER_set(serial, 1))
+		if (!ASN1_INTEGER_set(serial, 0))
 			goto err;
 	}
+
+	// increment serial number
 	if ((bn = ASN1_INTEGER_to_BN(serial, NULL)) == NULL)
 		goto err;
 	if (!BN_add_word(bn, 1))
@@ -678,50 +764,45 @@ static ASN1_INTEGER *next_serial(const char *serial_file) {
 	ASN1_INTEGER_free(serial);
 	if ((serial = BN_to_ASN1_INTEGER(bn, NULL)) == NULL)
 		goto err;
-	ret = 1;
+
+	// rewind BIO and write incremented serial	
+	if (BIO_reset(serialBIO) > 0)
+		goto err;
+	if (i2a_ASN1_INTEGER(serialBIO, serial) <= 0) 
+		goto err; 
+	if (BIO_puts(serialBIO, "\n") <= 0) 
+		goto err;
+
+	// here we check if new serial has reached the disk 
+	if (BIO_flush(serialBIO) <= 0)
+		goto err;
+	if (fsync(fd) < 0)
+		goto err;
+
+	ret = 1; 
 
 err:
+	if (fd >= 0) {
+		// (blindly) unlock the serial file
+#ifdef _WIN32
+		serial_unlock(&lock);
+#else
+		lock.l_type = F_UNLCK;
+		fcntl(fd, F_SETLK, &lock);
+#endif
+	}
 	BIO_free_all(serialBIO);
 	BN_free(bn);
 	if (ret == 0) {
 		ASN1_INTEGER_free(serial);
 		serial = NULL;		
-	}
-
-	return serial;
-}
-
-static int save_serial(const char *serial_file, ASN1_INTEGER *serial) { 
-	int ret = 0; 
-	BIO *serialBIO = NULL; 
- 
-	if ((serialBIO = BIO_new_file(serial_file, "w")) == NULL) 
-		goto err; 
-	if (i2a_ASN1_INTEGER(serialBIO, serial) <= 0) 
-		goto err; 
-	if (BIO_puts(serialBIO, "\n") <= 0) 
-		goto err; 
-	ret = 1; 
- 
-err: 
-	BIO_free_all(serialBIO); 
-
-	return ret;
-}
-
-static ASN1_INTEGER *serial_cb(TS_RESP_CTX *ctx, void *data) {
-	const char *serial_file = (const char *)data; 
-	ASN1_INTEGER *serial = next_serial(serial_file);
-
-	if ((serial == NULL) || !save_serial(serial_file, serial)) {
 		TS_RESP_CTX_set_status_info(ctx, TS_STATUS_REJECTION, 
-			"Error during serial number generation.");
+			"error during serial number generation");
 		TS_RESP_CTX_add_failure_info(ctx, TS_INFO_ADD_INFO_NOT_AVAILABLE);
-		serial = NULL;
 	}
 
 	return serial;
-}   
+}
 
 static TS_RESP *create_reply(TS_REQ *query, 
 	const char *pass, const char *key_file, const char *cert_file, const char *serial_file, 
@@ -807,7 +888,7 @@ static TS_RESP *create_reply(TS_REQ *query,
 	}
 
 	// add serial callback to ctx	
-	TS_RESP_CTX_set_serial_cb(reply_ctx, serial_cb, (char *)serial_file);
+	TS_RESP_CTX_set_serial_cb(reply_ctx, ts_serial_cb, (char *)serial_file);
 
 	// add chain certs to ctx
 	if ((chain_obj = load_bundle_certs(chain_file)) == NULL) {
@@ -1338,16 +1419,16 @@ BOOT:
 		croak("OpenSSL 3.0 or later is required to run this module\n");
 	call_atexit(exit_cleanup, NULL);
 
- # -- proto: SV *query(digest, [ policy, nonce, cert, alg ]);
+ # -- proto: SV *query(digest, [ nonce, cert, policy, alg ]);
 SV*
 query(digest, ...)
 	SV *digest
 PREINIT:
 	unsigned char *digest_buf;
 	size_t digest_len;
-	const char *policy = NULL;
 	int nonce = _TS_NONCE;
 	int cert = _TS_CERT;
+	const char *policy = NULL;
 	const char *alg = "sha256";
 	const EVP_MD *md;
 	unsigned char *query_buf = NULL;
@@ -1356,11 +1437,11 @@ INIT:
 	if ((items > 0) && SvOK(digest))
 		digest_buf = (unsigned char *)SvPVbyte(digest, digest_len);
 	if ((items > 1) && SvOK(ST(1)))
-		policy = (const char *)SvPVbyte_nolen(ST(1));
+		nonce = (SvIV(ST(1)) != 0) ? _TS_NONCE : _TS_NONONCE;
 	if ((items > 2) && SvOK(ST(2)))
-		nonce = (SvIV(ST(2)) != 0) ? _TS_NONCE : _TS_NONONCE;
+		cert = (SvIV(ST(2)) != 0) ? _TS_CERT : _TS_NOCERT;
 	if ((items > 3) && SvOK(ST(3)))
-		cert = (SvIV(ST(3)) != 0) ? _TS_CERT : _TS_NOCERT;
+		policy = (const char *)SvPVbyte_nolen(ST(3));
 	if ((items > 4) && SvOK(ST(4)))
 		alg = (const char *)SvPV_nolen(ST(4));
 CODE:
@@ -1505,11 +1586,11 @@ PREINIT:
 	int ret = 0;
 INIT:
 	if ((items > 0) && SvOK(reply))
-		reply_buf = SvPVbyte(reply, reply_len);
+		reply_buf = (unsigned char *)SvPVbyte(reply, reply_len);
 	if ((items > 1) && SvOK(type))
 		data_type = (looks_like_number(type)) ? (int)SvIV(type) : -1;
 	if ((items > 2) && SvOK(data))
-		data_buf = SvPVbyte(data, data_len);
+		data_buf = (unsigned char *)SvPVbyte(data, data_len);
 	if ((items > 3) && SvOK(cafile))
 		ca_file = (const char *)SvPVbyte_nolen(cafile);
 	if ((items > 4) && SvOK(ST(4)))

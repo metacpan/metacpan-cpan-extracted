@@ -6,6 +6,7 @@ use DBIx::QuickORM::Test::SQLite;
 use DBIx::QuickORM::Test::StubConn;
 
 use DBI;
+use Scalar::Util qw/weaken/;
 use DBIx::QuickORM::Dialect;
 
 my $D = 'DBIx::QuickORM::Dialect';
@@ -16,7 +17,7 @@ subtest for_dbh => sub {
     is(ref($dialect), 'DBIx::QuickORM::Dialect::SQLite', "The driver picks the dialect, an object");
     my ($major, $minor, $patch) = split m/\./ => $dbh->selectrow_array('SELECT sqlite_version()');
     is($dialect->server_version,      $major * 1_000_000 + $minor * 1_000 + $patch, "holding the server's version");
-    is($D->for_dbh($dbh)->quote_char, '"',                                          "Each call gives a new object, which answers like the class");
+    is($D->for_dbh($dbh)->quote_char, '`',                                          "Each call gives a new object, which answers like the class");
     my $err = dies { $D->for_dbh(DBI->connect('dbi:NullP:', '', '', {RaiseError => 1})) };
     like($err, qr/^Unsupported database driver 'DBD::NullP'\. Supported drivers are: DBD::\w+(?:, DBD::\w+)*\. To use this database, pass a dialect of your own, or try DBIx::QuickORM::Dialect::Generic at /, "An unsupported driver croaks, naming the supported ones");
     my @drivers = split m/, / => ($err =~ m/are: (.*?)\. /)[0];
@@ -63,6 +64,27 @@ subtest text_columns => sub {
         sub text_from_db { }
     }
     is([My::Decoding->text_columns($sth, {data => {affinity => 'binary'}})], [0, 1], "Every non-binary column when a dialect decodes text");
+};
+
+{
+
+    package My::Text;
+    use overload '""' => sub { "ob\xe9" }, fallback => 1;
+}
+
+subtest text_to_db => sub {
+    my @values = ("caf\xe9", 'plain', undef, [1], bless({}, 'My::Text'));
+    $D->text_to_db(@values);
+    is(\@values,                                             ["caf\x{e9}", 'plain', undef, [1], "ob\x{e9}"], "The characters stay the same");
+    is([map { utf8::is_utf8($_) ? 1 : 0 } @values[0, 1, 4]], [1, 0, 1],                                      "Text outside ASCII is upgraded");
+    is(ref($values[4]),                                      '',                                             "An object that overloads the string operator is replaced by its string");
+
+    my @kept = grep {
+        my $text = "caf\xe9";
+        $D->for_name($_)->text_to_db($text);
+        !utf8::is_utf8($text);
+    } qw/duckdb exasol firebird mariadb mysql oracle postgresql sqlite sqlserver/;
+    is(\@kept, [qw/mariadb mysql postgresql sqlite/], "A dialect whose driver sends characters does not upgrade it");
 };
 
 subtest root_transactions => sub {
@@ -122,6 +144,11 @@ subtest namespace_and_release => sub {
     my %h;
     $D->release_inherited(\%h);
     is(\%h, {InactiveDestroy => 1}, "Releasing sets InactiveDestroy");
+
+    my $dbh = {};
+    $D->release_inherited($dbh);
+    weaken($dbh);
+    ok($dbh, "and keeps the handle, since some drivers break the parent's session when it is freed");
 };
 
 subtest scan_cache_key => sub {
@@ -138,6 +165,19 @@ subtest scan_cache_key => sub {
         sub namespace { 'public' }
     }
     is([Test::DialectT::Spaced->_namespace_and_scan_key($dbh)], ['public', $D->scan_cache_key($dbh, 'public')], "Connecting gets the namespace and its key");
+
+    {
+
+        package Test::DialectT::Columns;
+        use parent -norequire, 'DBIx::QuickORM::Dialect';
+        sub namespace_sql    { 'here()' }
+        sub scan_key_columns { ('path()', 'role()') }
+    }
+    my @sql;
+    my $live = mock {%$dbh} => (add => [selectrow_array => sub { push @sql => $_[1]; ('main', 'p', undef) }]);
+    my @both = Test::DialectT::Columns->_namespace_and_scan_key($live);
+    is(\@both, ['main', join("\0" => 'Pg', 'dbname=app;host=db1', 'alice', 'main', 'p', '')], "scan_key_columns() adds its values to the key");
+    is(\@sql,  ['SELECT here(), path(), role()'],                                             "one query reads both");
 };
 
 subtest binds => sub {
@@ -147,6 +187,8 @@ subtest binds => sub {
     is($D->bind_attrs(undef),                  undef,                     "or for no field");
     my $dbh = mock {} => (add => [last_insert_id => sub { shift; [@_] }]);
     is($D->last_insert_id($dbh, 't', 'id'), [undef, undef, 't', 'id'], "last_insert_id asks DBI for the table and field");
+    my $none = mock {} => (add => [last_insert_id => sub { 0 }]);
+    is($D->last_insert_id($none, 't', 'id'), undef, "and takes a 0 from the driver to mean no key");
 };
 
 subtest error_kind => sub {
@@ -156,6 +198,7 @@ subtest error_kind => sub {
         '55P03' => 'lock_timeout',
         '23505' => 'unique_violation',
         '23503' => 'foreign_key_violation',
+        '23001' => 'foreign_key_violation',
         '23502' => 'not_null_violation',
         '23514' => 'check_violation',
     );
@@ -200,7 +243,7 @@ subtest grouping => sub {
 
     my %tables = (
         t     => {pk => ['id'],     unique => [], fk => {}, fields => {map { $_ => {} } qw/id a b x z/}},
-        nopk  => {pk => undef,      unique => [], fk => {}},
+        nopk  => {pk => undef,      unique => [], fk => {}, fields => {a => {}}},
         other => {pk => ['b', 'a'], unique => [], fk => {}},
     );
 
@@ -213,10 +256,12 @@ subtest grouping => sub {
             [t    => 'expr',     'x'], [t => 'expr', undef],
             [t    => 'z',        'z'],
             [t    => 'ghost',    'nope'],
+            [nopk => 'k',        'a'],
             [gone => 'k',        'x'],
         ])
     );
     is($tables{t}->{unique}, [['a', 'b'], ['z']], "Unique keys: sorted, deduplicated, without the primary key, a key over an expression, or one naming a field the table lacks");
+    is([map { $tables{$_}->{unlisted_unique} } qw/t nopk/], [1, undef], "A table with a key left out is marked");
     ok(!$tables{gone}, "A key on a table not scanned is ignored");
 
     $D->_add_fks(
@@ -293,7 +338,6 @@ subtest upsert => sub {
     is($D->upsert_value_sql('name'),                                                  'excluded."name"',                                                            "The proposed value is read from excluded");
     is($D->upsert_sql($t, ['email'], [['name', 'excluded."name"'], ['visits', '?']]), 'ON CONFLICT ("email") DO UPDATE SET "name" = excluded."name", "visits" = ?', "A conflict sets each field to its SQL");
     is($D->upsert_sql($t, ['a', 'b'], []),                                            'ON CONFLICT ("a", "b") DO NOTHING',                                          "With no updates, a conflict does nothing");
-    is($D->update_returning_refused($t, undef),                                       0,                                                                            "UPDATE ... RETURNING is never refused");
     is($D->upsert_any_key,                                                            0,                                                                            "The conflict clause fires only on the by key");
     is($D->lock_select_sql(t => 'SELECT "id" FROM "t"'),                              'SELECT "id" FROM "t"',                                                       "A locking read is the SELECT unchanged");
 };

@@ -1,6 +1,6 @@
 name = "Mojolicious-Plugin-Inertia"
 badges = ["github-actions/test.yml", "metacpan"]
-module_maker="ModuleBuildTiny"
+module_maker = "ExtUtilsMakeMaker"
 static_install = "auto"
 authority = "cpan:KFLY"
 markdown_maker = "Pod::Markdown::Github"

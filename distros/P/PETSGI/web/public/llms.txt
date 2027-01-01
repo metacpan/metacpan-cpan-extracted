@@ -1,0 +1,70 @@
+# PETSGI
+
+> PETSGI is a CGI-first Perl framework for native Commodore BASIC applications.
+> PETdisk MAX and Meatloaf turn disk I/O into HTTP requests; PETSGI responds
+> with generated executable BASIC or data. Commander X16 also has a separate
+> serial/network-card HTTP loader. Perl executes on the server, BASIC on the
+> machine for BASIC applications. The Ultimate can fetch data or restricted BASIC
+> pages over native TCP. No AI runtime is required.
+
+## Start here
+
+- [About PETSGI for AI](http://petsgi.org/about-for-ai.md): Canonical Markdown context guide covering architecture, supported devices and evidence, commands, deployment, APIs, source and how to find answers. Read this first.
+- [Project and source](https://github.com/oodler577/p5-PETSGI): Editable Perl library, CGI drivers, clients and tests.
+- [Published distribution](https://metacpan.org/dist/PETSGI): Published CPAN version, module POD and release archive.
+- [Changes](https://raw.githubusercontent.com/oodler577/p5-PETSGI/ultimate-008/Changes): Release history; this guide covers development build 0.008.
+- [Project wiki](https://github.com/oodler577/p5-PETSGI/wiki): Device-specific compatibility, examples and instructions.
+
+## Installed POD (raw source)
+
+- [PETSGI](https://raw.githubusercontent.com/oodler577/p5-PETSGI/ultimate-008/lib/PETSGI.pm): Framework overview and public entry points.
+- [QuickStart](https://raw.githubusercontent.com/oodler577/p5-PETSGI/main/lib/PETSGI/Manual/QuickStart.pod): Offline HELLO.PRG and upload-only starter.
+- [Keywords](https://raw.githubusercontent.com/oodler577/p5-PETSGI/main/lib/PETSGI/Manual/Keywords.pod): Page, navigation, reader, form and BASIC source APIs.
+- [Cookbook](https://raw.githubusercontent.com/oodler577/p5-PETSGI/main/lib/PETSGI/Manual/Cookbook.pod): Working application patterns.
+- [Deployment](https://raw.githubusercontent.com/oodler577/p5-PETSGI/main/lib/PETSGI/Manual/Deployment.pod): Shared hosting, Apache, dependencies and HTTP limitations.
+- [Meatloaf](https://raw.githubusercontent.com/oodler577/p5-PETSGI/main/lib/PETSGI/Manual/Meatloaf.pod): IEC and HTTP wire contracts, forms and verification.
+- [Extending](https://raw.githubusercontent.com/oodler577/p5-PETSGI/main/lib/PETSGI/Manual/Extending.pod): Targets, bindings and response sources.
+- [AgenticDevelopment](https://raw.githubusercontent.com/oodler577/p5-PETSGI/main/lib/PETSGI/Manual/AgenticDevelopment.pod): Human-directed application development and acceptance.
+
+## Devices and applications
+
+- [Live application directory](http://petsgi.org/): Native clients, CGI URLs, read-only browser views and per-platform guides.
+- [Network devices](http://petsgi.org/devices/): Independent device access methods and capability evidence.
+- [PETdisk MAX](http://petsgi.org/devices/petdisk-max/): PET 4032, IEEE-488, firmware-backed VICE and PHP-protocol Perl work-alike.
+- [Meatloaf](http://petsgi.org/devices/meatloaf/): IEC-to-HTTP, X16 native emulator, experimental VIC-20/C64/C64 Ultimate/C128 profiles.
+- [Ultimate Command Interface](https://petsgi.org/uci/) for [C64U](https://petsgi.org/uci/c64u/) and [C64 with Ultimate-II+](https://petsgi.org/uci/c64/). [Install PETSGI-UCI.PRG via FTP](https://petsgi.org/uci/#ftp) for CGI-generated BASIC pages in RAM. Use PETSGI.PRG for forms. [Native TCP, precautions and physical checks](https://github.com/oodler577/p5-PETSGI/wiki/Ultimate-Command-Interface).
+- [C128 optional 1764 cache and timing tests](https://petsgi.org/c128/meatloaf/#reu-cache) for Santa and Guestbook in 40 or 80 columns. [Cache guide](https://github.com/oodler577/p5-PETSGI/wiki/C128-REU-Cache) covers the disposable 16 KiB region and read-only diagnostics.
+- [Perl128 0.03 for C128](https://petsgi.org/perl128.cgi) offers a 40/80-column menu, PRGs and disks. The [native interpreter](https://github.com/oodler577/perl128/wiki) runs locally. PETSGI delivers the files.
+- [X16 serialcard](http://petsgi.org/devices/x16-serialcard/): TexElec card, x16net and explicit HTTP loader.
+
+## Single-file CGI downloads and deployment
+
+- [Shared hosting guide](http://petsgi.org/shared-hosting/#examples): Upload-only deployment instructions and 28 reviewed examples.
+- [All generated CGI downloads on GitHub](https://github.com/oodler577/p5-PETSGI/tree/main/standalone): Generated self-contained applications with SHA-256 checksums.
+- [Hello World CGI](https://raw.githubusercontent.com/oodler577/p5-PETSGI/main/standalone/hello.cgi): First deployment without CPAN on the host.
+- [Meatloaf file-service CGI](https://raw.githubusercontent.com/oodler577/p5-PETSGI/main/standalone/meatloaf-files.cgi): Independent Perl work-alike; dedicated file directory, read-only by default.
+- [PETdisk MAX file-service CGI](https://raw.githubusercontent.com/oodler577/p5-PETSGI/main/standalone/petdisk-files.cgi): Independent Perl work-alike; dedicated file directory, read-only by default.
+- [Standalone source/build guide](https://raw.githubusercontent.com/oodler577/p5-PETSGI/main/docs/STANDALONE-EXAMPLES.md): Reproduce curated examples from the CPAN source kit; general-purpose generator not released.
+
+## Implementation and development
+
+- [AGENTS.md](https://raw.githubusercontent.com/oodler577/p5-PETSGI/main/AGENTS.md): Development conventions, evidence and guardrails.
+- [Architecture](https://raw.githubusercontent.com/oodler577/p5-PETSGI/main/docs/ARCHITECTURE.md): Adapter, binding, application, target and materialization.
+- [Wire bindings](https://raw.githubusercontent.com/oodler577/p5-PETSGI/main/docs/BINDINGS.md): Device operations and responses.
+- [Perl library](https://github.com/oodler577/p5-PETSGI/tree/main/lib): Actual implementations.
+- [Editable example CGI sources](https://github.com/oodler577/p5-PETSGI/tree/main/examples): Human-editable drivers, distinct from generated downloads.
+- [Native CGI endpoints](https://github.com/oodler577/p5-PETSGI/tree/main/cgi-bin): All deployed machine/access pairs.
+- [Tests](https://github.com/oodler577/p5-PETSGI/tree/main/t): Verification of APIs, wire formats and program bytes.
+- [Issues](https://github.com/oodler577/p5-PETSGI/issues): Reports and feedback.
+
+Physical hardware support is not implied by emulator or HTTP/PRG tests.
+Refer to the guide and specific device evidence before making compatibility
+claims. The reference server supports HTTPS and retains plain HTTP for vintage clients; use public, nonsensitive data.
+
+- [Native IEC forms](https://github.com/oodler577/p5-PETSGI/blob/main/docs/IEC-FORMS.md): C64/C128 applications, range handling, test instructions.
+- [Application directory](https://petsgi.org/applications/): application-first browsing.
+
+## Meatloaf serial console and separate IEC drives
+
+- [Meatloaf Serial Console Setup](https://petsgi.org/devices/meatloaf/serial-console/) — use a data USB cable and browser monitor to keep a local drive on device 8, assign Meatloaf to device 10, set timezone and verify persistence. Native C64/C128 Santa and Guestbook route page LOADs and POSTs through the captured LOAD unit.
+- [Wiki hardware guide](https://github.com/oodler577/p5-PETSGI/wiki/Meatloaf-Serial-Console-Setup)

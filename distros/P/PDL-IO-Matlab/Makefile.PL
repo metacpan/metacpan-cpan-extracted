@@ -9,7 +9,9 @@ use Devel::CheckLib qw(check_lib);
 # These do clean and distclean in both module distribution
 # toplevel and in $matio_top_level.
 
-my ($matio_top_level, $inc, $libs, %object) = ('./matio-1.5.30', '', '');
+my ($matio_top_level, $inc, $libs) = ('./matio-1.5.30', '', '');
+my @c_objects = map "$_\$(OBJ_EXT)", qw(extra_matio convert_matvar_pdl matvar_to_sv);
+my $object = join ' ', 'Matlab$(OBJ_EXT)', @c_objects;
 
 sub pkg_run {
   my ($pkg, $flag) = @_;
@@ -59,9 +61,9 @@ if (check_lib(lib => 'matio')) {
   );
   print "Found matio with pkg; got inc=($inc) libs=($libs)\n";
 } else {
-  $inc .= " -DDISTRO_MATIO";
+  $inc .= " -I$matio_top_level/src";
   print "Not found matio; got inc=($inc) libs=($libs)\n";
-  %object = (OBJECT  =>  ' Matlab$(OBJ_EXT) matio_obj$(OBJ_EXT) ');
+  $object .= ' matio_obj$(OBJ_EXT)';
   if ( not -e "$matio_top_level/src/matio_pubconf.h" ) {
     print "Makefile.PL: running configure in $matio_top_level\n";
     system "cd $matio_top_level; ./configure";
@@ -74,7 +76,7 @@ my %hash = pdlpp_stdargs($matlab_package);
 my %more_items = (
     AUTHOR              => q{John Lapeyre <jlapeyre@cpan.org>},
     ABSTRACT_FROM       => 'matlab.pd',
-    %object,
+    OBJECT              => $object,
     LIBS => [ '-lz' ],
     CONFIGURE_REQUIRES => {
         'Devel::CheckLib' => '1.14',
@@ -98,6 +100,8 @@ $hash{LIBS}[0] .= $libs;
 
 sub MY::postamble {   qq{
 
+Matlab\$(OBJ_EXT) @c_objects: matlab_pdl.h
+
 matio_obj\$(OBJ_EXT):
 	cd $matio_top_level; \$(MAKE)
 	ld -r -o matio_obj\$(OBJ_EXT) $matio_top_level/src/.libs/*\$(OBJ_EXT)
@@ -112,6 +116,9 @@ distcleanall: distclean
 
 $hash{META_MERGE} = {
   "meta-spec" => { version => 2 },
+  prereqs => {
+    runtime => { recommends => { 'PDL::CCS' => '1.24.1' } }, # to read sparse arrays
+  },
   resources => {
     bugtracker  => {web=>'https://github.com/PDLPorters/PDL-IO-Matlab/issues'},
     repository  => {

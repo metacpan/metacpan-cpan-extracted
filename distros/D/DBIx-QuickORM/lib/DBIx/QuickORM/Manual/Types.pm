@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Types;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 =pod
 
@@ -22,11 +22,38 @@ method's signature.
 See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
 documentation uses.
 
+=head1 A SMALL TYPE
+
+This type stores text in lower case:
+
+=for highlighter language=perl
+
+    package My::Type::LowerCase;
+    use Role::Tiny::With qw/with/;
+    with 'DBIx::QuickORM::Role::Type';
+
+    sub inflate { my ($class, $raw)   = @_; $raw }         # from the database
+    sub deflate { my ($class, $value) = @_; lc $value }    # to the database
+
+    sub is_inflated { 1 }    # call deflate() for plain strings too
+
+    package main;
+
+    my $orm = DBIx::QuickORM->new(
+        credentials => \%credentials,
+        types       => {users => {email => '+My::Type::LowerCase'}},
+    );
+
+    my $ann   = $orm->insert(users => {name => 'Ann', email => 'Ann@Example.com'});
+    my $email = $ann->field('email');    # 'ann@example.com'
+
+The C<types> option sets the type of one field, and C<+> marks a full class
+name. L</"REGISTERING TYPES"> shows how to use a type for every field of a
+kind.
+
 =head1 A VALUE OBJECT
 
 This type inflates an email address to a read-only object:
-
-=for highlighter language=perl
 
     package My::Email;
     use Hash::Util qw/lock_hashref/;
@@ -88,7 +115,7 @@ B<NOTES:>
 
 =item 1.
 
-C<inflate()> and C<deflate()> get the field's record (C<name>, C<affinity>, C<db_type>, ...) and the connection (C<< $conn->dialect >>, C<< $conn->time_zone >>).
+The arguments of C<inflate()> and C<deflate()> are the value, the field's record (L<DBIx::QuickORM::Map/FIELD RECORDS>), and the connection, for C<< $conn->dialect >> and C<< $conn->time_zone >>.
 
 =item 2.
 
@@ -248,19 +275,19 @@ B<NOTES:>
 
 =item 1.
 
-When several types claim a field, the first one is used.
+For a type listed in C<autotype> or C<append_autotype>, C<db_type_map()> must return C<claims> or C<patterns>. A type used only in C<types> needs neither.
 
 =item 2.
 
-A bare name (C<UUID>) is a class under C<DBIx::QuickORM::Type::>. C<+> marks a full class name. Types are loaded for you.
+When several types claim a field, the first one is used.
 
 =item 3.
 
-For a type listed in C<autotype> or C<append_autotype>, C<db_type_map()> must return C<claims> or C<patterns>. A type used only in C<types> needs neither.
+C<< types => {users => {email => undef}} >> leaves a field untyped, whatever claims it.
 
 =item 4.
 
-C<< types => {users => {email => undef}} >> leaves a field untyped, whatever claims it.
+C<autotype> never claims an array field (C<TEXT[]>). To set a type on an array field, name the field in C<types>.
 
 =item 5.
 
@@ -268,11 +295,11 @@ To set options for one field, pass C<< types => {users => {email => {class => '+
 
 =item 6.
 
-The C<format> sub is called with the text returned by C<deflate()> on the type, for non-binary fields only. It is not called for a value sent as given.
+The C<format> sub is called with the text returned by C<deflate()> on the type, for non-binary fields only, and must return one value. It is not called for a value sent as given.
 
 =item 7.
 
-C<autotype> never claims an array field (C<TEXT[]>). To set a type on an array field, name the field in C<types>.
+A bare name (C<UUID>) is a class under C<DBIx::QuickORM::Type::>. C<+> marks a full class name. Types are loaded for you.
 
 =item 8.
 
@@ -286,15 +313,19 @@ In a DSL ORM use C<type>, C<autotype>, and C<append_autotype> (L<DBIx::QuickORM:
 
 =item * C<inflate()>, C<deflate()> - Required.
 
-=item * C<db_type_map()> - Returns a hashref that connects the type to column types. The default is an empty hashref. C<claims> and C<patterns> decide which fields the type takes under C<autotype>. C<common_names>, C<dialects>, and C<db_types> decide the column type of a column with no C<db_type> (L<DBIx::QuickORM::Manual::Dialects/"COLUMN TYPES">).
+=item * C<db_type_map()> - Returns a hashref that connects the type to column types. The default is an empty hashref.
+
+Under C<autotype>, C<claims> lists the column types whose fields the type takes, and C<patterns> matches field names. If the type has C<db_types>, a pattern takes a field only when its column holds the same sort of data, such as text. Without C<db_types>, the name is enough.
+
+For a column with no C<db_type>, the ORM uses C<dialects>, C<common_names>, and C<db_types> to choose the column type (L<DBIx::QuickORM::Manual::Dialects/"COLUMN TYPES">).
 
 =item * C<is_inflated()> - Returns true if a plain value must be deflated. The default is undef, so plain values are sent as given.
 
-=item * C<deflate_in_queries()> - Returns true if values given to C<where()> must be deflated. The UUID, DateTime, and Boolean types return true. The default is false, so the values are sent as given.
+=item * C<deflate_in_queries()> - Returns true if values given to C<where()> must be deflated. The default is false, so the values are sent as given. The UUID, DateTime, and Boolean types return true.
 
-=item * C<inflated_is_immutable_for_cache()> - Returns true if nothing can change an inflated value, so that rows can share one copy of it. The default is false.
+=item * C<inflated_is_immutable_for_cache()> - Returns true if a row must cache the inflated value and share it between reads. Return true only if nothing can change the value. The default is false.
 
-=item * C<inflate_on_each_read()> - Returns true if the value must be inflated again on every read instead of being copied. The JSON type returns true. The default is false.
+=item * C<inflate_on_each_read()> - Returns true if the value must be inflated again on every read instead of being cached or copied. The JSON and Boolean types return true. The default is false.
 
 =item * C<clone_inflated()> - Returns the copy of an inflated value used for a read. It is called when C<inflated_is_immutable_for_cache()> and C<inflate_on_each_read()> both return false. The default is a deep copy with L<Storable>.
 

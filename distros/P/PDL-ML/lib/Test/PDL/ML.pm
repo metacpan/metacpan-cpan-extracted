@@ -10,7 +10,7 @@ use Scalar::Util qw(blessed looks_like_number);
 use Test::More;
 use PDL::Types ();
 
-our $VERSION = '0.008';
+our $VERSION = '0.009';
 our @EXPORT  = qw(
     is_runner_compliant
     is_estimator_compliant
@@ -196,7 +196,10 @@ sub is_checkpoint_compatible {
 sub _extract_finite_loss {
     my ($loss) = @_;
     if (blessed($loss) && $loss->isa('PDL') && $loss->nelem == 1) {
-        return undef if $loss->badflag && $loss->isbad->any;
+        if ($loss->badflag) {
+            $loss->check_badflag;
+            return undef if $loss->badflag;
+        }
         $loss = $loss->sclr;
     }
     return undef
@@ -212,7 +215,7 @@ sub is_trainer_compliant {
     croak 'Trainer class name required' unless defined $class && length $class;
     my $X        = $opts{X}        // croak 'X option is required';
     my $y        = $opts{y}        // croak 'y option is required';
-    my $X_test   = $opts{X_test}   // $X;
+    my $X_test   = $opts{X_test}   // croak 'X_test option is required (pass X explicitly if you intend to evaluate on training data)';
     my $new_opts = $opts{new_opts} // {};
     my $steps    = $opts{steps}    // 10;
     my $tol      = $opts{tol}      // 1e-4;

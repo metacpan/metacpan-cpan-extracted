@@ -18,61 +18,68 @@ both FASTA and FASTQ formats.
 
 - **--asc**
 
-    Sort sequences in ascending order (default: descending)
+    Sort sequences in ascending order (default: descending).
 
 ## Output Formatting
 
-- **--w**, **--line-width** _N_
+- **-w**, **--line-width** _N_
 
-    Width for FASTA sequence lines (0 for unlimited)
+    Line width for FASTA sequence output (default: 80). Use 0 for unlimited
+    line length.
 
 - **--sc**, **--strip-comments**
 
-    Remove sequence comments
+    Remove sequence comments.
 
 - **--fasta**
 
-    Force FASTA output format
+    Force FASTA output format.
 
 - **--fastq**
 
-    Force FASTQ output format
+    Force FASTQ output format. For FASTA input, missing qualities are
+    generated from the default quality score.
 
 - **--rc**
 
-    Output reverse complement sequences
+    Output reverse-complement sequences (and reverse qualities for FASTQ).
 
-- **--q**, **--qual** _n.n_
+- **-q**, **--qual** _n.n_
 
-    Default quality score for FASTQ output
+    Default quality score for FASTQ output (default: 33).
 
-- **--u**, **--upper**
+- **-u**, **--upper**
 
-    Convert sequences to uppercase
+    Convert sequences to uppercase.
 
 ## Sequence Annotation
 
 - **--al**, **--add-length**
 
-    Add sequence length to comments
+    Add `length=LEN` to sequence comments (separated by `;` if a comment
+    already exists).
 
 ## Other Options
 
 - **--quiet**
 
-    Suppress progress messages
+    Suppress debug/progress messages.
 
 - **--debug**
 
-    Enable debug output
+    Enable debug output.
+
+- **--citation**
+
+    Print citation information and exit.
 
 - **--version**
 
-    Display version information
+    Display version information and exit.
 
 - **--help**
 
-    Show this help message
+    Show this help message and exit.
 
 # EXAMPLES
 

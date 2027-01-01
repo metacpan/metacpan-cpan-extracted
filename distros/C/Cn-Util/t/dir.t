@@ -464,6 +464,46 @@ END
 		ok( !eval { dir(dir => $wide, recursive => 1, cpu => 2); 1 }, 'a worker that is killed is fatal, though it left results' );
 	}
 }
+# waitpid can say -1 of a worker that is still running: see _dir_parallel for
+# the Windows perls that do.  Parallel::ForkManager then forgets the worker, and
+# up to 0.0245 its files were missing from the listing (CPAN Testers report
+# cfaf7ea8-049d-11f2-9682-ef9945280ec0, 22 files of 24).  Here waitpid says it of
+# every worker, falsely the first time and then truly, as if something else had
+# waited for the worker.  In a program of its own, because waitpid has to be
+# replaced before Parallel::ForkManager is compiled.
+for my $case ([ 'running' => qr/\A36 lived\z/, 'the files of a worker that waitpid loses sight of are listed' ],
+	[ 'gone' => qr/\A0 dir: worker -?\d+ vanished/, 'a worker whose exit status is lost is fatal' ]) {
+	my ($how, $want, $name) = @$case;
+	my $tmp    = tempdir( CLEANUP => 1 );
+	my $script = File::Spec->catfile($tmp, 'lost.pl');
+	my $out    = File::Spec->catfile($tmp, 'out');
+	open my $fh, '>', $script;
+	print $fh <<'END';
+my ($how, %asked);
+BEGIN {
+	$how = $ARGV[0];
+	*CORE::GLOBAL::waitpid = sub ($$) {
+		my ($pid, $flags) = @_;
+		if ($flags && !$asked{$pid}++) {   # $flags is WNOHANG or 0
+			CORE::waitpid($pid, 0) if $how eq 'gone';
+			return -1;
+		}
+		return CORE::waitpid($pid, $flags);
+	};
+}
+use Cn::Util ':all';
+$SIG{__WARN__} = sub { };   # Parallel::ForkManager's "child process '...' disappeared"
+my @x = eval { dir(dir => $ARGV[1], recursive => 1, cpu => 2) };
+my $error = $@ || 'lived';
+open my $fh, '>', $ARGV[2];
+print $fh scalar(@x), " $error";
+close $fh;
+END
+	close $fh;
+	{ no autodie; system $^X, (map { "-I$_" } grep { !ref } @INC), $script, $how, $wide, $out }
+	like( -e $out ? file2string($out) : 'no output', $want, $name );
+}
+
 {
 	# Last in the file, because newdir stays replaced.  With `local` on the glob,
 	# the workers, which on Windows are clones of this interpreter, died of "Free

@@ -2,6 +2,8 @@ package WWW::MailboxOrg::JSONRPCResponse;
 
 # ABSTRACT: JSON-RPC 2.0 response object
 
+our $VERSION = '0.101';
+
 use Moo;
 
 
@@ -18,10 +20,16 @@ has error => (
 
 
 has id => (
-    is       => 'ro',
-    predicate => 'has_id',
+    is => 'ro',
 );
 
+
+# Value-based, not existence-based: Moo would report a response as having an
+# id as soon as the key exists, but a response may carry a null id.
+sub has_id {
+    my ($self) = @_;
+    return defined $self->{id};
+}
 
 sub is_success {
     my ($self) = @_;
@@ -43,7 +51,7 @@ WWW::MailboxOrg::JSONRPCResponse - JSON-RPC 2.0 response object
 
 =head1 VERSION
 
-version 0.100
+version 0.101
 
 =head1 SYNOPSIS
 
@@ -68,7 +76,8 @@ Error object with C<code> and C<message> keys.
 
 =head2 id
 
-Request ID this response corresponds to.
+Request ID this response corresponds to. A response without an id or with a
+null id has none, so C<has_id> is false for it.
 
 =head2 is_success
 
@@ -78,7 +87,7 @@ Returns true if the response is successful.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-www-mailboxorg/issues>.
 
 =head2 IRC

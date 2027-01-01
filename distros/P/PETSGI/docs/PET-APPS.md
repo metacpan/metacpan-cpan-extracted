@@ -11,9 +11,9 @@ in Linux VICE. Interactive Windows and physical write tests remain separate.
 Download and extract [the Windows beta ZIP](https://github.com/oodler577/vice-petdisk-max/releases/tag/petdisk-max-0.1.0-beta.1).
 Edit the plain ASCII uppercase PETDISK.CFG in the extracted directory:
 
-    10,89.40.31.51/cgi-bin/pet40/petdisk-max/conference.cgi
-    11,89.40.31.51/cgi-bin/pet40/petdisk-max/pilot.cgi
-    9,89.40.31.51/cgi-bin/pet40/petdisk-max/santa.cgi
+    10,petsgi.org/pet/conference
+    11,petsgi.org/pet/pilot
+    9,petsgi.org/pet/santa
 
 Restart with PETSGI-FIRMWARE.bat (not PET4032.bat). Do not include the
 http:// prefix in configuration values. Unit numbers are intentionally
@@ -80,7 +80,7 @@ write-enabled VICE PETdisk MAX beta 2 and PETSGI-SANTA-WRITE.bat with
 PETDISK-WRITE.CFG, or configure
 unit 9 with the new endpoint and enable -petdiskmaxwrite9 explicitly:
 
-    9,89.40.31.51/cgi-bin/pet40/petdisk-max/santa-write.cgi
+    9,petsgi.org/pet/santa-write
 
 At BASIC READY:
 
@@ -146,7 +146,7 @@ with the original PHP. The existing unit 9–11 mappings are unchanged.
 
 ## Native Guestbook
 
-Choose the [Guestbook setup](http://89.40.31.51/cgi-bin/pet40/petdisk-max/guestbook.cgi)
+Choose the [Guestbook setup](http://petsgi.org/pet/guestbook)
 to sign and read the same public greetings as the X16 client. The dedicated
 CFG maps Guestbook to unit 8 instead of the generic file service, with
 writable Santa retained on unit 9. See [PET-GUESTBOOK.md](PET-GUESTBOOK.md).

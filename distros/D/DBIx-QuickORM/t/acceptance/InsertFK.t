@@ -32,7 +32,7 @@ do_for_all_dbs {
         is($orm->find(posts => $data->{id})->field('user_id'), 1,      "linked to that row");                                        # MySQL's data holds only the key
 
         like(dies { $ann->insert_fk('posts', {id => 3}, {id => 4}) }, qr/^insert_fk\(\) inserts one row. Use insert_many_fk\(\) for more at \Q${\__FILE__}\E line \d+\.$/, "insert_fk croaks on more than one row, at the caller");
-        like(dies { $ann->insert_fk('posts') },                       qr/^insert_fk\(\) inserts one row/,                                                                  "and on none");
+        like(dies { $ann->insert_fk('posts') },                       qr/^insert_fk\(\) needs the row to insert, as a hashref of fields at/,                               "and on none");
     };
 
     subtest insert_many_fk => sub {
@@ -81,12 +81,13 @@ do_for_all_dbs {
     };
 
     subtest croaks => sub {
-        like(dies { $ann->insert_fk('posts', {id => 20, user_id => 1}) },                   qr/^insert_fk\(\) sets the link field\(s\) itself\. Remove user_id from the row/, "a row setting a link field croaks, even to the same value");
-        like(dies { $ann->insert_fk('posts', nope => 1, {id => 20}) },                      qr/^Unknown argument to insert_fk\(\): nope/,                                     "unknown options croak");
-        like(dies { $ann->insert_fk('posts', read_back => 'off', count => 1, {id => 20}) }, qr/^Unknown argument to insert_fk\(\): count/,                                    "insert_fk takes insert's options, not insert_many's");
-        like(dies { $ann->insert_many_fk('posts', as_given => 1, {id => 20}) },             qr/^Unknown argument to insert_many_fk\(\): as_given/,                            "and insert_many_fk insert_many's");
-        like(dies { $ann->insert_fk('posts', {id => 20}, 'raw') },                          qr/^The option 'raw' to insert_fk\(\) has no value/,                              "an option needs a value");
-        like(dies { $ann->insert_fk('posts', [{id => 20}]) },                               qr/^insert_fk\(\) takes option => value pairs and hashrefs of fields/,            "rows are hashrefs");
+        like(dies { $ann->insert_fk('posts', {id => 20, user_id => 1}) },                   qr/^insert_fk\(\) sets the link field\(s\) itself\. Remove user_id from the row/,                                                             "a row setting a link field croaks, even to the same value");
+        like(dies { $ann->insert_fk('posts', nope => 1, {id => 20}) },                      qr/^Unknown argument to insert_fk\(\): nope\. It takes: canonical, data, link, raw, read_back, row_class, via at/,                            "unknown options croak");
+        like(dies { $ann->insert_fk('posts', read_back => 'off', count => 1, {id => 20}) }, qr/^Unknown argument to insert_fk\(\): count/,                                                                                                "insert_fk takes insert's options, not insert_many's");
+        like(dies { $ann->insert_many_fk('posts', as_given => 1, {id => 20}) },             qr/^Unknown argument to insert_many_fk\(\): as_given\. It takes: canonical, count, data, link, raw, read_back, row_class, savepoint, via at/, "and insert_many_fk insert_many's");
+        like(dies { $ann->insert_fk('posts', {id => 20}, 'raw') },                          qr/^The option 'raw' to insert_fk\(\) has no value/,                                                                                          "an option needs a value");
+        like(dies { $ann->insert_fk('posts', [{id => 20}]) },                               qr/^insert_fk\(\) takes each row as its own hashref, not an arrayref of rows/,                                                                "rows are hashrefs");
+        like(dies { $ann->insert_fk('posts', undef) },                                      qr/^insert_fk\(\) takes option => value pairs and hashrefs of fields, not undef/,                                                             "undef is neither");
 
         like(dies { $bob->insert_fk('badges', {id => 1}) }, qr/^Cannot insert rows linked to a 'users' row whose linked value is NULL \(user_email\)/, "a NULL linked value croaks");
 

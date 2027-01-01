@@ -8,6 +8,10 @@ TODO:
     * Add SVB fees
     * Add Profit tax
 
+0.018     2027-01-01 00:13:25Z
+
+    * Support 2027 for BBO
+
 0.017     2026-12-28 14:31:38Z
 
     * Add Finance::Tax::Aruba::StayTax: the special tax on stay, per night for

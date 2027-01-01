@@ -1,8 +1,16 @@
-# @(#)$Id: Informix.pm,v 2013.1 2013/05/22 05:41:29 jleffler Exp $
+# File:        Informix.pm
+# Description: Bundle of packages needed for installing DBD::Informix
+#
+# Copyright 1998-2013 Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
+#
+# You may distribute under the terms of either the GNU General Public
+# License or the Artistic License, as specified in the Perl README file.
 
 package Bundle::DBD::Informix;
 
-$VERSION = '2018.1031';
+our $VERSION = '2026.1231';
+$VERSION = '2020.0101' if ($VERSION =~ m%[:]VERSION[:]%);
 
 1;
 
@@ -49,11 +57,11 @@ Bundle::DBI
 
 =head1 AUTHOR
 
-Jonathan Leffler E<lt>F<jleffler@google.com>E<gt>
+Jonathan Leffler E<lt>F<jonathan.leffler@hcl-software.com>E<gt>
 
 =head1 THANKS
 
-This bundle was created by ripping off Bundle::libnet created by 
+This bundle was created by ripping off Bundle::libnet created by
 Graham Barr E<lt>F<gbarr@ti.com>E<gt>, and radically simplified
 with some information from Jochen Wiedmann E<lt>F<joe@ispsoft.de>E<gt>.
 
@@ -61,5 +69,6 @@ with some information from Jochen Wiedmann E<lt>F<joe@ispsoft.de>E<gt>.
   Copyright 2000      Informix Software Inc
   Copyright 2002      IBM
   Copyright 2007-2013 Jonathan Leffler
+  Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 
 =cut

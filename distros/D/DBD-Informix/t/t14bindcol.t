@@ -1,12 +1,12 @@
 #!/usr/bin/perl
 #
-#   @(#)$Id: t14bindcol.t,v 2014.1 2014/04/21 06:38:37 jleffler Exp $
+# File:        t14bindcol.t
+# Description: Test handling of bind_col and bind_columns for DBD::Informix
 #
-#   Test handling of bind_col and bind_columns for DBD::Informix
-#
-#   Copyright 2000    Informix Software Inc
-#   Copyright 2002-03 IBM
-#   Copyright 2013-14 Jonathan Leffler
+# Copyright 2000      Informix Software Inc
+# Copyright 2002-2003 IBM
+# Copyright 2013-2014 Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 
 use strict;
 use warnings;

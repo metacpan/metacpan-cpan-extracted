@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role::TypeInfo;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak/;
 use mro();

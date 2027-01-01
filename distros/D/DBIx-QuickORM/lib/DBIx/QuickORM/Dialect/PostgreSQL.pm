@@ -2,7 +2,7 @@ package DBIx::QuickORM::Dialect::PostgreSQL;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak/;
 
@@ -87,6 +87,9 @@ Both return true.
 
 Returns C<$select_sql> followed by C<FOR UPDATE>.
 
+    my $sql = $dialect->lock_select_sql(posts => 'SELECT "id" FROM "posts" WHERE "views" > ?');
+    # 'SELECT "id" FROM "posts" WHERE "views" > ? FOR UPDATE'
+
 =item $level = $dialect->session_isolation_level
 
 Returns undef. A new session starts at C<READ COMMITTED> unless the server,
@@ -107,7 +110,7 @@ B<NOTES:>
 
 =item 1.
 
-Prepare each async statement fresh and execute it once. DBD::Pg 3.21.2 can skip the execute of a re-executed server-prepared async statement, losing its rows (L<https://github.com/bucardo/dbdpg/issues/217>).
+Prepare each async statement fresh and execute it once. When a server-prepared async statement is executed a second time, DBD::Pg 3.21.2 can skip the execution, and the rows are lost (L<https://github.com/bucardo/dbdpg/issues/217>).
 
 =back
 
@@ -150,6 +153,9 @@ both of these are true:
 
 =back
 
+    my ($sql, @binds) = $dialect->insert_id_after_no_row_sql('users', 'id');
+    my ($id) = $dbh->selectrow_array($sql, undef, @binds);    # the last key generated in this session
+
 Otherwise the query returns NULL, or no row if the column has no sequence. It
 also returns NULL when PostgreSQL stores the default in another form, which
 happens with C<quote_all_identifiers> on or with a backslash in the table name.
@@ -162,6 +168,9 @@ again, the query returns the value drawn by the trigger.
 
 =cut
 
+# DBD::Pg sends characters.
+sub text_to_db { }
+
 sub db_type_keys            { ('postgresql', 'any') }
 sub supports_isolation      { 1 }
 sub supports_upsert         { !$_[1]->{view} && ($_[0]->server_version // 0) >= 90500 ? 1 : 0 }
@@ -169,18 +178,19 @@ sub session_isolation_level { undef }
 sub lock_select_sql         { "$_[2] FOR UPDATE" }
 sub bind_limit              { 65535 }
 sub datetime_format         { ('DateTime::Format::Pg', 'DateTime::Format::Pg') }
-sub namespace               { ($_[1]->selectrow_array('SELECT current_schema()'))[0] }
+sub namespace_sql           { 'current_schema()' }
 sub supports_async          { 1 }
+sub rereads_types           { 0 }    # DBD::Pg 3.21 returns 12 for 12.50 if the column was an INTEGER at the first run
 sub async_prepare_attrs     { {pg_async => DBD::Pg::PG_ASYNC()} }
 sub async_ready             { $_[1]->pg_ready }
 sub async_result            { $_[1]->pg_result }
 sub cancel_async            { $_[1]->pg_cancel }
 
-# Defaults apply before BEFORE triggers, so when the column's default (or identity) draws its sequence, currval() is
-# this insert's value even if a trigger skipped or redirected the row, unless a trigger drew that sequence again.
-# currval() runs only then, and only after the privilege check, so the query never fails and cannot abort a
-# transaction. Otherwise it gives NULL, or no row when the column owns no sequence. The default must match its exact
-# text, so another form (other search_path, quote_all_identifiers on) gives NULL, never a wrong key.
+# currval() is this insert's id only when the column's default (or identity) drew it. Defaults apply before BEFORE
+# triggers, so this holds even if a trigger skipped or redirected the row, unless a trigger drew from the sequence
+# again. The CASE calls currval() only for such a column, and only after the privilege check, so the query never fails
+# and cannot abort a transaction. If the column owns no sequence, there is no row. In every other case the id is NULL
+# and never wrong, even for the same default in another form (other search_path, quote_all_identifiers on).
 sub insert_id_after_no_row_sql {
     my $self = shift;
     my ($table, $field) = @_;
@@ -225,7 +235,7 @@ Returns a C<bytea> hex literal.
 
 =item $sql = $dialect->index_using_sql($type)
 
-Returns C<USING $type>. Given a reference, it returns C<USING> and the
+Returns C<USING $type>. If given a reference, it returns C<USING> and the
 reference's SQL as is.
 
     my $gin = $dialect->index_using_sql('gin');    # USING gin
@@ -314,24 +324,8 @@ Returns undef, so nothing is cached, if the session already has temporary tables
 
 =cut
 
-my $SCAN_KEY_COLUMNS = q{pg_my_temp_schema(), inet_server_addr(), current_user, current_setting('search_path'), current_setting('quote_all_identifiers')};
-
-sub scan_cache_key {
-    my $self = shift;
-    my ($dbh, $namespace) = @_;
-    return $self->_scan_key($dbh, $namespace, $dbh->selectrow_array("SELECT $SCAN_KEY_COLUMNS"));
-}
-
-# Reads the namespace and the scan cache key in one query when connecting. If a subclass overrides namespace() or
-# scan_cache_key(), the two are read separately so the overrides are used.
-sub _namespace_and_scan_key {
-    my $self = shift;
-    my ($dbh) = @_;
-    return $self->SUPER::_namespace_and_scan_key($dbh) if $self->can('namespace') != \&namespace || $self->can('scan_cache_key') != \&scan_cache_key;
-
-    my ($ns, @session) = $dbh->selectrow_array("SELECT current_schema(), $SCAN_KEY_COLUMNS");
-    return (undef, undef) unless defined $ns;
-    return ($ns,   $self->_scan_key($dbh, $ns, @session));
+sub scan_key_columns {
+    return ('pg_my_temp_schema()', 'inet_server_addr()', 'current_user', "current_setting('search_path')", "current_setting('quote_all_identifiers')");
 }
 
 sub _scan_key {
@@ -339,7 +333,7 @@ sub _scan_key {
     my ($dbh, $namespace, $temp, @session) = @_;
     return undef if $temp;    # its temporary tables can shadow names on the search path for this session only
     my @resolved = map { $dbh->{$_} } qw/pg_host pg_port pg_db pg_user/;
-    return join "\0" => map { $_ // '' } $self->SUPER::scan_cache_key($dbh, $namespace), @resolved, @session;
+    return $self->SUPER::_scan_key($dbh, $namespace, @resolved, @session);
 }
 
 =pod
@@ -384,7 +378,7 @@ B<NOTES:>
 
 =item 1.
 
-DBD::Pg can still read the socket from a child. Freeing a handle with an async query pending can wait for the query's result, taking it from the parent.
+DBD::Pg can still read the socket from a child. If a child frees a handle with an async query pending, it can wait for the query's result and take it from the parent.
 
 =back
 
@@ -396,7 +390,11 @@ sub release_inherited {
     my $self = shift;
     my ($dbh) = @_;
     $self->_null_socket($dbh->{pg_socket}) if $dbh->{Active};
-    return $self->SUPER::release_inherited($dbh);
+
+    # The base class would keep the handle until the process ends. Perl then frees it before the statement of a pending
+    # async query, and DBD::Pg reads freed memory (https://github.com/bucardo/dbdpg/issues/218).
+    $dbh->{InactiveDestroy} = 1;
+    return;
 }
 
 =pod
@@ -407,9 +405,9 @@ sub release_inherited {
 
 =item $dialect->init_session($dbh, $time_zone, $level)
 
-Turns on C<pg_enable_utf8>, then sets C<client_encoding> to C<UTF8>,
+Turns on C<pg_enable_utf8>. It then sets C<client_encoding> to C<UTF8>,
 C<TimeZone> to C<$time_zone>, and C<DateStyle> to C<ISO, YMD> in one
-statement. Given a level, it sends C<session_isolation_sql($level)> in the
+statement. If given a level, it sends C<session_isolation_sql($level)> in the
 same request.
 
     $dialect->init_session($dbh, 'America/New_York');
@@ -436,8 +434,8 @@ sub init_session {
 
     $dbh->{pg_enable_utf8} = 1;
 
-    # One statement for all three: SET takes one setting. do() sends a statement with no binds as one request, so the
-    # level's statement goes in the same request.
+    # SET changes only one setting, so one SELECT with set_config() changes all three. do() sends SQL without binds as
+    # one request, so the statement for the isolation level goes in the same request.
     my $sql = "SELECT set_config('client_encoding', 'UTF8', false), set_config('TimeZone', " . $dbh->quote($time_zone) . ", false), set_config('DateStyle', 'ISO, YMD', false)";
     return $dbh->do(join '; ' => $sql, ($level ? $self->session_isolation_sql($level) : ()));
 }
@@ -456,9 +454,8 @@ sub init_session {
 
 =item $sql = $dialect->fk_sql($dbh, $temp)
 
-These return the scan queries (C<tables_sql()>, C<fields_sql()>,
-C<pk_sql()>, C<unique_sql()>, C<fk_sql()>). They read the system catalogs,
-and cover ordinary and partitioned tables, views, and materialized views in
+These return the scan queries. They read the system catalogs, and cover
+ordinary and partitioned tables, views, and materialized views in
 C<current_schema()>. With C<$temp> they cover only the temporary object of
 that name.
 
@@ -472,7 +469,7 @@ B<NOTES:>
 
 =item 1.
 
-A field whose type is a domain also reports the domain's base type.
+A field whose type is a domain also reports the domain's base type. For a domain over another domain, that is the type at the end of the chain.
 
 =item 2.
 
@@ -488,7 +485,11 @@ Unique keys come from unique indexes, without C<INCLUDE> columns.
 
 =item 5.
 
-If a foreign key points to a table in another schema, the scan reports that table's name without the schema.
+A foreign key to a table in another schema is left out.
+
+=item 6.
+
+PostgreSQL copies a foreign key to a partitioned table for each of its partitions, and the scan reports the copies too.
 
 =back
 
@@ -496,18 +497,21 @@ If a foreign key points to a table in another schema, the scan reports that tabl
 
 =cut
 
+# relispartition is PostgreSQL 10 and later.
 sub tables_sql {
-    my $self  = shift;
-    my $scope = $self->_scope(@_);
+    my $self      = shift;
+    my $scope     = $self->_scope(@_);
+    my $partition = $self->server_version >= 100000 ? 'c.relispartition' : 'FALSE';
     return <<"    EOT";
-        SELECT c.relname, CASE c.relkind WHEN 'v' THEN 'view' WHEN 'm' THEN 'materialized' END
+        SELECT c.relname, CASE WHEN c.relkind = 'v' THEN 'view' WHEN c.relkind = 'm' THEN 'materialized' WHEN $partition THEN 'partition' END
           FROM pg_class c
 $scope
          WHERE c.relkind IN ('r', 'p', 'v', 'm')
     EOT
 }
 
-# attidentity is PostgreSQL 10 and later, attgenerated 12 and later.
+# attidentity is PostgreSQL 10 and later, attgenerated 12 and later. A domain can be over another domain, so 'domains'
+# follows each one down to its real type, once for the whole scan. Its last row for a domain has that type.
 sub fields_sql {
     my $self  = shift;
     my $scope = $self->_scope(@_);
@@ -517,14 +521,22 @@ sub fields_sql {
     my $generated = $v >= 120000 ? "a.attgenerated <> ''" : 'FALSE';
 
     return <<"    EOT";
+        WITH RECURSIVE domains (oid, base, typmod) AS (
+            SELECT oid, typbasetype, typtypmod FROM pg_type WHERE typtype = 'd'
+         UNION ALL
+            SELECT d.oid, t.typbasetype, t.typtypmod
+              FROM domains d
+              JOIN pg_type t ON t.oid = d.base AND t.typtype = 'd'
+        )
         SELECT c.relname, a.attname, format_type(a.atttypid, a.atttypmod),
-               CASE WHEN t.typtype = 'd' THEN format_type(t.typbasetype, t.typtypmod) END,
+               format_type(d.base, d.typmod),
                CASE WHEN a.atthasdef OR t.typdefault IS NOT NULL OR $identity THEN 1 END,
                CASE WHEN $always OR $generated THEN 1 END
           FROM pg_attribute a
           JOIN pg_class     c ON c.oid = a.attrelid
 $scope
           JOIN pg_type      t ON t.oid = a.atttypid
+     LEFT JOIN (domains d JOIN pg_type b ON b.oid = d.base AND b.typtype <> 'd') ON d.oid = a.atttypid
          WHERE c.relkind IN ('r', 'p', 'v', 'm')
            AND a.attnum > 0
            AND NOT a.attisdropped
@@ -569,6 +581,8 @@ $scope
 sub fk_sql {
     my $self  = shift;
     my $scope = $self->_scope(@_);
+    # not c.relnamespace, with which the server takes twice as long to plan the query
+    my $schema = defined $_[1] ? 'pg_my_temp_schema()' : '(SELECT oid FROM pg_namespace WHERE nspname = current_schema())';
     return <<"    EOT";
         SELECT c.relname, con.oid, a.attname, oc.relname, oa.attname
           FROM pg_constraint con
@@ -579,6 +593,7 @@ $scope
           JOIN pg_attribute  a  ON a.attrelid  = con.conrelid  AND a.attnum  = con.conkey[s.i]
           JOIN pg_attribute  oa ON oa.attrelid = con.confrelid AND oa.attnum = con.confkey[s.i]
          WHERE con.contype = 'f'
+           AND oc.relnamespace = $schema
       ORDER BY c.relname, con.oid, s.i
     EOT
 }

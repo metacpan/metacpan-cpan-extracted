@@ -2,6 +2,7 @@ package PETSGI::BrowserView;
 use strict;
 use warnings;
 use CGI::Tiny ();
+use PETSGI::App::Guestbook ();
 use Encode qw(encode_utf8);
 use Exporter 'import';
 our @EXPORT_OK = qw(run_view escape_html);
@@ -46,9 +47,9 @@ sub _santa {
         'SELECT name,toy1,toy2,checks FROM child ORDER BY name,id LIMIT 24 OFFSET ?',
         {Slice=>{}},24*($page-1));
     my $pct=$count?int(100*$twice/$count):0;
-    my $html=qq{<p class="lede">The shared ledger from the X16 and PET, containing fictional children and toy requests.</p><p><strong>$count children &middot; $toys toys &middot; $twice checked twice</strong></p>
+    my $html=qq{<p class="lede">The shared ledger from the X16, PET, C64 and C128, containing fictional children and toy requests.</p><p><strong>$count children &middot; $toys toys &middot; $twice checked twice</strong></p>
 <label for="readiness">Christmas readiness: $pct%</label><p><meter id="readiness" min="0" max="100" value="$pct">$pct%</meter></p>
-<div class="actions"><a class="button" href="../x16/serialcard/santa.cgi">Add or edit on X16</a><a class="button secondary" href="../pet40/petdisk-max/santa-write.cgi">Add or edit on PET</a><a href="../pet40/petdisk-max/santa.cgi">Read-only PET</a></div>
+<div class="actions"><a class="button" href="../x16/serialcard/santa.cgi">Add or edit on X16</a><a class="button secondary" href="../pet40/petdisk-max/santa-write.cgi">Add or edit on PET</a><a href="../pet40/petdisk-max/santa.cgi">Read-only PET</a><a href="../c64/meatloaf/santa.cgi">Connect on C64</a><a href="../c128/meatloaf/santa.cgi">Connect on C128</a></div>
 <div class="table-wrap"><table><thead><tr><th scope="col">Child</th><th scope="col">First toy</th><th scope="col">Second toy</th><th scope="col">Checks</th></tr></thead><tbody>};
     for my $r (@$list) {
         my @values=map {escape_html($_)} ($r->{name},length($r->{toy1})?$r->{toy1}:'(open)',length($r->{toy2})?$r->{toy2}:'(open)',($r->{checks}//0).' of 2');
@@ -63,12 +64,12 @@ sub _guestbook {
     my $pages=int(($count+23)/24)||1;
     $page=$pages if $page>$pages;
     my $list=$db->selectall_arrayref(
-        'SELECT alias,message1,message2,created FROM entry ORDER BY id DESC LIMIT 24 OFFSET ?',
+        'SELECT * FROM entry ORDER BY id DESC LIMIT 24 OFFSET ?',
         {Slice=>{}},24*($page-1));
-    my $html=qq{<p class="lede">Greetings from the 8-bit world. Read entries here and sign from a Commander X16 or Commodore PET.</p><div class="actions"><a class="button" href="../x16/serialcard/guestbook.cgi">Sign Guest Book on X16</a><a class="button secondary" href="../pet40/petdisk-max/guestbook.cgi">Sign Guest Book on PET</a><a href="../../downloads/PETSGI-GUESTBOOK.zip">X16 ZIP</a><a href="../../downloads/PETSGI-GUESTBOOK.PRG" download>X16 PRG</a><a href="../../downloads/PETSGI-PET-GUESTBOOK.zip">PET Guestbook ZIP (Windows)</a></div><p class="muted">$count greetings &middot; newest first</p>};
-    $html.='<p>No greetings yet. Connect from the X16 or PET to write the first one.</p>' unless @$list;
+    my $html=qq{<p class="lede">Greetings from the 8-bit world. Read entries here and sign from the X16, PET, C64 or C128.</p><div class="actions"><a class="button" href="../x16/serialcard/guestbook.cgi">Sign Guest Book on X16</a><a class="button secondary" href="../pet40/petdisk-max/guestbook.cgi">Sign Guest Book on PET</a><a href="../c64/meatloaf/guestbook.cgi">Sign on C64</a><a href="../c128/meatloaf/guestbook.cgi">Sign on C128</a><a href="../../downloads/PETSGI-GUESTBOOK.zip">X16 ZIP</a><a href="../../downloads/PETSGI-GUESTBOOK.PRG" download>X16 PRG</a><a href="../../downloads/PETSGI-PET-GUESTBOOK.zip">PET Guestbook ZIP (Windows)</a></div><p class="muted">$count greetings &middot; newest first</p>};
+    $html.='<p>No greetings yet. Connect from a supported computer to write the first one.</p>' unless @$list;
     for my $r (@$list) {
-        $html.='<article class="entry"><h3>'.escape_html($r->{alias}).'</h3><p>'.escape_html(join("\n",grep {defined && length} @$r{qw(message1 message2)})).'</p><small>'.escape_html($r->{created}).' UTC</small></article>';
+        $html.='<article class="entry"><h3>'.escape_html($r->{alias}).'</h3><p>'.escape_html(join("\n",grep {defined && length} @$r{qw(message1 message2)})).'</p><small>'.escape_html($r->{created}).' UTC &middot; '.escape_html(PETSGI::App::Guestbook::origin_label($r)).'</small></article>';
     }
     return $html._pagination($page,$pages);
 }

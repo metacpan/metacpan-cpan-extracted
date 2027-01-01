@@ -1,30 +1,25 @@
 /*
-@(#)File:            $RCSfile: ixblob.h,v $
-@(#)Version:         $Revision: 50.5 $
-@(#)Last changed:    $Date: 2001/01/11 06:25:45 $
-@(#)Purpose:         Blob Handling Functions
-@(#)Author:          J Leffler
-@(#)Copyright:       (C) Jonathan Leffler 1997-98,2001
-@(#)Product:         Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
-*/
-
-/*TABSTOP=4*/
+ * vim: set ts=4 sw=4 et:
+ *
+ * File:        ixblob.h
+ * Description: Blob Handling Functions
+ *
+ * Copyright 1997-2001 Jonathan Leffler
+ * Copyright 2026      HCL Technologies Ltd.  All rights reserved.
+ *
+ * You may distribute under the terms of either the GNU General Public
+ * License or the Artistic License, as specified in the Perl README file.
+ */
 
 #ifndef IXBLOB_H
 #define IXBLOB_H
-
-#ifdef MAIN_PROGRAM
-#ifndef lint
-static const char ixblob_h[] = "@(#)$Id: ixblob.h,v 50.5 2001/01/11 06:25:45 jleffler Exp $";
-#endif	/* lint */
-#endif	/* MAIN_PROGRAM */
 
 #include <stdio.h>
 #include "esqlc.h"
 
 enum BlobLocn
 {
-	BLOB_DEFAULT, BLOB_IN_MEMORY, BLOB_IN_ANONFILE, BLOB_IN_NAMEFILE
+    BLOB_DEFAULT, BLOB_IN_MEMORY, BLOB_IN_ANONFILE, BLOB_IN_NAMEFILE
 };
 typedef enum BlobLocn BlobLocn;
 
@@ -60,4 +55,4 @@ extern void blob_release(Blob *blob, int dflag);
 extern void blob_setdirectory(const char *dir);
 extern void blob_setlocmode(BlobLocn locn);
 
-#endif	/* IXBLOB_H */
+#endif /* IXBLOB_H */

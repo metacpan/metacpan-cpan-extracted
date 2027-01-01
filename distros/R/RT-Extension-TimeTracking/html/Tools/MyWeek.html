@@ -237,10 +237,11 @@ if ( $display_cf = RT->Config->Get('TimeTrackingDisplayCF') ){
 my $date = RT::Date->new($user);
 if ($Date) {
     $date->Set(Value => $Date, Format => 'unknown');
+    # The day DST starts can be parsed as 23:00 of the day before.
+    RT::Extension::TimeTracking->SetDateToMidnightForDST( $date );
 } else {
     $date->SetToNow;
 }
-$date->SetToMidnight( Timezone => 'user' );
 
 my ($ret, $week_start, $first_day) = RT::Extension::TimeTracking::WeekStartDate(
     $user, $date, RT->Config->Get('TimeTrackingFirstDayOfWeek'));

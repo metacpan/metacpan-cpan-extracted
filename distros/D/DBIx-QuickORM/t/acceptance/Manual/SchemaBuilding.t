@@ -11,12 +11,40 @@ use DBIx::QuickORM::Test;
 use DBIx::QuickORM::Test::Examples;
 
 # The packages below are defined here, not loaded from disk.
-BEGIN { $INC{"My/$_.pm"} = 1 for qw/Blog ORM Blog\/Users Blog\/Enums/ }
+BEGIN { $INC{"My/$_.pm"} = 1 for qw/Blog Forum ORM Blog\/Users Blog\/Enums/ }
 
 # A ONE-MODULE ORM
 {
 
     package My::Blog;
+    use DBIx::QuickORM::DSL ':orm';
+
+    orm {
+        table users => schema {
+            column id    => sub { db_type 'integer';      primary_key; identity };
+            column email => sub { db_type 'varchar(200)'; not_null;    unique };
+        };
+
+        table posts => schema {
+            column id      => sub { db_type 'integer';          primary_key; identity };
+            column user_id => sub { db_type 'integer';          not_null;    references 'users', 'id'; indexed };
+            column title   => sub { db_type 'varchar(200)';     not_null };
+            column status  => sub { enum [qw/draft published/]; not_null; default 'draft' };
+        };
+    };
+
+    1;
+}
+
+# The command (a shell example, kept here as text)
+my $BLOG_COMMAND = <<'SH';
+qorm-generate-sql -I lib --pretty --dialect postgresql My::Blog > schema.sql
+SH
+
+# MORE THAN TABLES
+{
+
+    package My::Forum;
     use DBIx::QuickORM::DSL ':orm';
 
     orm {
@@ -57,12 +85,8 @@ BEGIN { $INC{"My/$_.pm"} = 1 for qw/Blog ORM Blog\/Users Blog\/Enums/ }
     1;
 }
 
-# The command (a shell example, kept here as text), and the SQL it prints.
-my $BLOG_COMMAND = <<'SH';
-qorm-generate-sql -I lib --pretty --dialect postgresql My::Blog > schema.sql
-SH
-
-my $BLOG_SQL = <<'SQL';
+# The SQL that the command prints for it
+my $FORUM_SQL = <<'SQL';
 CREATE EXTENSION IF NOT EXISTS "citext";
 CREATE TYPE "role" AS ENUM ('member', 'admin');
 
@@ -95,8 +119,8 @@ CREATE VIEW "admins" AS SELECT "id", "email" FROM "users" WHERE ( "role" = 'admi
 COMMENT ON TABLE users IS 'People who sign in';
 SQL
 
-is(My::Blog->build_sql(dialect => 'postgresql', pretty => 1), $BLOG_SQL, "The manual shows the SQL the ORM writes");
-like(dies { My::Blog->build_sql(dialect => 'sqlite') }, qr/The SQLite dialect has no extensions/, "SQLite croaks for the extension");
+is(My::Forum->build_sql(dialect => 'postgresql', pretty => 1), $FORUM_SQL, "The manual shows the SQL the ORM writes");
+like(dies { My::Forum->build_sql(dialect => 'sqlite') }, qr/The SQLite dialect has no extensions/, "SQLite croaks for the extension");
 
 # TABLES
 {
@@ -234,7 +258,7 @@ like(
     like($pg, qr/CREATE INDEX posts_title_lower ON posts \(lower\(title\)\);/,                            "a whole statement as given");
     my $sqlite = Frag::Indexes->build_sql(dialect => 'sqlite');
     unlike($sqlite, qr/posts_body_idx|posts_title_lower/, "undef skips an index on SQLite");
-    like($sqlite, qr/CREATE UNIQUE INDEX "posts_user_title"/, "and the plain ones stay");
+    like($sqlite, qr/CREATE UNIQUE INDEX `posts_user_title`/, "and the plain ones stay");
 }
 
 # Table options
@@ -318,22 +342,22 @@ unlike(scalar(Frag::Values->build_sql(dialect => 'duckdb')), qr/"run"[^,]*nextva
 }
 
 is(scalar(Frag::Numbered->build_sql(dialect => 'sqlite', pretty => 1)), <<'SQL', "SQLite numbers the column with a trigger");
-CREATE TABLE "runs_ord_seq_34b4440c" ("n" integer PRIMARY KEY AUTOINCREMENT);
+CREATE TABLE `runs_ord_seq_34b4440c` (`n` integer PRIMARY KEY AUTOINCREMENT);
 
-CREATE TABLE "runs" (
-    "id"     uuid,
+CREATE TABLE `runs` (
+    `id`     uuid,
 
-    "ord"    integer    UNIQUE,
+    `ord`    integer    UNIQUE,
 
-    PRIMARY KEY ("id")
+    PRIMARY KEY (`id`)
 );
 
-CREATE TRIGGER "runs_ord_identity_34b4440c" AFTER INSERT ON "runs"
-FOR EACH ROW WHEN NEW."ord" IS NULL
+CREATE TRIGGER `runs_ord_identity_34b4440c` AFTER INSERT ON `runs`
+FOR EACH ROW WHEN NEW.`ord` IS NULL
 BEGIN
-    INSERT INTO "runs_ord_seq_34b4440c" ("n") VALUES (NULL);
-    UPDATE "runs" SET "ord" = last_insert_rowid() WHERE rowid = NEW.rowid;
-    DELETE FROM "runs_ord_seq_34b4440c";
+    INSERT INTO `runs_ord_seq_34b4440c` (`n`) VALUES (NULL);
+    UPDATE `runs` SET `ord` = last_insert_rowid() WHERE rowid = NEW.rowid;
+    DELETE FROM `runs_ord_seq_34b4440c`;
 END;
 SQL
 
@@ -392,7 +416,7 @@ like(
 is([DBIx::QuickORM::DSL->enum_values(undef, {namespace => 'My::Blog', name => 'status'}, 'test')], ['status', ['open', 'closed']], "My::Blog::Enums defined an enum of My::Blog");
 
 {
-    my $sql = My::Blog->enum_sql(dialect => 'postgresql');
+    my $sql = My::Forum->enum_sql(dialect => 'postgresql');
     is($sql, qq{CREATE TYPE "role" AS ENUM ('member', 'admin');\n}, "enum_sql gives the named enums the tables use");
 }
 
@@ -453,7 +477,7 @@ is([DBIx::QuickORM::DSL->enum_values(undef, {namespace => 'My::Blog', name => 's
 
     orm {
         schema {
-            setting search_path => 'public';
+            setting client_min_messages => 'warning';
             extension 'pgcrypto';
             schema_header postgresql => 'CREATE FUNCTION add_one(integer) RETURNS integer AS $$ SELECT $1 + 1 $$ LANGUAGE SQL';
             schema_footer any => 'CREATE INDEX users_name ON users (name)';
@@ -468,7 +492,7 @@ is([DBIx::QuickORM::DSL->enum_values(undef, {namespace => 'My::Blog', name => 's
 
 {
     my @sql = Frag::OrmSchema->build_sql(dialect => 'postgresql');
-    is([@sql[0 .. 2]], [q{SET search_path = 'public'}, 'CREATE EXTENSION IF NOT EXISTS "pgcrypto"', 'CREATE FUNCTION add_one(integer) RETURNS integer AS $$ SELECT $1 + 1 $$ LANGUAGE SQL'], "Settings, extensions, then the header");
+    is([@sql[0 .. 2]], [q{SET client_min_messages = 'warning'}, 'CREATE EXTENSION IF NOT EXISTS "pgcrypto"', 'CREATE FUNCTION add_one(integer) RETURNS integer AS $$ SELECT $1 + 1 $$ LANGUAGE SQL'], "Settings, extensions, then the header");
     is($sql[-1],       'CREATE INDEX users_name ON users (name)',                                                                                                                            "the footer last");
 }
 
@@ -515,7 +539,7 @@ SH
     is($nice, $SCHEMA, "pretty gives the DocSchema's SQL");
     like($sql, qr/^CREATE TYPE "post_status".*\nCREATE TABLE "users".*\nCREATE TABLE "posts"/s, "one string, referenced tables first");
     is(scalar(@sql), 2, "one statement each on MySQL (its index inside the table)");
-    like($one, qr/^CREATE TABLE "users"/, "limited to the tables named");
+    like($one, qr/^CREATE TABLE `users`/, "limited to the tables named");
     unlike($one, qr/posts/, "which leaves out the rest");
 }
 
@@ -562,14 +586,14 @@ do_for_pg {
     ok($db->connect->selectrow_array("SELECT count(*) FROM posts") == 0, "build_schema built the tables");
 };
 
-# The one-module ORM, built and used on PostgreSQL.
-do_for_pg {
-    my ($db) = @_;
-    my ($dsn, $user, $pass) = ($db->connect_string, $db->username, $db->password);
-    unless (DBIx::QuickORM::Test::pg_extension_works($db->connect, 'citext')) {
-        pass("the example needs the citext extension");
+# The one-module ORM, built and used on every database that the manual names.
+do_for_all_dbs {
+    my ($db, $set) = @_;
+    if ($set->{family} eq 'PostgreSQL' && $db->connect->{pg_server_version} < 100000) {
+        pass("the example needs identity columns, which PostgreSQL has from version 10");
         return;
     }
+    my ($dsn, $user, $pass) = ($db->connect_string, $db->username, $db->password);
 
     my $blog = My::Blog->new(
         credentials => {
@@ -579,11 +603,27 @@ do_for_pg {
         },
         build_schema => 1,
     );
-    $blog->insert(users => {email => 'Boss@Example.com', role => 'admin'});
-    my @admins = $blog->handle('admins')->all;
+    $blog->insert(users => {email => 'ann@example.com'});
+
+    is($blog->handle('users')->count, 1, "$set->{name}: the tables are there");
+    like(dies { My::Blog->build_schema(dbh => $blog->connection->dbh) }, qr/already exists/, "$set->{name}: building them again croaks");
+};
+
+# The ORM with more than tables, built and used on PostgreSQL.
+do_for_pg {
+    my ($db) = @_;
+    unless (DBIx::QuickORM::Test::pg_extension_works($db->connect, 'citext')) {
+        pass("the example needs the citext extension");
+        return;
+    }
+    my %credentials = (dsn => $db->connect_string, user => $db->username, pass => $db->password);
+
+    my $forum = My::Forum->new(credentials => \%credentials, build_schema => 1);
+    $forum->insert(users => {email => 'Boss@Example.com', role => 'admin'});
+    my @admins = $forum->handle('admins')->all;
 
     is([map { $_->field('email') } @admins], ['Boss@Example.com'], "The view reads the admins");
-    is($blog->db_map->pk('admins'),          ['id'],               "with the key its view sub gives");
+    is($forum->db_map->pk('admins'),         ['id'],               "with the key its view sub gives");
 };
 
 done_testing;

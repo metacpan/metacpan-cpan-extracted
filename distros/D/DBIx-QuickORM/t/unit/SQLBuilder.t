@@ -41,10 +41,10 @@ subtest bare_base => sub {
     my $b = DBIx::QuickORM::SQLBuilder->new;
     ok($b->DOES('DBIx::QuickORM::Role::SQLBuilder'), "The base composes the role");
 
-    is([$b->select($t, $D, fields => ['id'], where => {name => 'x'}, limit => 2)], ['SELECT "id" FROM "users" WHERE ( "name" = ? ) LIMIT 2', [[name => 'x']]], "Without having or order_by the base writes the SELECT");
-    is([$b->count($t, $D)],                                                        ['SELECT COUNT(*) AS "count" FROM "users"',               []],              "count");
-    is([$b->update($t, $D, {name => 'y'})],                                        ['UPDATE "users" SET "name" = ?',                         [[name => 'y']]], "update");
-    is([$b->delete($t, $D, where => {id => 1})],                                   ['DELETE FROM "users" WHERE ( "id" = ? )',                [[id => 1]]],     "delete");
+    is([$b->select($t, $D, fields => ['id'], where => {name => 'x'}, limit => 2)], ['SELECT `id` FROM `users` WHERE ( `name` = ? ) LIMIT 2', [[name => 'x']]], "Without having or order_by the base writes the SELECT");
+    is([$b->count($t, $D)],                                                        ['SELECT COUNT(*) AS `count` FROM `users`',               []],              "count");
+    is([$b->update($t, $D, {name => 'y'})],                                        ['UPDATE `users` SET `name` = ?',                         [[name => 'y']]], "update");
+    is([$b->delete($t, $D, where => {id => 1})],                                   ['DELETE FROM `users` WHERE ( `id` = ? )',                [[id => 1]]],     "delete");
     is($b->combine_where(op => 'and', left => {id => 1}, right => 'id > 0'),       {-and => [{id => 1}, \['( id > 0 )']]}, "combine_where");
 
     like(dies { $b->select($t, $D, having   => {id => 1}) }, qr/^DBIx::QuickORM::SQLBuilder must implement having_sql\(\) to subclass DBIx::QuickORM::SQLBuilder/,   "having croaks without a subclass");
@@ -56,12 +56,12 @@ subtest subclass_hooks => sub {
     my $b = SQLBT::Builder->new;
 
     local @SQLBT::Builder::CALLS;
-    is([$b->select($t, $D, fields => ['id'])], ['SELECT "id" FROM "users"', []], "The hooks are not called without having or order_by");
+    is([$b->select($t, $D, fields => ['id'])], ['SELECT `id` FROM `users`', []], "The hooks are not called without having or order_by");
     is(\@SQLBT::Builder::CALLS,                [],                               "Neither hook is called");
 
     is(
         [$b->select($t, $D, fields => {n => sql('COUNT(*) + ?', 1)}, where => {id => 1}, group_by => ['name'], having => 'n > 1', order_by => ['name'], limit => 3)],
-        ['SELECT COUNT(*) + ? AS "n" FROM "users" WHERE ( "id" = ? ) GROUP BY "name" HAVING (n > 1) ORDER BY "name" LIMIT 3', [[undef, 1], [id => 1], [undef, 'h'], [undef, 'o']]],
+        ['SELECT COUNT(*) + ? AS `n` FROM `users` WHERE ( `id` = ? ) GROUP BY `name` HAVING (n > 1) ORDER BY `name` LIMIT 3', [[undef, 1], [id => 1], [undef, 'h'], [undef, 'o']]],
         "The clauses follow GROUP BY with a space each, binds in clause order",
     );
     is(
@@ -81,7 +81,7 @@ subtest subclass_hooks => sub {
         our $ORDERED;
         sub limit_sql { $ORDERED = $_[3]; 'LIMIT 1' }
     }
-    is([$b->select($t, 'SQLBT::OrderDialect', order_by => [], limit => 1)], ['SELECT * FROM "users" LIMIT 1', []], "An empty clause adds nothing");
+    is([$b->select($t, 'SQLBT::OrderDialect', order_by => [], limit => 1)], ['SELECT * FROM `users` LIMIT 1', []], "An empty clause adds nothing");
     is($SQLBT::OrderDialect::ORDERED,                                       0,                                     "limit_sql() is told an empty order_by means no order");
     $b->select($t, 'SQLBT::OrderDialect', order_by => ['id'], limit => 1);
     is($SQLBT::OrderDialect::ORDERED, 1, "limit_sql() is told the query is ordered when order_by writes a clause");

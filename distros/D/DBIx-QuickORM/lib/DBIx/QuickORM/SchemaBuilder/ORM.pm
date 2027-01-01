@@ -2,7 +2,7 @@ package DBIx::QuickORM::SchemaBuilder::ORM;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak/;
 
@@ -108,11 +108,15 @@ B<NOTES:>
 
 =item 1.
 
-On SQLite, the setting is written as a C<PRAGMA>.
+The setting is sent to every database that you build the schema for. If only one database has the setting, write the C<SET> statement in C<schema_header()> instead.
 
 =item 2.
 
-With C<build_schema>, the schema is built on the ORM's own connection, so the setting stays in effect there.
+The statement is C<SET> on most databases, C<PRAGMA> on SQLite, and C<ALTER SESSION SET> on Oracle and Exasol.
+
+=item 3.
+
+Use it only for the build. With C<build_schema>, the schema is built on the ORM's own connection, so the setting stays in effect until that connection closes. A new connection does not get the setting. If your queries need it, send it in your C<connect> sub.
 
 =back
 
@@ -149,7 +153,7 @@ On DuckDB, the extension is created with C<INSTALL> and C<LOAD>.
 
 =item 2.
 
-MySQL, MariaDB, and SQLite have no extensions, so building the schema for them croaks.
+C<extension()> currently works on PostgreSQL and DuckDB. Building the schema for any other database croaks. Other dialects may add support later.
 
 =back
 
@@ -187,7 +191,7 @@ B<Arguments:>
     $builder->schema_footer(
         postgresql => 'CREATE INDEX users_name_lower ON users (lower(name))',
         any_mysql  => 'CREATE INDEX users_name_prefix ON users (name(20))',
-    );    # no index on SQLite and DuckDB
+    );    # no index on the other databases
 
 B<NOTES:>
 

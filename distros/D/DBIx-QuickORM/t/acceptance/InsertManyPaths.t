@@ -35,6 +35,7 @@ sub build_schema {
         $dbh->do("CREATE TABLE $table (id $pk, name VARCHAR(40) NOT NULL, qty INTEGER, made " . ($TIMESTAMP{$family} // 'TIMESTAMP') . ", doc TEXT, blob_val $BINARY{$family})");
     }
     $dbh->do("CREATE TABLE uu (key_uuid VARCHAR(36) NOT NULL PRIMARY KEY, name VARCHAR(20))");
+    $dbh->do("CREATE TABLE named (key_uuid VARCHAR(36) NOT NULL PRIMARY KEY, name VARCHAR(20) NOT NULL UNIQUE)");
     $dbh->do("CREATE TABLE plain3 (a INTEGER NOT NULL PRIMARY KEY, b VARCHAR(20), c INTEGER)");
     $dbh->do("CREATE TABLE cpk (z_key VARCHAR(36) NOT NULL, a_key VARCHAR(36) NOT NULL, name VARCHAR(20), PRIMARY KEY (z_key, a_key))");
     $dbh->do("CREATE TABLE fmt (id INTEGER NOT NULL PRIMARY KEY, doc VARCHAR(40))");
@@ -76,13 +77,24 @@ sub build_schema {
     }
 }
 
-# A type whose deflate returns $_, to show what $_ holds while a value deflates.
+# A type that assigns to $_ without local, as while (<$fh>) does.
 {
 
     package My::Test::TopicType;
     use parent -norequire, 'DBIx::QuickORM::Type::JSON';
-    sub is_inflated { 1 }
-    sub deflate     { ref($_) ? 'ROW' : $_ }
+    sub is_inflated { $_ = $_[1];     return 1 }
+    sub deflate     { $_ = "<$_[1]>"; return $_ }
+}
+
+# A key type that assigns to $_ in the same way.
+{
+
+    package My::Test::TopicKey;
+    use Role::Tiny::With qw/with/;
+    with 'DBIx::QuickORM::Role::Type';
+    sub inflate             { $_[1] }
+    sub deflate             { $_[1] }
+    sub canonical_key_value { $_ = lc $_[1]; return $_ }
 }
 require DBIx::QuickORM::Type::JSON;
 require DBIx::QuickORM::Type::UUID;
@@ -249,6 +261,30 @@ do_for_all_dbs {
         my $n = counting(sub { $orm->insert_many(many => [{name => 'r1', doc => '{"raw":true}'}, {name => 'r2', doc => '[1]'}], raw => 1) });
         is($n,                                                             $plain->(1),                 "raw values are plain");
         is($dbh->selectall_arrayref("SELECT doc FROM many ORDER BY name"), [['{"raw":true}'], ['[1]']], "and are sent as given");
+
+        my $uuid = '0190A6E8-1D2C-7C3B-9F00-123456789ABC';
+        $orm->insert_many(uu => [{key_uuid => $uuid}], raw => 1);
+        is($dbh->selectcol_arrayref("SELECT key_uuid FROM uu"), [$uuid], "even one that its type calls inflated and would write in another form");
+    };
+
+    # On the plain path, bytes would arrive as UTF-8 text, and a marker as the address of its object.
+    subtest upsert_many_paths => sub {
+        $wipe->();
+        my $bytes = join '' => map { chr } 0, 255, 1, 254;
+        my $blobs = sub { $dbh->selectcol_arrayref("SELECT blob_val FROM many ORDER BY name") };
+        $orm->upsert_many(many => [map { {id => $_, name => "n$_", blob_val => $bytes} } 1, 2], void => 1);
+        is($blobs->(), [$bytes, $bytes], "Bytes in a binary field arrive intact");
+        $orm->upsert_many(many => [map { {id => $_, name => "n$_"} } 1, 2], update => {blob_val => scalar reverse $bytes}, void => 1);
+        is($blobs->(), [(scalar reverse $bytes) x 2], "and so do bytes in the update option");
+
+        $orm->insert(plain3 => {a => 1, b => binary('xy')});
+        my ($xy) = $dbh->selectrow_array("SELECT b FROM plain3");
+        my $text = sub { $dbh->selectcol_arrayref("SELECT b FROM plain3 ORDER BY a") };
+        $wipe->();
+        $orm->upsert_many(plain3 => [{a => 1, b => binary('xy')}, {a => 2, b => 'z'}], void => 1);
+        is($text->(), [$xy, 'z'], "A binary() marker stores what insert() stores");
+        $orm->upsert_many(plain3 => [{a => 1}, {a => 2}], update => {b => binary('xy')}, void => 1);
+        is($text->(), [$xy, $xy], "and so does one in the update option");
     };
 
     subtest generated_keys => sub {
@@ -305,14 +341,69 @@ do_for_all_dbs {
             $dbh->do("DELETE FROM plain3");
         }
 
-        my $topic = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, types => {fmt => {doc => '+My::Test::TopicType'}});
-        $topic->insert_many(fmt => [{id => 1, doc => 'x'}]);
-        is([$dbh->selectrow_array("SELECT doc FROM fmt WHERE id = 1")], ['doc'], "While a value deflates, \$_ is its field's name, as it always was");
-        $dbh->do("DELETE FROM fmt");
-
         unless ($ret) {
             like(dies { my $got = $orm->insert_many(nopk => [{msg => [1]}], read_back => 'off') }, qr/no type to deflate a reference/, "Without RETURNING, a value that cannot deflate croaks under 'off'");
         }
+    };
+
+    subtest deflate_assigns_topic => sub {
+        my %write = (
+            insert      => sub { $_[0]->insert(fmt => {id => 1, doc => 'new'}) },
+            insert_many => sub { $_[0]->insert_many(fmt => [{id => 1, doc => 'new'}]) },
+            upsert      => sub { $_[0]->upsert(fmt => {id => 1, doc => 'new'}) },
+            upsert_many => sub { $_[0]->upsert_many(fmt => [{id => 1, doc => 'new'}]) },
+            update_row  => sub { $_[0]->update_row(fmt => {id => 1}, {doc => 'new'}, enforce_canon => 0) },
+            update      => sub { $_[0]->handle('fmt')->where({id => 1})->update({doc => 'new'}) },
+        );
+        for my $method (sort keys %write) {
+            my $topic = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, types => {fmt => {doc => '+My::Test::TopicType'}});
+            $wipe->();
+            $dbh->do("INSERT INTO fmt (id, doc) VALUES (1, 'old')") if $method =~ m/^up/;
+            ok(lives { my $got = $write{$method}->($topic) }, "$method() works with a type that assigns to \$_") or diag $@;
+            is($dbh->selectrow_array("SELECT doc FROM fmt WHERE id = 1"), '<new>', "and stores the value");
+            ok(lives { $topic->handle('fmt')->all }, "and the table can still be read") or diag $@;
+        }
+    };
+
+    subtest key_type_assigns_topic => sub {
+        my @keys = map { "k$_" } 1 .. 3;
+        my @rows = map { {key_uuid => $_, name => "n$_"} } @keys;
+        my %call = (
+            find_many   => sub { $_[0]->handle('uu')->find_many(\@keys) },
+            insert_many => sub { $_[0]->insert_many(uu => \@rows) },
+            upsert_many => sub { $_[0]->upsert_many(uu => \@rows) },
+        );
+        for my $method (sort keys %call) {
+            my $topic = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, types => {uu => {key_uuid => '+My::Test::TopicKey'}});
+            $wipe->();
+            $dbh->do("INSERT INTO uu (key_uuid, name) VALUES ('$_', 'n$_')") for $method eq 'find_many' ? @keys : ();
+            my $got;
+            ok(lives { $got = $call{$method}->($topic) }, "$method() works with a key type that assigns to \$_") or diag $@;
+            is([map { $_->{name} } @{$got // []}], [map { "n$_" } @keys], "and returns the rows");
+            ok(lives { $topic->clear_cache; $topic->find(uu => 'k2') }, "and a row can still be found") or diag $@;
+        }
+
+        # The caller may have a list of keys in $_.
+        my $topic = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, types => {uu => {key_uuid => '+My::Test::TopicKey'}});
+        $wipe->();
+        my @names = qw/K1 K2 K3/;
+        ok(lives { $topic->insert(uu => {key_uuid => 'k1', name => $_}) for 'constant' }, "insert() works in a loop over a constant") or diag $@;
+        for (@names) {
+            $topic->find(uu => $_);
+            $topic->clear_cache;
+            $topic->handle('uu')->all;
+        }
+        is(\@names, [qw/K1 K2 K3/], "find() and all() in a loop do not change its list");
+    };
+
+    # upsert_many() writes its rows one at a time when the database cannot upsert them in one statement.
+    subtest key_generator_assigns_topic => sub {
+        my $topic = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, types => {named => {key_uuid => '+My::Test::ReadKey'}});
+        my $mock  = mock ref($topic->connection->dialect) => (override => [supports_upsert => sub { 0 }]);
+        my @rows  = map { {name => "n$_"} } 1 .. 3;
+        my $got;
+        ok(lives { $got = $topic->upsert_many(named => \@rows, by => ['name']) }, "upsert_many() works one row at a time with a key generator that assigns to \$_") or diag $@;
+        is([map { $_->{name} } @{$got // []}], ['n1', 'n2', 'n3'], "and returns the rows");
     };
 
     subtest void => sub {

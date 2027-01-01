@@ -1,5 +1,27 @@
 Revision history for DBD::ClickHouse
 
+0.15  2026-12-31
+    - Handle non-UTC fallback timezones in DBD::ClickHouse::Format::tz_usable()
+      (SCRUM-288). Probes a guaranteed-invalid sentinel zone (No/Such_Zone)
+      once to learn the host's fallback winter/summer offsets so libcs that
+      fall back to the device's local timezone on unrecognized TZ values
+      (such as Android Bionic) decline RowBinary and fall back to TSV instead
+      of formatting timestamps in the wrong zone.
+    - Add optional zstd HTTP compression (SCRUM-255): compression=zstd (and
+      compression=gzip alias) in the DSN and clickhouse_compression attribute.
+      Lazily loads IO::Compress::Zstd and IO::Uncompress::UnZstd only when
+      requested; adds zero mandatory dependencies (listed under runtime
+      suggests in META). Supports buffered and streamed chunked requests,
+      incremental response decoding, concatenated frames, and gzip/plain
+      server fallback via Accept-Encoding: zstd, gzip.
+    - Fix HTTP EOF-delimited response reading in DBD::ClickHouse::HTTP::Stream
+      to drain buffered bytes read alongside response headers before calling
+      sysread again.
+    - Greatly expand offline test coverage (SCRUM-254) with a reusable core-
+      only mock ClickHouse server (t/lib/CHMock.pm) and new tests covering the
+      DBI driver, streaming/batch fetches, bulk inserts, metadata methods,
+      Types.pm coercion branches, HTTP error paths, and zstd compression.
+
 0.14  2026-12-15
     - AI_POLICY.md: the metadata table is now a bullet list so it
       renders properly on MetaCPAN and GitHub.

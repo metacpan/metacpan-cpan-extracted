@@ -43,12 +43,31 @@ do_for_all_dbs {
         is($orders->fields({n => \'COUNT(*)'})->only,                                {n => 7},                               "\\'SQL' is short for sql('SQL')");
         isa_ok($orders->group_by('status')->row_class('DBIx::QuickORM::Row')->first, ['DBIx::QuickORM::Row'], "A handle row_class wraps computed rows");
 
-        # Literal comparison values: SQLite sends binds as text, which never equals a count.
+        # Literal comparison values: SQLite sends binds as text, which never equals the total written with sql().
         my $per = $orders->group_by('customer_id')->fields({customer_id => 'customer_id', n => [count => '*'], total => sql('SUM(amount) + ?', 5)})->order_by('customer_id');
         is([map { $_->{customer_id} } $per->having({n => {'>' => \'2'}})->all],                                        [1, 2], "having names a computed column, on every database");
         is([map { $_->{customer_id} } $per->having({-or => [{n => {'=' => \'1'}}, {total => {'>' => \'130'}}]})->all], [1, 3], "nested, and with the column's binds");
         is([map { $_->{customer_id} } $per->having({customer_id => {'>' => \'1'}, n => {'=' => \'3'}})->all],          [2],    "beside a grouped field");
         is([map { $_->{customer_id} } $per->having(sql('COUNT(*) = 1'))->all],                                         [3],    "sql() is sent as written");
+
+        my $all = $orders->group_by('customer_id')->order_by('customer_id')->fields({
+            customer_id => 'customer_id',
+            n           => [count => '*'],
+            total       => [sum   => 'amount'],
+            mean        => [avg   => 'amount'],
+            low         => [min   => 'amount'],
+            top         => [max   => 'amount'],
+            state       => [max   => 'status'],
+        });
+        my $ids = sub { [map { $_->{customer_id} } $all->having(@_)->all] };
+        is($ids->({n => {'>' => 2}}),                  [1, 2], "A count compares with a number");
+        is($ids->({n => 1}),                           [3],    "and is equal to one");
+        is($ids->({total => {'<' => 100}}),            [2, 3], "so does a sum");
+        is($ids->({mean => {'>' => 5.5}}),             [1, 2], "an average");
+        is($ids->({low => {'<' => 10}}),               [2, 3], "the least of a numeric field");
+        is($ids->({top => {-between => [5, 50]}}),     [2],    "and the greatest");
+        is($ids->({n => {-in => [1, 3]}, total => 1}), [3],    "in lists too");
+        is($ids->({state => 'void'}),                  [1],    "The greatest of a text field compares with text");
 
         like(dies { $orders->group_by('status')->count },        qr/^count\(\) cannot count groups/,                                    "count croaks on a grouped handle");
         like(dies { $orders->group_by('status')->find(1) },      qr/^find\(\) works on the whole table, but the handle has a group_by/, "so do the primary key delegations");
@@ -158,17 +177,51 @@ do_for_all_dbs {
         is($joined->follow_fk('customers')->only->field('name'), 'ann',        "and its foreign key");
 
         like(dies { $row->update({n => 1}) }, qr/^Cannot update a row without a primary key/,  "update croaks");
-        like(dies { $row->$_ },               qr/^Cannot $_ a row without a primary key/,      "$_ croaks") for qw/delete refresh is_canon/;
+        like(dies { $row->$_ },               qr/^Cannot $_ a row without a primary key/,      "$_ croaks") for qw/delete refresh/;
+        like(dies { $row->is_canon },         qr/^Cannot call is_canon\(\) on a row without/,  "is_canon() croaks");
         like(dies { $row->set_row_data({}) }, qr/^An aggregate row's data cannot be replaced/, "and so does replacing its data");
         is($orm->connection->lookup->lookup(orders => {id => 1}), undef, "Nothing enters the lookup table");
     };
 
-    subtest sqlite_having_binds => sub {
+    # DBD::SQLite binds a number as text. SQLite sorts text after every number, unless a column's type converts it.
+    subtest sqlite_number_binds => sub {
         skip_all "SQLite only" unless $set->{family} eq 'SQLite';
 
         my $per = $raw->handle('orders')->group_by('customer_id')->fields({customer_id => 'customer_id', n => [count => '*']})->order_by('customer_id');
-        is([map { $_->{customer_id} } $per->having(sql('COUNT(*) > ?',                  2))->all], [],     "SQLite sends a bind as text, which never compares with a count");
-        is([map { $_->{customer_id} } $per->having(sql('COUNT(*) > CAST(? AS INTEGER)', 2))->all], [1, 2], "casting the bind compares it as a number");
+        is([map { $_->{customer_id} } $per->having(sql('COUNT(*) > ?', 2))->all],                  [],        "SQLite sends a bind as text, which no count is greater than");
+        is([map { $_->{customer_id} } $per->having(sql('COUNT(*) < ?', 1))->all],                  [1, 2, 3], "and every count is less than");
+        is([map { $_->{customer_id} } $per->having(sql('COUNT(*) > CAST(? AS INTEGER)', 2))->all], [1, 2],    "casting the bind compares it as a number");
+
+        my $orders = $raw->handle('orders');
+        is($orders->where(sql('id + 0 < ?',                  1))->count, 7, "an expression in where() is less than every bind");
+        is($orders->where(sql('id + 0 < CAST(? AS INTEGER)', 1))->count, 0, "unless it is cast");
+        is($orders->where(sql('id < ?',                      1))->count, 0, "and a plain field needs no cast");
+
+        # A computed field of the caller's own SQL. The right answer is always 1 and 2.
+        my $ids = sub { [sort map { $_->{customer_id} } $_[0]->all] };
+        my $own = sub { $raw->handle(\"SELECT customer_id, $_[0] AS n FROM orders GROUP BY customer_id") };
+        my $sql = sub { $raw->handle('orders')->group_by('customer_id')->fields({customer_id => 'customer_id', n => sql($_[0])})->having({n => {'>' => 2}}) };
+        is($ids->($own->('COUNT(*)')->where({n => {'>' => 2}})),                  [], "a computed field of an SQL query is greater than no bind");
+        is($ids->($own->('COUNT(*)')->where({n => {'>' => \'2'}})),               [1, 2], "but compares right with a number in the SQL");
+        is($ids->($own->('CAST(COUNT(*) AS INTEGER)')->where({n => {'>' => 2}})), [1, 2], "or when it is cast");
+        is([map { $ids->($sql->($_)) } 'COUNT(*)', 'CAST(COUNT(*) AS INTEGER)'],  [[], [1, 2]], "and so does a computed field written with sql()");
+    };
+
+    # SQLite accepts any word as a type, and counts one it does not know as a number.
+    subtest sqlite_type_names => sub {
+        skip_all "SQLite only" unless $set->{family} eq 'SQLite';
+
+        $dbh->do("CREATE TABLE visits (id INTEGER PRIMARY KEY, who TEXT, addr INET, paid BOOLEAN)");
+        $dbh->do("INSERT INTO visits VALUES (1, 'ann', '10.0.0.1', 0), (2, 'ann', '10.0.0.2', 1), (3, 'bob', '10.0.0.3', 0)");
+        my $visits = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, rescan => 1)->handle('visits')->group_by('who')->order_by('who');
+        my $who    = sub {
+            my ($func, $field, $is) = @_;
+            [map { $_->{who} } $visits->fields({who => 'who', x => [$func => $field]})->having({x => $is})->all];
+        };
+        is($who->(max => 'addr', '10.0.0.3'),          ['bob'], "The greatest text of a field with an unknown type compares as text");
+        is($who->(min => 'addr', {'<' => '10.0.0.2'}), ['ann'], "and so does the least");
+        is($who->(max => 'paid', 1),                   ['ann'], "A boolean compares as a number");
+        is($who->(max => 'id',   {'>' => 2}),          ['bob'], "as an integer does");
     };
 };
 

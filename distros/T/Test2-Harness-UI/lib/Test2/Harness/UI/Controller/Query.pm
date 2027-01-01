@@ -2,7 +2,7 @@ package Test2::Harness::UI::Controller::Query;
 use strict;
 use warnings;
 
-our $VERSION = '0.001002';
+our $VERSION = '0.001003';
 
 use Test2::Harness::UI::Queries;
 use Test2::Harness::UI::Response qw/resp error/;

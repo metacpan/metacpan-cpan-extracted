@@ -1,13 +1,13 @@
 #!/bin/sh
 #
-# @(#)$Id: test.quiet.sh,v 2015.1 2015/10/29 11:46:10 jleffler Exp $
-#
-# Run specified test(s) quietly
+# File:        test.quiet.sh
+# Description: Run specified test(s) quietly for DBD::Informix
 #
 # Copyright 1998 Jonathan Leffler
 # Copyright 2000 Informix Software Inc
 # Copyright 2002 IBM
 # Copyright 2015 Jonathan Leffler
+# Copyright 2026 HCL Technologies Ltd.  All rights reserved.
 
 pad=""
 testlist=

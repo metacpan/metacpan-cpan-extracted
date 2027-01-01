@@ -2,7 +2,7 @@ package DBIx::QuickORM::Dialect::Firebird;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak/;
 
@@ -74,6 +74,44 @@ If a bound string is longer than the C<VARCHAR> column it is compared with or wr
 
 For more details see L<DBIx::QuickORM::Manual::Dialects>.
 
+=head1 LOCK TIMEOUT AND OTHER TRANSACTION PARAMETERS
+
+To set a lock timeout or another transaction parameter, pass
+C<< isolation => 'server' >> to C<new()>, and set the parameters in your
+C<connect> sub:
+
+    my $orm = DBIx::QuickORM->new(
+        isolation => 'server',    # the ORM sets no parameters
+        connect   => sub {
+            my $dbh = DBI->connect($dsn, $user, $pass, {RaiseError => 1, AutoCommit => 1});
+            $dbh->func(
+                -isolation_level => ['read_committed', 'record_version'],
+                -lock_resolution => {wait => 7},    # wait up to 7 seconds for a lock
+                'fb_set_tx_param',
+            ) or die $dbh->errstr;
+            return $dbh;
+        },
+    );
+
+Every transaction then runs with these parameters, unless you give a level to
+C<txn()>:
+
+=over 4
+
+=item * C<read committed> or C<serializable> - The ORM sets the level with C<fb_set_tx_param()>, which replaces all of your parameters. After the transaction, the session is at C<snapshot> with no lock timeout. To restore your parameters, call C<< $orm->connection->dbh->func(..., 'fb_set_tx_param') >> again.
+
+=item * C<repeatable read> - The ORM sets nothing, because a Firebird session starts at that level. The transaction runs with your parameters, whatever level they set.
+
+=back
+
+C<< isolation => 'repeatable read' >> leaves your parameters alone in the same
+way. With any other C<isolation>, the default included, the ORM replaces them
+when it connects. Do not call C<fb_set_tx_param()> yourself then, because the
+ORM does not see the change and may skip setting a level.
+
+Under C<AutoCommit>, DBD::Firebird commits the open autocommit transaction
+when the level changes.
+
 =head1 ATTRIBUTES AND METHODS
 
 This section lists only what this class adds or changes. See
@@ -83,20 +121,25 @@ L<DBIx::QuickORM::Dialect> for the rest, and for the arguments.
 
 =item $why = $dialect->unsupported
 
-Returns why QuickORM cannot use the server if it is older than Firebird 5.0,
-which is the first version where C<UPDATE> and C<DELETE> return several rows
-with C<RETURNING>.
+Returns undef if QuickORM can use the server. If the server is older than
+Firebird 5.0, it returns a string that says why QuickORM cannot use it.
+Firebird 5.0 is the first version whose C<UPDATE> and C<DELETE> return several
+rows with C<RETURNING>.
 
     my $old = DBIx::QuickORM::Dialect->for_name('firebird', '4.0.5');
     my $why = $old->unsupported;    # 'QuickORM needs Firebird 5.0 or later for RETURNING, found 4.0.5'
 
 =item $dialect->begin_root($conn, $level)
 
-Firebird has no C<BEGIN>, so transactions open and end through the
-driver (see L<DBIx::QuickORM::Role::Dialect::DriverTransactions>). Before the
-transaction opens, this sets its level with DBD::Firebird's
-C<fb_set_tx_param()> when the session is at another level. After the
-transaction, the session returns to its baseline.
+Firebird has no C<BEGIN>, so transactions open and end through the driver (see
+L<DBIx::QuickORM::Role::Dialect::DriverTransactions>). If the session is at
+another level, C<begin_root()> first sets the level with the driver method
+C<fb_set_tx_param()>. After the transaction, the session returns to the
+C<isolation> given to C<new()>. The default is C<read committed>. With
+C<'server'>, the session returns to C<snapshot>.
+
+For your own transaction parameters, see
+L</"LOCK TIMEOUT AND OTHER TRANSACTION PARAMETERS">.
 
 The levels map to these Firebird isolation levels:
 
@@ -107,28 +150,6 @@ The levels map to these Firebird isolation levels:
 =item * C<REPEATABLE READ> - C<snapshot>.
 
 =item * C<SERIALIZABLE> - C<snapshot_table_stability>, which keeps other transactions from writing the tables this one reads.
-
-=back
-
-B<NOTES:>
-
-=over 4
-
-=item 1.
-
-Under C<AutoCommit>, DBD::Firebird commits the open autocommit transaction when the level changes.
-
-=item 2.
-
-C<fb_set_tx_param()> replaces all of the handle's transaction parameters, so other settings made with it, such as a lock timeout or C<no_wait>, are lost. The ORM sets the level on connecting when its isolation is a level other than C<REPEATABLE READ>, the level a session starts at. It also sets it before and after each transaction at another level. With C<< isolation => 'server' >> or C<'repeatable read'>, and no other level on any C<txn()>, the ORM leaves the parameters alone.
-
-=item 3.
-
-To manage the transaction parameters yourself, use C<< isolation => 'server' >> and give no level to C<txn()>. The ORM then never calls C<fb_set_tx_param()>. The parameters you set on the handle, such as in the C<connect> callback, stay for every transaction. A C<txn()> at C<read committed> or C<serializable> sets the parameters, and after that transaction the session returns to C<snapshot>. The ORM assumes the session is at C<repeatable read>, so a C<txn()> at that level sets nothing. To restore your other parameters after such a transaction, call C<< $orm->connection->dbh->func(..., 'fb_set_tx_param') >> again.
-
-=item 4.
-
-Unless you use C<'server'> and give no level to C<txn()>, your own call to C<fb_set_tx_param()> changes the level without the ORM knowing. The ORM may then skip setting a level it thinks the session already has.
 
 =back
 
@@ -160,9 +181,9 @@ Returns an empty list. Firebird has no statement that sets the level.
 
 =item $dialect->set_session_level($conn, $level)
 
-Sets the isolation level of the connection's next transactions. Uses
-DBD::Firebird's C<fb_set_tx_param()>. Croaks if the level is not one of
-C<isolation_levels()> or the driver fails. Returns nothing.
+Sets the isolation level of the connection's next transactions with the driver
+method C<fb_set_tx_param()>. Returns nothing. Croaks if the level is not one
+of C<isolation_levels()>, or if the driver fails.
 
 =item $rows = $dialect->insert_rows_limit
 
@@ -176,29 +197,75 @@ Returns 32767, the most parameters Firebird takes in one statement.
 
     my $max = $firebird->bind_limit;    # 32767
 
-=item $bool = $dialect->supports_temp_views
+=item $bool = $dialect->reruns_failed_statements
 
-Returns false.
+Returns false. A C<CREATE>, C<ALTER>, or C<DROP> on a connection ends all of
+its prepared statements, and L<DBD::Firebird> refuses to run them again. So the
+ORM prepares its statements again after an error.
 
-    my $views = $firebird->supports_temp_views;    # 0
+    my $reruns = $firebird->reruns_failed_statements;    # 0
+
+=item $bool = $dialect->supports_returning_update(\%table)
+
+Returns false for a table that has a C<BLOB> field, or a field whose type is
+a domain that does not hold numbers or booleans. Otherwise it returns true.
+When it returns false, the ORM reads an updated row back with a C<SELECT> in
+the same transaction.
+
+    my $notes = {
+        name   => 'notes',
+        fields => {body => $firebird->field_facts('BLOB SUB_TYPE TEXT')},
+    };
+    my $returning = $firebird->supports_returning_update($notes);    # 0
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+DBD::Firebird 1.68 croaks when a C<BLOB> value is bound in C<UPDATE ... RETURNING>.
+
+=item 2.
+
+The map does not say whether a domain holds a C<BLOB>, so a domain counts as one unless it holds numbers or booleans.
+
+=back
 
 =back
 
 =cut
 
-sub db_type_keys            { ('firebird', 'any') }
-sub supports_isolation      { 1 }
-sub isolation_levels        { ('READ COMMITTED', 'REPEATABLE READ', 'SERIALIZABLE') }
-sub session_isolation_level { 'REPEATABLE READ' }
-sub session_isolation_sql   { $_[0]->check_isolation($_[1]); return () }
-sub insert_rows_limit       { 1 }
-sub bind_limit              { 32767 }
-sub supports_temp_views     { 0 }
-sub unsupported             { $_[0]->_too_old(5_000_000, 'Firebird 5.0', 'RETURNING') }
+sub db_type_keys             { ('firebird', 'any') }
+sub supports_isolation       { 1 }
+sub isolation_levels         { ('READ COMMITTED', 'REPEATABLE READ', 'SERIALIZABLE') }
+sub session_isolation_level  { 'REPEATABLE READ' }
+sub session_isolation_sql    { $_[0]->check_isolation($_[1]); return () }
+sub insert_rows_limit        { 1 }
+sub reruns_failed_statements { 0 }
+sub bind_limit               { 32767 }
+sub unsupported              { $_[0]->_too_old(5_000_000, 'Firebird 5.0', 'RETURNING') }
 
 # Firebird keeps the base lock_select_sql(), which adds no lock, and the base supports_upsert(), so upsert() takes the
 # composed path and reads the row without a lock. If another session changes the row before the update, Firebird
 # raises an update conflict (-913), which error_kind() reports as a retriable deadlock.
+
+# DBD::Firebird 1.68 commits an INSERT ... RETURNING only at finish(), not after the last fetch. And while the handle is
+# active, DBI's cache prepares the statement again for the next insert.
+sub commits_at_finish { 1 }
+
+# While a handle is open, other connections cannot change or drop its table. DDL on the same connection ends it.
+sub keeps_handles { 0 }
+
+# Firebird 5 runs UPDATE ... RETURNING as a query, and DBD::Firebird 1.68 refuses to bind a BLOB to a query. The type of
+# a domain is not listed in db_type_map(), and may be a BLOB when its affinity is that of a BLOB.
+sub supports_returning_update {
+    my $self = shift;
+    my ($table) = @_;
+    return 1 unless $table;
+    my @fields = grep { $_->{affinity} =~ m/^(?:string|binary)\z/ } values %{$table->{fields}};
+    return (grep { $_->{type} =~ m/^blob\b/ || !$self->type_facts($_->{type}) } @fields) ? 0 : 1;
+}
 
 my %TX_ISOLATION = (
     'READ COMMITTED'  => ['read_committed', 'record_version'],
@@ -295,37 +362,6 @@ sub init_session {
 
 =over 4
 
-=item $dialect->text_to_db(@values)
-
-Upgrades each value holding non-ASCII characters in place, so its bytes are
-UTF-8.
-
-    my @binds = ("caf\xE9");
-    $firebird->text_to_db(@binds);    # its internal bytes are now UTF-8
-
-B<NOTES:>
-
-=over 4
-
-=item 1.
-
-DBD::Firebird sends a string's internal bytes as they are, and Firebird refuses a Latin-1 string that was never upgraded ("Malformed string").
-
-=back
-
-=back
-
-=cut
-
-sub text_to_db {
-    my $self = shift;
-    return $self->_upgrade_text(@_);
-}
-
-=pod
-
-=over 4
-
 =item $ns = $dialect->namespace($dbh)
 
 Returns the path of the database on the server, since Firebird 5 has no
@@ -371,6 +407,8 @@ formatter.
 Return the DateTime as text that Firebird reads: C<YYYY-MM-DD>, then
 C<HH:MM:SS> with up to four digits of fractional seconds, then the offset
 for a timestamp with time zone.
+
+    use DateTime;
 
     my $dt = DateTime->new(year => 2026, month => 6, day => 1, hour => 12, nanosecond => 123_456_789, time_zone => '+02:00');
 
@@ -596,18 +634,12 @@ sub column_parts {
 
 =over 4
 
-=item @sql = $dialect->create_table_sql($name, \%spec, temp => 1)
+=item $why = $dialect->temp_refused
 
-=item $sql = $dialect->create_table_as_sql($name, $select_sql, temp => 1)
+Returns a string that says why the ORM cannot make temporary tables or views
+on Firebird.
 
-=item @sql = $dialect->drop_sql($name, $kind, \%spec, temp => 1)
-
-=item \%table = $dialect->scan_temp($dbh, $name)
-
-Each croaks when asked for a temporary table or view. Without C<temp>,
-C<create_table_sql()> returns the statements that create a regular table.
-
-    my $ok = eval { $firebird->create_table_as_sql(busy => 'SELECT 1 FROM rdb$database', temp => 1); 1 };    # croaks
+    my $ok = eval { $firebird->create_table_as_sql(busy => 'SELECT 1 FROM rdb$database', temp => 1); 1 };    # croaks with the reason
 
 B<NOTES:>
 
@@ -623,18 +655,7 @@ Firebird 5 has only global temporary tables. Their definition is a permanent par
 
 =cut
 
-my $NO_TEMP = "Firebird has no temporary tables or views that belong to one connection. Its global temporary tables are permanent and shared by every connection";
-
-sub create_table_sql {
-    my $self = shift;
-    my ($name, $spec, %opts) = @_;
-    croak $NO_TEMP if $opts{temp};
-    return $self->SUPER::create_table_sql(@_);
-}
-
-sub create_table_as_sql { croak $NO_TEMP }
-sub drop_sql            { croak $NO_TEMP }
-sub scan_temp           { croak $NO_TEMP }
+sub temp_refused { "Firebird has no temporary tables or views that belong to one connection. Its global temporary tables are permanent and shared by every connection" }
 
 =pod
 

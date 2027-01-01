@@ -25,7 +25,7 @@ is(join(' ', map { sprintf '%x', ord } split //, decode('utf8', "\xc3\xa9\xff\xe
 is(encode('html', q{<"'`&>{}}), '&lt;&quot;&#39;&#96;&amp;&gt;{}', 'encode html');
 decode('yaml', "---\n- a\n  hunter2: 'oops\n", { error => \my $said });
 like($said, qr/^decode: cannot parse yaml input: (?:error at line \d+|syntax error)$/, '  ...and a message that never holds the input');
-is(decode('html', '&eacute;&hearts;&apos;&amp;lt;&nosuch;&#x263A;&#X41;'), "\x{e9}\x{2665}'&lt;&nosuch;\x{263a}A", 'decode html');
+is(decode('html', '&eacute;&hearts;&apos;&amp;lt;&nosuch;&#x263A;&#X41;&#146;'), "\x{e9}\x{2665}'&lt;&nosuch;\x{263a}A\x{2019}", 'decode html');
 is(decode('html', '&#xFFFFFFFFFFFFFFFF;&#99999999999999999999;&#x110000;&#0;&#xD800;&#x10FFFF;'), "&#xFFFFFFFFFFFFFFFF;&#99999999999999999999;&#x110000;&#0;\x{fffd}\x{10ffff}", '  ...and numbers that are no character');
 is_deeply(\@seen, [], 'a die handler does not hear of the modules that are missing');
 

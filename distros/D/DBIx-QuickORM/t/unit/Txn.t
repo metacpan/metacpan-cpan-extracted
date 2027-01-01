@@ -32,6 +32,18 @@ my $mock = mock 'DBI::db' => (
     ],
 );
 
+# A cached handle is not prepared again, so its reuse is recorded here.
+$mock->around(
+    prepare_cached => sub {
+        my ($orig, $dbh, $sql, @rest) = @_;
+        die "$sql refused\n" if $FAIL{$sql};
+        my $seen = @SQL;
+        my $sth  = $dbh->$orig($sql, @rest);
+        push @SQL => $sql if @SQL == $seen;
+        return $sth;
+    }
+);
+
 subtest attributes => sub {
     my $orm  = orm();
     my $line = __LINE__ + 1;
@@ -42,6 +54,11 @@ subtest attributes => sub {
     is($txn->caller,    [__PACKAGE__, __FILE__, $line], "caller is where the ORM's txn was called");
     is($txn->opened_at, "$FILE line $line",             "opened_at");
     $txn->rollback;
+
+    my $frame = ['My::Wrapper', 'Wrapper.pm', 42];
+    is($orm->txn(caller => $frame, sub { $_[0]->opened_at }), 'Wrapper.pm line 42', "caller => \@frame names another place");
+    $line = __LINE__ + 1;
+    is($orm->txn(caller => undef, sub { $_[0]->opened_at }), "$FILE line $line", "caller => undef names the line of the call");
 };
 
 subtest sql => sub {
@@ -58,6 +75,19 @@ subtest sql => sub {
     my ($n1, $n2) = ($sp1->name, $sp2->name);
     is(\@SQL, ['BEGIN', "SAVEPOINT $n1", "RELEASE SAVEPOINT $n1", "SAVEPOINT $n2", "ROLLBACK TO SAVEPOINT $n2", "RELEASE SAVEPOINT $n2", 'COMMIT', 'BEGIN', 'ROLLBACK'], "Transactions are SQL statements");
     ok($orm->connection->dbh->{AutoCommit}, "DBI's AutoCommit is never turned off");
+};
+
+subtest savepoints_prepared_once => sub {
+    my $orm = orm();
+    $orm->connection;
+    @PREPARED = ();
+    for (1 .. 3) {
+        $orm->txn(sub {
+            $orm->txn(sub { });
+            $orm->txn(sub { $_[0]->rollback });
+        });
+    }
+    is([map { $_->[0] } @PREPARED], ['BEGIN', 'SAVEPOINT qorm_txn_2', 'RELEASE SAVEPOINT qorm_txn_2', 'ROLLBACK TO SAVEPOINT qorm_txn_2', 'COMMIT'], "Nested transactions of one depth share their prepared statements");
 };
 
 subtest commit_fails => sub {
@@ -216,7 +246,7 @@ subtest driver_opens_transactions => sub {
     });
     is($dbh->{AutoCommit},                                 1,                                                                                    "and committed it, so the handle commits each statement again");
     is($count->(),                                         2,                                                                                    "The inner rollback undid only its own row");
-    is([grep { m/SAVEPOINT|BEGIN|COMMIT|ROLLBACK/ } @SQL], ['SAVEPOINT qorm_txn_2', 'ROLLBACK TO SAVEPOINT qorm_txn_2', 'SAVEPOINT qorm_txn_3'], "Only savepoints are SQL, and none is released");
+    is([grep { m/SAVEPOINT|BEGIN|COMMIT|ROLLBACK/ } @SQL], ['SAVEPOINT qorm_txn_2', 'ROLLBACK TO SAVEPOINT qorm_txn_2', 'SAVEPOINT qorm_txn_2'], "Only savepoints are SQL, and none is released");
 
     $orm->txn(sub { $orm->insert(t => {id => 4, v => 'd'}); $_[0]->rollback });
     is($count->(),         2, "A root rollback goes through the driver");
@@ -441,7 +471,7 @@ subtest session_level => sub {
     {
         local $FAIL{"SELECT 'session READ COMMITTED'"} = 1;
         my $warnings = warnings { $sent->(isolation => 'serializable') };
-        like($warnings, [qr/^Could not run 'SELECT 'session READ COMMITTED'' after the transaction ended: SELECT 'session READ COMMITTED' refused/], "A failed reset only warns");
+        like($warnings, [qr/^Could not return the session to its baseline isolation level after the transaction ended: SELECT 'session READ COMMITTED' refused/], "A failed reset only warns");
     }
     is($sent->(), ['session READ COMMITTED'], "and leaves the level unknown, so the next transaction sets it");
     is($sent->(), [],                         "after which it is known again");
@@ -578,7 +608,7 @@ subtest isolation_error_location => sub {
 
 subtest arguments => sub {
     my $orm = orm();
-    like(dies { $orm->connection->txn(bogus => 1) }, qr/^Unknown argument\(s\) to txn\(\): bogus/, "Unknown arguments croak");
+    like(dies { $orm->connection->txn(bogus => 1) }, qr/^Unknown argument\(s\) to txn\(\): bogus\. It takes: caller, isolation, retry at/, "Unknown arguments croak");
 };
 
 subtest program_exit => sub {

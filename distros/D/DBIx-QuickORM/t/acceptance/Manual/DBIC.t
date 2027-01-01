@@ -119,34 +119,30 @@ do_for_pg {
     is($author->field('name'), 'Alice', "the scanned foreign key links the post to its author");
     like($year, qr/^\d{4}$/, "the timestamp column inflates to a DateTime");
 
-    # Later examples insert rows that only RETURNING can read back, which warns in the default mode
-    $orm   = DBIx::QuickORM->new(connect => sub { $db->connect }, read_back => 'full');
-    $alice = $orm->find(users => $alice->field('id'));
-    $post  = $orm->find(posts => $post->field('id'));
-
     {
-        my $entry = $orm->insert(
-            audit_log => {
+        my $comment = $orm->insert(
+            comments => {
+                post_id => $post->field('id'),
                 user_id => $alice->field('id'),
-                action  => 'login',
+                body    => 'Nice post',
             },
         );
-        my $by = $entry->follow_fk('users', via => {user_id => 'id'})->only;                       # named for this call
+        my $by = $comment->follow_fk('users', via => {user_id => 'id'})->only;                     # for this call
 
-        my $logged = DBIx::QuickORM->new(
+        my $linked = DBIx::QuickORM->new(
             credentials => {
                 dsn  => $dsn,
                 user => $user,
                 pass => $pass,
             },
-            fks         => {audit_log => {users => [{user_id => 'id'}]}},                             # declared for every call
+            fks         => {comments => {users => [{user_id => 'id'}]}},                              # for every call
         );
 
-        my @log = $logged->find(users => $alice->field('id'))->follow_fk('audit_log')->all;
+        my @said = $linked->find(users => $alice->field('id'))->follow_fk('comments')->all;
 
-        is($by->field('name'),                 'Alice',   "via follows a key nobody declared");
-        is([map { $_->field('action') } @log], ['login'], "a key given with fks is followed like a scanned one");
-        $orm->handle('audit_log')->delete;
+        is($by->field('name'),                'Alice',       "via follows a key nobody declared");
+        is([map { $_->field('body') } @said], ['Nice post'], "a key given with fks is followed like a scanned one");
+        $orm->handle('comments')->delete;
     }
 
     my $id = $alice->field('id');
@@ -202,6 +198,37 @@ do_for_pg {
         $_->delete for $carol, $draft;
     }
 
+    # ACCESSORS
+    {
+        my $post_id = $post->field('id');
+
+        my $app = DBIx::QuickORM->new(
+            credentials => {
+                dsn  => $dsn,
+                user => $user,
+                pass => $pass,
+            },
+            generate_row_classes => {
+                namespace => 'My::Gen',
+                accessors => 1,
+            },
+        );
+
+        my $post  = $app->find(posts => $post_id);
+        my $title = $post->title;
+        $post->title(set => 'Hi');                       # writes at once
+        my $name  = $post->user->name;                   # through the foreign key posts.user_id
+        my @posts = $post->user->posts_via_user->all;    # posts_via_user() returns a handle
+
+        is($title,                                                    'Hello',    "an accessor reads a field");
+        is($orm->find(posts => $post_id, cache => 0)->field('title'), 'Hi',       "set wrote it at once");
+        is($name,                                                     'Alice',    "a foreign key has an accessor");
+        is([map { $_->id } @posts],                                   [$post_id], "and the table it points at has one for the way back");
+        like(dies { $post->title('Hi') }, qr/title\(\) takes options, such as set => \$value, not a lone value/, "a lone value croaks");
+        $post->title(set => 'Hello');
+    }
+    $post->refresh;
+
     # QUERIES
     $orm->insert_many(posts => [map { {user_id => $id, title => "Hello $_", views => $_ + 5} } 1 .. 25]);
     {
@@ -215,16 +242,16 @@ do_for_pg {
             my $title = $post->field('title');
         }
         my $first = $h->one;
-        my $it    = $h->iter;                                    # an independent cursor over the same rows
+        my $it    = $h->iter;                                    # a second position over the same rows
 
-        # a custom ResultSet method is a sub
+        # a custom ResultSet method is a sub. and() croaks unless the handle has a condition
         sub popular { $_[0]->and({views => {'>' => 5}}) }
         my $n = popular($hellos)->count;
 
         # SQL you write
         use DBIx::QuickORM::Value qw/sql/;
         my $titled = $h->and("title <> ''");
-        my $short  = $h->and(sql('length(title) < ?', 8));
+        my $hello  = $h->and(sql('lower(title) LIKE ?', 'hello%'));
 
         is($count,                            25,               "count counts every match, ignoring limit and offset");
         is([map { $_->field('views') } @all], [10, 9, 8, 7, 6], "limit and offset page the ordered rows");
@@ -233,7 +260,7 @@ do_for_pg {
         is($hellos->count,                    25,               "and() keeps the first condition");
         is($n,                                25,               "a sub narrows the handle it is given");
         is($titled->count,                    25,               "a plain string is SQL as written");
-        is($short->count,                     9,                "sql() takes binds");
+        is($hello->count,                     25,               "sql() takes binds");
     }
 
     # Arrays and handles in where()
@@ -256,7 +283,7 @@ do_for_pg {
         my $ida = $orm->insert(
             users => {
                 name    => 'Ida',
-                created => sql('now()'),
+                created => sql('CURRENT_TIMESTAMP'),
             },
         );
         $orm->handle('posts')->where({id => $post_id})->update({views => sql('views + ?', 2)});
@@ -285,13 +312,14 @@ do_for_pg {
         my $h      = $author->follow_fk('posts');                                        # a handle
         my $busy   = $h->and({views => {'>' => 5}})->count;
         my $new    = $author->insert_fk('posts', {title => 'New'});                      # user_id is filled in
-        my $more   = $author->insert_many_fk('posts', {title => 'A'}, {title => 'B'});
+        $author->insert_many_fk('posts', {title => 'A'}, {title => 'B'});
 
         is($new->field('user_id'), $author->field('id'), "insert_fk links the new post to the author");
-        is(scalar(@$more),         2,                    "insert_many_fk inserts several");
+        my @more = $orm->handle('posts')->where({title => ['A', 'B']})->all;
+        is([map { $_->field('user_id') } @more], [($author->field('id')) x 2], "insert_many_fk inserts several");
         is(scalar(@posts),         26,                   "follow_fk reaches every post of the author");
         is($busy,                  25,                   "which and() narrows");
-        $_->delete for $new, @$more;
+        $_->delete for $new, @more;
     }
 
     # JOINS AND PREFETCH
@@ -323,12 +351,21 @@ do_for_pg {
             types       => {users => {prefs => undef}},                     # prefs stays text
         );
 
+            use DateTime;
+
             my $since  = DateTime->now->subtract(days => 7);
             my @recent = $orm->handle('users')->where({created => {'>' => $since}})->all;    # deflated to the column's format
 
             my $newest = $orm->handle('users')->fields({newest => [max => 'created']})->one;
             my $when   = $newest->field('newest')->datetime_ref;    # max() keeps the field's type
 
+            # a value inside the JSON needs SQL, here for PostgreSQL
+            use DBIx::QuickORM::Value qw/sql/;
+            my @dark = $orm->handle('users')->where(sql("prefs->>'theme' = ?", 'dark'))->all;
+
+        is([map { $_->field('name') } @dark], ['Alice'], "SQL finds a value inside the JSON");
+        like(dies { $orm->handle('users')->where({prefs => {theme => 'dark'}})->all }, qr/syntax error/, "a hashref for a JSON field is a syntax error");
+        is([map { $_->field('name') } $orm->handle('users')->where({prefs => ['1', '{"theme":"dark"}']})->all], ['Alice'], "and an arrayref is a list of values");
         ok(scalar(@recent), "a DateTime works in where()");
         isa_ok($when, ['DateTime'], "max() keeps the timestamp type");
 
@@ -401,8 +438,8 @@ do_for_pg {
         my $second = $orm->find(users => $id);    # a second object over the same canonical data
 
         $first->update({name => 'Ann'});
-        my $old     = $second->field('name');     # still the name $second read
-        my $current = $second->is_canon;          # false: $first's write superseded it
+        my $old     = $second->field('name');     # still the old name
+        my $current = $second->is_canon;          # false, because $first was updated
 
         my $ok = eval { $second->update({email => 'b@example.com'}); 1 };    # croaks
 
@@ -472,7 +509,7 @@ do_for_pg {
         is($ann->display_name, 'Ann <b@example.com>', "with their methods");
     }
 
-    # WHAT YOU WRITE YOURSELF
+    # RELATED ROWS AND CASCADING DELETES
     {
         my $zed = $orm->txn(sub {
             my $zed = $orm->insert(users => {name => 'Zed'});

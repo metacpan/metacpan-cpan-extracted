@@ -1,25 +1,21 @@
 /*
-@(#)File:           $RCSfile: ixblob.ec,v $
-@(#)Version:        $Revision: 2008.2 $
-@(#)Last changed:   $Date: 2008/06/01 23:12:29 $
-@(#)Purpose:        Handle Blobs
-@(#)Author:         J Leffler
-@(#)Copyright:      (C) JLSS 1996-98,2000-01,2003,2005,2007-08
-@(#)Product:        Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
-*/
-
-/*TABSTOP=4*/
-
-#if __STDC_VERSION__ >= 199901L
-#define _XOPEN_SOURCE 600
-#else
-#define _XOPEN_SOURCE 500
-#endif /* __STDC_VERSION__ */
+ * vim: set ts=4 sw=4 et:
+ *
+ * File:        ixblob.ec
+ * Description: Handle Blobs
+ *
+ * Copyright 1996-2008 Jonathan Leffler
+ * Copyright 2026      HCL Technologies Ltd.  All rights reserved.
+ *
+ * You may distribute under the terms of either the GNU General Public
+ * License or the Artistic License, as specified in the Perl README file.
+ */
 
 #ifdef HAVE_CONFIG_H
 #include "config.h"
 #endif /* HAVE_CONFIG_H */
 
+#include "posixver.h"
 #include <assert.h>
 #include <fcntl.h>
 #include <stdlib.h>
@@ -46,7 +42,7 @@ extern int mkstemp(char *);
 #endif /* F_OK */
 
 #ifdef DEBUG
-#include "esqlutil.h"
+#include "dumpesql.h"
 #endif /* DEBUG */
 
 #define FILENAMESIZE    128
@@ -58,11 +54,6 @@ extern int mkstemp(char *);
 static BlobLocn def_blob_locn = BLOB_IN_MEMORY;
 static Blob zero_blob = { 0 };
 static char *blob_dir = 0;
-
-#ifndef lint
-/* Prevent over-aggressive optimizers from eliminating ID string */
-const char jlss_id_ixblob_ec[] = "@(#)$Id: ixblob.ec,v 2008.2 2008/06/01 23:12:29 jleffler Exp $";
-#endif /* lint */
 
 BlobLocn blob_getlocmode(void)
 {
@@ -218,7 +209,7 @@ int blob_locate(Blob * blob, BlobLocn locn)
     blob->loc_xfercount = 0;
     if (locn == BLOB_DEFAULT)
         locn = blob_getlocmode();
-    switch(locn)
+    switch (locn)
     {
     case BLOB_IN_NAMEFILE:
         rc = blob_locinnamefile(blob);

@@ -20,6 +20,7 @@ our @EXPORT = qw(
     rc 
     fu_printfasta 
     fu_printfastq 
+    comment_suffix
     verbose 
     has_seqfu 
     seqfu_version
@@ -78,6 +79,14 @@ sub verbose {
     say STDERR " - ", $_[0] if $fu_verbose;
 }
 
+# Format a comment suffix only when the comment has non-zero length
+sub comment_suffix {
+    my ($comment, $separator) = @_;
+    $separator = ' ' unless defined $separator;
+    return '' unless defined $comment and length($comment);
+    return $separator . $comment;
+}
+
 # Print FASTA format
 sub fu_printfasta {
     my ($name, $comment, $seq) = @_;
@@ -85,7 +94,7 @@ sub fu_printfasta {
     confess "Error: Sequence parameter required" unless defined $seq;
     confess "Error: Invalid sequence characters detected" unless is_seq($seq);
     
-    my $print_comment = defined $comment ? ' ' . $comment : '';
+    my $print_comment = comment_suffix($comment);
     say '>', $name, $print_comment;
     print split_string($seq);
 }
@@ -100,7 +109,7 @@ sub fu_printfastq {
     confess "Error: Sequence and quality length mismatch" 
         unless length($seq) == length($qual);
     
-    my $print_comment = defined $comment ? ' ' . $comment : '';
+    my $print_comment = comment_suffix($comment);
     say '@', $name, $print_comment;
     print split_string($seq), "+\n", split_string($qual);
 }
@@ -136,7 +145,7 @@ Proch::Seqfu - SeqFu utilities
 
 =head1 VERSION
 
-version 1.7.2
+version 1.7.3
 
 =head1 SYNOPSIS
 
@@ -195,6 +204,14 @@ Returns undefined if the input sequence contains invalid characters.
 
 Prints a message to STDERR if verbose mode is enabled ($fu_verbose is true).
 Messages are prefixed with " - ".
+
+=head2 comment_suffix
+
+    my $suffix = comment_suffix($comment, $separator);
+
+Returns a separator followed by the comment only when the comment is defined
+and has non-zero length. Defaults to a single space separator. Returns an empty
+string otherwise, avoiding trailing whitespace in FASTA/FASTQ headers.
 
 =head2 fu_printfasta
 

@@ -4,7 +4,7 @@ use warnings;
 ############################################################################
                        package PDL::Graphics::Prima;
 ############################################################################
-our $VERSION = '0.222';   # do not delete these spaces; run update-version.pl
+our $VERSION = '0.223';   # do not delete these spaces; run update-version.pl
                        # if you change this
 
 # Add automatic support for PDL terminal interactivity
@@ -299,8 +299,8 @@ sub collect_collated_min_max_for {
 	# point, we have two arrays with $pixel_extent elements each. Cat an
 	# index and what will eventually be a computed value onto the original
 	# lists so our slicing keeps track of the padding and original values.
-	my $minima = $collated_min->cat($collated_min->sequence, $collated_min);
-	my $maxima = $collated_max->cat($collated_max->sequence, $collated_max);
+	my $minima = $collated_min->cat(PDL->sequence($collated_min->type, $collated_min->dims), $collated_min);
+	my $maxima = $collated_max->cat(PDL->sequence($collated_max->type, $collated_max->dims), $collated_max);
 
 	# Get rid of all the bad values. We know that at least one good value will
 	# remain due to the min/max insertion a few lines up.

@@ -54,6 +54,21 @@ do_for_all_dbs {
         is($p->update({b => 3})->row_data, {a => 1, b => 3, val => 'p', extra => 'y'}, "and an update that changes it reads by the new key");
     };
 
+    # The server returns these keys in another form than the one given, and the row cache knows them by that form.
+    subtest void_upsert_by_a_reformatted_key => sub {
+        my %keys = (zero => ['INT(5) ZEROFILL', 1], price => ['DECIMAL(10,2)', 1], year => ['YEAR', 26], plain => ['BIGINT UNSIGNED', 1]);
+        $dbh->do("CREATE TABLE key_$_ (id $keys{$_}->[0] NOT NULL PRIMARY KEY, n INTEGER)") for sort keys %keys;
+        my $keyed = DBIx::QuickORM->new(dbh => $dbh, rescan => 1);
+        for my $name (sort keys %keys) {
+            my ($type, $key) = @{$keys{$name}};
+            $keyed->insert("key_$name" => {id => $key, n => 100});
+            my $held = $keyed->handle("key_$name")->one;
+            my $sql  = $sent->(sub { $keyed->upsert("key_$name" => {id => $key, n => 500}); return });
+            ok(!$held->is_canon, "A row held by a $type key is stale after a void upsert");
+            is(scalar(grep { m/^\s*SELECT/i } @$sql), 0, "and an integer key needs no read") if $name eq 'plain';
+        }
+    };
+
     subtest cas => sub {
         my $row = $orm->insert(items => {name => 'kim'});
         my $id  = $row->field('id');

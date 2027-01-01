@@ -2,6 +2,8 @@ package WWW::MailboxOrg::API::Mail;
 
 # ABSTRACT: Mail operations API
 
+our $VERSION = '0.101';
+
 use Moo;
 with 'WWW::MailboxOrg::Role::API';
 use Params::ValidationCompiler qw( validation_for );
@@ -58,7 +60,7 @@ WWW::MailboxOrg::API::Mail - Mail operations API
 
 =head1 VERSION
 
-version 0.100
+version 0.101
 
 =head2 find
 
@@ -85,7 +87,7 @@ List emails in a folder. Optional params:
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-www-mailboxorg/issues>.
 
 =head2 IRC

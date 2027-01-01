@@ -75,10 +75,10 @@ do_for_all_dbs {
         is($seen{$sql},                                                              {qorm_test_attr => 2}, "and passes them to execute()");
         undef $mock;
 
-        like(dies { $conn->do($sql, [], bogus => 1, also => 2) }, qr/^do\(\) got unknown option\(s\): also, bogus/,   "an unknown option croaks on the connection");
-        like(dies { $orm->do($sql, [], bogus => 1) },             qr/^do\(\) got unknown option\(s\): bogus.*$FROM/s, "and on the ORM, naming the caller of do()");
-        like(dies { $orm->do($sql, 'x') },                        qr/^do\(\) takes its binds as an arrayref/,         "binds not in an arrayref croak on the ORM");
-        like(dies { $conn->do($sql, {}) },                        qr/^do\(\) takes its binds as an arrayref/,         "and a hashref croaks on the connection");
+        like(dies { $conn->do($sql, [], bogus => 1, also => 2) }, qr/^do\(\) got unknown option\(s\): also, bogus\. It takes: attrs, caller at/, "an unknown option croaks on the connection");
+        like(dies { $orm->do($sql, [], bogus => 1) },             qr/^do\(\) got unknown option\(s\): bogus.*$FROM/s,                            "and on the ORM, naming the caller of do()");
+        like(dies { $orm->do($sql, 'x') },                        qr/^do\(\) takes its binds as an arrayref/,                                    "binds not in an arrayref croak on the ORM");
+        like(dies { $conn->do($sql, {}) },                        qr/^do\(\) takes its binds as an arrayref/,                                    "and a hashref croaks on the connection");
 
         my $odd = qr/^do\(\) takes its binds as an arrayref and its options as name => value pairs/;
         like(dies { $orm->do('UPDATE things SET name = ? WHERE id = ?', 'x', 1) },  $odd, "binds given as a list croak on the ORM");

@@ -8,6 +8,7 @@ use Test2::V0;
 use lib 't/lib';
 
 use DBI;
+use DBIx::QuickORM;
 use DBIx::QuickORM::Dialect;
 use DBIx::QuickORM::Test::Docker;
 
@@ -29,11 +30,18 @@ use DBIx::QuickORM::Test::Docker;
         is($returning, 0, "no RETURNING");
     }
 
-    # supports_temp_views
+    # temp_refused
     {
-        my $views = $exasol->supports_temp_views;              # 0
+        my $why = $exasol->temp_refused;                       # 'Exasol has no temporary tables or views'
 
-        is($views, 0, "no temporary views");
+        is($why, 'Exasol has no temporary tables or views', "no temporary tables");
+    }
+
+    # reruns_failed_statements
+    {
+        my $reruns = $exasol->reruns_failed_statements;        # 0
+
+        is($reruns, 0, "a failed statement is prepared again");
     }
 
     # bind_limit
@@ -139,10 +147,55 @@ isa_ok($dialect, ['DBIx::QuickORM::Dialect::Exasol'], "the dialect for Exasol th
 }
 
 $dbh->do('CREATE TABLE "users" ("id" DECIMAL(18,0) IDENTITY PRIMARY KEY, "name" VARCHAR(50) NOT NULL)');
+my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
+
+# counted_write_sql
+{
+    my $users = $orm->db_map->table_ref('users');
+    my $same  = $dialect->counted_write_sql($users, 'DELETE FROM "users" WHERE "id" = ?');    # unchanged
+    my $merge = $dialect->counted_write_sql($users, 'DELETE FROM "users" WHERE "id" < ?');
+    # MERGE INTO "users" "t" USING (SELECT ROWID AS "row" FROM "users" WHERE "id" < ?
+    # ) "gone" ON "t".ROWID = "gone"."row" WHEN MATCHED THEN DELETE
+
+    my $join = qq{\n) "gone" ON "t".ROWID = "gone"."row" WHEN MATCHED THEN DELETE};
+    is($same,  'DELETE FROM "users" WHERE "id" = ?',                                                     "the DELETE");
+    is($merge, qq{MERGE INTO "users" "t" USING (SELECT ROWID AS "row" FROM "users" WHERE "id" < ?$join}, "the MERGE");
+}
+
+# upsert_value_sql, upsert_write_sql
+{
+    my $users = $orm->db_map->table_ref('users');
+
+    my $name = $dialect->upsert_value_sql('name');    # "_qorm_new"."new name"
+    my ($head, $tail) = $dialect->upsert_write_sql($users, ['id', 'name'], ['(?, ?)'], ['id'], [['name', $name]]);
+    # $head:
+    # MERGE INTO "users"
+    #     USING (WITH "rows" ("new id", "new name") AS (SELECT ?, ? FROM DUAL)
+    #         SELECT CAST("new id" AS DECIMAL(18,0)) AS "new id",
+    #             CAST("new name" AS VARCHAR(50) UTF8) AS "new name" FROM "rows") "_qorm_new"
+    #     ON ("users"."id" = "_qorm_new"."new id")
+    #     WHEN MATCHED THEN UPDATE SET "name" = "_qorm_new"."new name"
+    #     WHEN NOT MATCHED THEN INSERT ("id", "name")
+    #         VALUES ("_qorm_new"."new id", "_qorm_new"."new name")
+    # $tail is empty
+
+    my $row = 'WITH "rows" ("new id", "new name") AS (SELECT ?, ? FROM DUAL) SELECT CAST("new id" AS DECIMAL(18,0)) AS "new id", CAST("new name" AS VARCHAR(50) UTF8) AS "new name" FROM "rows"';
+    is(
+        $head,
+        join(
+            ' ',
+            qq{MERGE INTO "users" USING ($row) "_qorm_new" ON ("users"."id" = "_qorm_new"."new id")},
+            'WHEN MATCHED THEN UPDATE SET "name" = "_qorm_new"."new name"',
+            'WHEN NOT MATCHED THEN INSERT ("id", "name") VALUES ("_qorm_new"."new id", "_qorm_new"."new name")',
+        ),
+        "the MERGE"
+    );
+    is([$name, $tail], ['"_qorm_new"."new name"', ''], "the proposed value, and an empty tail");
+}
 
 # last_insert_id
 {
-    my $id = $dialect->last_insert_id($dbh, 'users', 'id');          # undef: no transaction is open
+    my $id = $dialect->last_insert_id($dbh, 'users', 'id');    # undef: no transaction is open
 
     is($id, undef, "no insert id outside a transaction");
 }
@@ -166,8 +219,6 @@ $dbh->do('CREATE TABLE "users" ("id" DECIMAL(18,0) IDENTITY PRIMARY KEY, "name" 
 
 # CONNECTING: the DSN is built as shown, then the docker server's DSN takes its place.
 {
-    require DBIx::QuickORM;
-
     my $driver = '/opt/exasol/odbc/lib/libexaodbc.so';
     my $host   = 'exasol.example.com/93CE58F7FC874232324B33F9B0CBD03C2EF13812667CA4DBB0100A7B4B132395:8563';
     my $dsn    = "dbi:ODBC:DRIVER={$driver};EXAHOST=$host;EXASCHEMA=app;CHARACTERDISPLAYSIZE=2";

@@ -3,12 +3,15 @@
 # PODNAME: mborg
 # ABSTRACT: Command-line interface for Mailbox.org API
 
+our $VERSION = '0.101';
+
 use strict;
 use warnings;
 
 use Getopt::Long::Descriptive qw( describe_options );
 use Pod::Usage qw( pod2usage );
 use File::HomeDir;
+use JSON::MaybeXS ();
 use Path::Tiny qw( path );
 
 use WWW::MailboxOrg;
@@ -100,10 +103,15 @@ if ( !$api_options{user} || !$api_options{password} ) {
 
 my $api = WWW::MailboxOrg->new(%api_options);
 
+# Every mborg run is its own process: a command that talks to the API needs
+# its own session, which the client closes again when the process ends.
+$api->login if $command ne 'login' && $command ne 'logout' && !$api->token;
+
 sub pp {
-    require Data::Printer;
-    shift if ref $_[0] eq 'WWW::MailboxOrg';
-    Data::Printer->new( indent => 2, colored => 1 )->p(@_);
+    my @args = @_;
+    shift if @args && ref $args[0] eq 'WWW::MailboxOrg';
+    my $data = @args == 1 ? $args[0] : \@args;
+    print JSON::MaybeXS->new( canonical => 1, pretty => 1 )->encode($data), "\n";
 }
 
 # ─────────────────────────────────────────────────────────────────────────
@@ -510,6 +518,9 @@ sub parse_kv {
 # Dispatch
 # ─────────────────────────────────────────────────────────────────────────
 
+# The command's own error is kept until the session is ended: the process
+# exits with the command's status, and the session never outlives it.
+my $dispatched = eval {
 if ( $command eq 'login' ) {
     print "Logging in...\n" if $opt->verbose;
     my $result = $api->login;
@@ -800,6 +811,17 @@ else {
     die "Unknown command: $command. Available: login, logout, account, domain, mail, mailinglist, blacklist, spamprotect, videochat, backup, invoice, passwordreset, validate, utils, system\n";
 }
 
+1;
+};
+my $dispatch_error = $@;
+
+if ( $command ne 'login' && $command ne 'logout' && $api->token ) {
+    eval { $api->logout; 1 }
+        or warn "Could not end the session: $@";
+}
+
+die $dispatch_error if !$dispatched;
+
 __END__
 
 =pod
@@ -812,7 +834,7 @@ mborg - Command-line interface for Mailbox.org API
 
 =head1 VERSION
 
-version 0.100
+version 0.101
 
 =head1 SYNOPSIS
 
@@ -886,6 +908,9 @@ version 0.100
 
 B<mborg> is the command-line interface for L<WWW::MailboxOrg>.
 It provides access to all Mailbox.org API endpoints via subcommands.
+Every command except C<login> and C<logout> opens its own session and ends it
+when the command is done, also when the command fails; the exit status stays
+that of the command.
 
 Credentials can be provided via:
 
@@ -1350,7 +1375,7 @@ L<WWW::MailboxOrg>, L<https://api.mailbox.org/v1/doc/methods/index.html>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-www-mailboxorg/issues>.
 
 =head2 IRC

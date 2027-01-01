@@ -62,14 +62,14 @@ do_for_all_dbs {
     };
 
     subtest croaks => sub {
-        like(dies { $orm->insert_many(widgets => [{name => 'x'}, {qty => 1}]) },              qr/^insert_many\(\) into 'widgets' needs the same fields in every row, but row 1 differs/, "Rows with different fields croak");
-        like(dies { $orm->insert_many(widgets => [{name => 'x'}, {name => 'y', qty => 1}]) }, qr/^insert_many\(\) into 'widgets' needs the same fields in every row/,                    "even when one has more");
-        like(dies { $orm->insert_many(widgets => {}) },                                       qr/^insert_many\(\) needs an arrayref of rows/,                                            "Rows not in an arrayref croak");
-        like(dies { $orm->insert_many(widgets => [{}]) },                                     qr/^insert_many\(\) into 'widgets' needs at least one field in each row/,                  "An empty row croaks");
-        like(dies { $orm->insert_many(widgets => [{nope => 1}]) },                            qr/^The table 'widgets' has no field 'nope'/,                                              "An unknown field croaks");
-        like(dies { $orm->insert_many(widgets => [{name => 'x'}], bogus => 1) },              qr/^Unknown argument\(s\) to insert_many\(\): bogus/,                                      "An unknown argument croaks");
-        like(dies { $orm->insert_many(widgets => [{name => 'x'}], returning => 1) },          qr/^Unknown argument\(s\) to insert_many\(\): returning/,                                  "returning is gone");
-        like(dies { $orm->insert_many(widgets => [{name => 'x'}], count => 1, data => 1) },   qr/^Unknown argument\(s\) to insert_many\(\): data/,                                       "count takes no data");
+        like(dies { $orm->insert_many(widgets => [{name => 'x'}, {qty => 1}]) },              qr/the same fields in every row, but the row at index 1 lacks \(name\) and has \(qty\), which the row at index 0 lacks at/,             "Rows with different fields croak");
+        like(dies { $orm->insert_many(widgets => [{name => 'x'}, {name => 'y', qty => 1}]) }, qr/^insert_many\(\) into 'widgets' needs the same fields in every row, but the row at index 1 has \(qty\), which the/,                  "even when one has more");
+        like(dies { $orm->insert_many(widgets => {}) },                                       qr/^insert_many\(\) needs an arrayref of rows/,                                                                                         "Rows not in an arrayref croak");
+        like(dies { $orm->insert_many(widgets => [{}]) },                                     qr/^insert_many\(\) into 'widgets' needs at least one field in each row/,                                                               "An empty row croaks");
+        like(dies { $orm->insert_many(widgets => [{nope => 1}]) },                            qr/^The table 'widgets' has no field 'nope'/,                                                                                           "An unknown field croaks");
+        like(dies { $orm->insert_many(widgets => [{name => 'x'}], bogus => 1) },              qr/^Unknown argument\(s\) to insert_many\(\): bogus\. It takes: canonical, count, data, raw, read_back, row_class, savepoint, void at/, "An unknown argument croaks");
+        like(dies { $orm->insert_many(widgets => [{name => 'x'}], returning => 1) },          qr/^Unknown argument\(s\) to insert_many\(\): returning/,                                                                               "returning is gone");
+        like(dies { $orm->insert_many(widgets => [{name => 'x'}], count => 1, data => 1) },   qr/^insert_many\(\) takes 'count' or 'data', not both at/,                                                                              "count takes no data");
         is($count->('widgets'), 6, "Nothing was sent");
     };
 
@@ -83,9 +83,9 @@ do_for_all_dbs {
             is($orm->insert_many(pairs => [{a   => 9, b => 'x', val => 'v'}]),                [{a   => 9, b => 'x', val => 'v'}], "A compound key");
         }
         else {
-            like(dies { my $r = $orm->insert_many(widgets => [{name => 'ret1'}]) },                                 qr/^insert_many\(\) into 'widgets' can return its rows only through RETURNING: a row does not give the primary key field 'id'.*count => 1/s, "Without RETURNING, rows with generated keys cannot be returned");
-            like(dies { my $r = $orm->insert_many(nopk    => [{msg  => 'a'}]) },                                    qr/^insert_many\(\) into 'nopk' can return its rows only through RETURNING: the table has no primary key.*count => 1/s,                      "nor rows of a table without a primary key");
-            like(dies { my $r = $orm->insert_many(pairs   => [{a    => 1, b => 'x'}, {a => 2, b => sql("'y'")}]) }, qr/the primary key field 'b' is set with sql\(\)/,                                                                                           "nor rows with a key set by sql()");
+            like(dies { my $r = $orm->insert_many(widgets => [{name => 'ret1'}]) },                                 qr/^insert_many\(\) into 'widgets' can return its rows only through RETURNING: a row has no value for the primary key field 'id'.*count => 1/s, "Without RETURNING, rows with generated keys cannot be returned");
+            like(dies { my $r = $orm->insert_many(nopk    => [{msg  => 'a'}]) },                                    qr/^insert_many\(\) into 'nopk' can return its rows only through RETURNING: the table has no primary key.*count => 1/s,                         "nor rows of a table without a primary key");
+            like(dies { my $r = $orm->insert_many(pairs   => [{a    => 1, b => 'x'}, {a => 2, b => sql("'y'")}]) }, qr/the primary key field 'b' is set with sql\(\)/,                                                                                              "nor rows with a key set by sql()");
             is([$count->('nopk'), $count->('pairs')], [0, 0], "before anything is sent");
 
             my $rows = $orm->insert_many(widgets => [{id => 1001, name => 'ret2'}, {id => 1000, name => 'ret1'}]);
@@ -159,7 +159,7 @@ do_for_all_dbs {
         my @rows = map {
             my $i = $_;
             +{id => $i, map { $WIDE[$_] => $i + $_ } 0 .. $#WIDE}
-        } 1 .. 2 * $per + 1;
+        } 1 .. 2 * $per + 2;    # another last statement than in the subtest above, whose handle is kept
         $rows[-1]->{id} = 1;    # a duplicate in the last statement
 
         my $inserts = 0;

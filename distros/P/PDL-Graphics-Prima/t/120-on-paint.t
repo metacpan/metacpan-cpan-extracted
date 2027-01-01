@@ -58,7 +58,7 @@ sub is_image {
 my $x = sequence(20);
 my $y = $x**2;
 
-my ($width, $height) = (100, 100);
+my ($width, $height) = (400, 400);
 
 my $plot = Prima::Plot->new(
 	width => $width,

@@ -1,4 +1,16 @@
-Change Log for Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31) (aka DBD::Informix)
+Change Log for Informix Database Driver for Perl DBI (aka DBD::Informix)
+
+2026.1231 Release
+-----------------
+2026-12-31: Upload to PAUSE and CPAN.
+2026-12-31: Finish converting to a Git repository within HCL.
+2026-10-31: Start converting to a Git repository within HCL.
+2026-10-02: Update email addresses to jonathan.leffler@hcl-software.com.
+2026-09-29: Fix DATE test that failed after 2025-12-11.  Reported by
+            Rob Newton <robn@mirrabooka.com> on 2026-02-16.
+2019-03-01: Avoid generating ROLLBACK requests in unlogged databases when
+            establishing database type as part of the connection process.
+            Requested by Luís Marques <lfsm2005@gmail.com>.
 
 2018.1031 Release
 -----------------
@@ -1314,7 +1326,13 @@ Pre-Release
             0.20pl0 Disney on ftp.mcqueen.com.  Limited hacker release.
 1995-08-18: Started.  Version 0.0.0 (Totally pre-alpha!)
 
---------------
+---------------------------------------------------------------------------
 
-Jonathan Leffler <jleffler@google.com>
-@(#)$Id: ChangeLog,v 2018.4 2018/10/31 03:23:30 jleffler Exp $
+@(#)Commit Hash: 089235efb6f9a60c645461e64d4897d03d7522fd
+@(#)Commit Date: 2026-12-31 19:08:50 -0700
+
+---------------------------------------------------------------------------
+
+Copyright 1995-1996 Alligator Descartes
+Copyright 1996-2019 Jonathan Leffler
+Copyright 2026      HCL Technologies Ltd.  All rights reserved.

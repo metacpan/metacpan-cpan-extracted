@@ -1,13 +1,15 @@
-#!/usr/bin/perl
+#!/usr/bin/env perl
 #
-#   @(#)$Id: TestHarness.pm,v 2015.1 2015/08/26 05:26:09 jleffler Exp $
+# vim: set ts=4 sw=4 et:
 #
-#   Pure Perl Test Harness for Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
+# File:        TestHarness.pm
+# Description: Pure Perl Test Harness for DBD::Informix
 #
-#   Copyright 1996-99 Jonathan Leffler
-#   Copyright 2000    Informix Software Inc
-#   Copyright 2002-03 IBM
-#   Copyright 2004-15 Jonathan Leffler
+# Copyright 1996-1999 Jonathan Leffler
+# Copyright 2000      Informix Software Inc
+# Copyright 2002-2003 IBM
+# Copyright 2004-2015 Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 #
 #   You may distribute under the terms of either the GNU General Public
 #   License or the Artistic License, as specified in the Perl README file.
@@ -59,10 +61,8 @@
     use Carp;
     use Config;
 
-    my
-    $VERSION = "2018.1031";
-    # our $VERSION = "2018.1031"; # But 'our' not acceptable to Perl 5.005_03!
-    $VERSION = "0.97002" if ($VERSION =~ m%[:]VERSION[:]%);
+    our $VERSION = '2026.1231';
+    $VERSION = '2020.0101' if ($VERSION =~ m%[:]VERSION[:]%);
 
     # Report on the connect command and any attributes being set.
     sub print_connection
@@ -793,7 +793,7 @@ DBD::Informix::TestHarness - Test Harness for DBD::Informix
 =head1 DESCRIPTION
 
 This document describes DBD::Informix::TestHarness distributed with
-Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31).
+DBD::Informix.
 This is pure Perl code which exploits DBI and DBD::Informix to make it
 easier to write tests.
 Most notably, it provides a simple mechanism to connect to the user's
@@ -1246,16 +1246,19 @@ At various times:
 Jonathan Leffler (johnl@informix.com) # obsolete email address
 
 =item *
-Jonathan Leffler (j.leffler@acm.org)
+Jonathan Leffler (j.leffler@acm.org) # obsolete email address
 
 =item *
 Jonathan Leffler (jleffler@informix.com) # obsolete email address
 
 =item *
-Jonathan Leffler (jleffler@us.ibm.com)
+Jonathan Leffler (jleffler@us.ibm.com) # obsolete email address
 
 =item *
-Jonathan Leffler (jleffler@google.com)
+Jonathan Leffler (jleffler@google.com) # obsolete email address
+
+=item *
+Jonathan Leffler (jonathan.leffler@hcl-software.com)
 
 =back
 

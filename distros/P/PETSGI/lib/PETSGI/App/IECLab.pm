@@ -7,6 +7,7 @@ use PETSGI;
 use PETSGI::Binding::Meatloaf;
 use PETSGI::BrowserInfo qw(browser_info);
 use PETSGI::Response;
+use PETSGI::Materializer::File;
 use PETSGI::Target::IEC;
 
 my %title = (
@@ -26,11 +27,13 @@ sub run_cgi {
     my ($class, $id, $kind) = @_;
     die "unknown lab application\n" unless exists $title{$kind};
     my $target = PETSGI::Target::IEC->new(id => $id);
+    my %suffix=(hello=>'HELLO',status=>'STATUS',diagnostics=>'PETSGIDIAG',
+        conference=>($id eq 'x16' ? 'PETSGI' : 'CONF'));
     return if browser_info(
         title => $title{$kind}, description => $description{$kind}, standalone_id => "$id-$kind",
         platform => 'meatloaf', machine => $target->name, target_id => $id,
         device => $id eq 'x16' ? 10 : 8,
-        ($id eq 'x16' && $kind eq 'hello' ? (shortcode => 'X16HELLO') : ()),
+        ($id =~ /\A(?:c64|c128|x16)\z/ ? (shortcode=>uc($id).$suffix{$kind}) : ()),
         diagnostics => $kind eq 'diagnostics',
     );
     PETSGI->run(
@@ -38,7 +41,9 @@ sub run_cgi {
             target => $target->id, base_path => $ENV{SCRIPT_NAME} || '',
             entrypoint => uc($kind).'.PRG', max_body => 64,
         ),
-        app => $class->new(target => $target, kind => $kind),
+        app => $class->new(target => $target, kind => $kind,
+            ($kind eq 'status' && $ENV{PETSGI_IEC_CACHE} ? (materializer =>
+                PETSGI::Materializer::File->new(root=>$ENV{PETSGI_IEC_CACHE},ttl=>120,max_entries=>1024)) : ())),
         body_limit => 64,
     );
 }
@@ -53,6 +58,20 @@ sub new {
         return _program($ctx, $kind);
     });
     if ($kind eq 'diagnostics') {
+        if ($self->target->id ne 'vic20') {
+            for my $size (255,256,257,512,1024,4096,8192,16384) {
+                $self->view(name=>"S$size.PRG",render=>sub {
+                    my ($ctx)=@_;
+                    return _size_probe($ctx,$size);
+                });
+            }
+        }
+        if ($self->target->id eq 'c128') {
+            $self->view(name=>'BENCH.PRG',render=>sub {_c128_bench()});
+            $self->view(name=>'REU.PRG',render=>sub {_c128_reu()});
+            $self->view(name=>'REUBENCH.PRG',render=>sub {_c128_reubench()});
+            $self->view(name=>'REUCACHE.PRG',render=>sub {_c128_reucache()});
+        }
         $self->action(name => 'PROBE.SEQ', type => 'SEQ',
             read => sub { "PETSGI-OK\r" },
             write => sub { }, # deliberately a sink; validation is in call
@@ -125,6 +144,238 @@ ENDBASIC
     return $p;
 }
 
+# Exact-size native program: verify every byte of the REM padding in RAM,
+# then proceed through its complete BASIC link chain to a final PASS.
+sub _size_probe {
+    my ($ctx,$size)=@_;
+    my $p=$ctx->target->id eq "c128" ? PETSGI::BASIC::Program->new(dialect=>"basic7") : $ctx->basic_program;
+    $p->clear_screen(10);
+    $p->print_line(20,"PETSGI $size BYTE TEST");
+    # C128 BASIC 7 BANK 0 selects physical RAM for PEEK (ROM otherwise
+    # overlays $4000+). Token FE 02 verified with stock VICE petcat -w70.
+    $p->line(25,'BANK 0') if $ctx->target->id eq 'c128';
+    $p->line(30,'GOTO 9000');
+    $p->line(9000,'S=0:FOR I=00000 TO 00000:S=S+PEEK(I):NEXT');
+    $p->line(9005,'BANK 15') if $ctx->target->id eq 'c128';
+    $p->line(9010,'IF S<>0000000 THEN PRINT "FAIL: CHECKSUM":END');
+    $p->print_line(9020,"PASS $size BYTES");
+    $p->print_line(9030,'POWERED BY PERL PETSGI');
+    $p->line(9040,'END');
+    my $n=100;my $remaining=$size-length($p->prg);
+    die "probe too small" if $remaining<6;
+    while ($remaining) {
+        my $chunk=$remaining>68?68:$remaining;
+        $chunk=$remaining-6 if $remaining>$chunk && $remaining-$chunk<6;
+        $p->line($n++,'REM'.('X' x ($chunk-6)));
+        $remaining-=$chunk;
+    }
+    my $bytes=$p->prg;my ($first,$last);
+    my $i=2;
+    while (my $next=unpack('v',substr($bytes,$i,2))) {
+        my $number=unpack('v',substr($bytes,$i+2,2));
+        $first=$i if $number==100;
+        $last=$i-1 if $number==9000;
+        $i=$next-$p->start+2;
+    }
+    my $sum=0;$sum+=$_ for unpack('C*',substr($bytes,$first,$last-$first+1));
+    for my $line (@{$p->lines}) {
+        $line->[1]=sprintf('S=0:FOR I=%05d TO %05d:S=S+PEEK(I):NEXT',$p->start+$first-2,$p->start+$last-2) if $line->[0]==9000;
+        $line->[1]=sprintf('IF S<>%07d THEN PRINT "FAIL: CHECKSUM":END',$sum) if $line->[0]==9010;
+    }
+    die "incorrect probe size" unless length($p->prg)==$size;
+    return $p;
+}
+# Native C128 performance and memory diagnostic. Never changes video
+# mode, and returns to SLOW before printing or performing I/O.
+sub _c128_bench {
+    my $p=PETSGI::BASIC::Program->new(dialect=>'basic7');
+    $p->lines(<<'ENDBASIC');
+    10 SLOW:TRAP 900:W=40:IF PEEK(215)=128 THEN W=80
+    20 WINDOW 0,0,W-1,24:SCNCLR
+    30 PRINT "PETSGI BASIC 7 BENCHMARK"
+    40 PRINT "DISPLAY";W;"COLUMNS"
+    50 PRINT "PROGRAM FREE";FRE(0)
+    60 BF=FRE(1):DIM A$(24)
+    70 FOR J=1 TO 24:A$(J)="PETSGI LOCAL CACHE ENTRY":NEXT
+    80 AF=FRE(1):PRINT "VARIABLE FREE BEFORE";BF
+    90 PRINT "VARIABLE FREE AFTER ";AF
+    100 PRINT "VARIABLE DELTA      ";BF-AF
+    110 PRINT "24 RECORDS, 240 SEARCHES"
+    115 GOSUB 600:PRINT "MID$ TICKS";DT;" HITS";H
+    120 GOSUB 500:PRINT "INSTR 1 MHZ TICKS";DT;" HITS";H
+    130 IF W=40 THEN PRINT "2 MHZ: 80 COL ONLY":GOTO 160
+    140 FAST:GOSUB 500:SLOW
+    150 PRINT "2 MHZ TICKS";DT;" HITS";H
+    160 PRINT "TICKS ARE BASIC TI UNITS."
+    170 PRINT "POWERED BY PERL PETSGI":END
+    500 T=TI:H=0
+    510 FOR I=1 TO 10:FOR J=1 TO 24
+    520 IF INSTR(A$(J),"CACHE")>0 THEN H=H+1
+    530 NEXT J,I:DT=TI-T
+    540 IF DT<0 THEN DT=DT+5184000
+    550 RETURN
+    600 T=TI:H=0
+    610 FOR I=1 TO 10:FOR J=1 TO 24
+    620 FOR K=1 TO LEN(A$(J))-4
+    630 IF MID$(A$(J),K,5)="CACHE" THEN H=H+1:K=LEN(A$(J))
+    640 NEXT K,J,I:DT=TI-T
+    650 IF DT<0 THEN DT=DT+5184000
+    660 RETURN
+    900 SLOW:PRINT "ERROR";ER;" AT";EL:PRINT ERR$(ER):END
+ENDBASIC
+    return $p;
+}
+
+# Read-only 1764/REU lab. FETCH into owned, unreachable REM payloads
+# in BASIC program RAM, not a guessed free-memory address. No STASH
+# or SWAP, no modification of expansion contents. Two distinct
+# sentinels distinguish a repeatable DMA read from no DMA transfer.
+sub _c128_reu {
+    my $p=PETSGI::BASIC::Program->new(dialect=>'basic7');
+    $p->lines(<<'ENDBASIC');
+    10 SLOW:TRAP 900:W=40:IF PEEK(215)=128 THEN W=80
+    20 WINDOW 0,0,W-1,24:SCNCLR
+    30 PRINT "PETSGI 1764 READ-ONLY PROBE"
+    40 PRINT "FETCH 16 BYTES FROM EACH BANK"
+    50 PRINT "NO REU CONTENTS ARE WRITTEN"
+    60 PRINT "Y TEST  ANY OTHER KEY QUIT"
+    70 GETKEY K$:IF K$<>"Y" THEN END
+    80 BANK 15:IF (PEEK(54534) AND 192)<>0 THEN PRINT "UNSUPPORTED DMA BANK":END
+    90 A=00000:B=00000
+    100 FOR RB=0 TO 3
+    110 BANK 0:FOR J=0 TO 15:POKE A+J,65:POKE B+J,66:NEXT
+    120 BANK 15:FETCH 16,A,0,RB:FETCH 16,B,0,RB
+    130 BANK 0:EQ=1:CS=0
+    140 FOR J=0 TO 15:X=PEEK(A+J):IF X<>PEEK(B+J) THEN EQ=0
+    150 CS=CS+X:POKE A+J,65:POKE B+J,66:NEXT
+    160 BANK 15:PRINT "BANK";RB;
+    170 IF EQ=1 THEN PRINT " READ OK SUM";CS:ELSE PRINT " NO REPEATABLE DMA"
+    180 NEXT
+    190 PRINT "NOT A CAPACITY OR WRITE TEST."
+    200 PRINT "POWERED BY PERL PETSGI":END
+    900 BANK 15:SLOW:PRINT "DMA ERROR";ER;" AT";EL:PRINT ERR$(ER):END
+    1000 REMAAAAAAAAAAAAAAAA
+    1010 REMBBBBBBBBBBBBBBBB
+ENDBASIC
+    # Replace fixed-width address literals after locating exact payload
+    # offsets. No program link or token may be overwritten by DMA.
+    my $prg=$p->prg;my $i=2;my %addr;
+    while (my $next=unpack('v',substr($prg,$i,2))) {
+        my $n=unpack('v',substr($prg,$i+2,2));
+        $addr{$n}=$p->start+$i+3 if $n==1000 || $n==1010;
+        $i=$next-$p->start+2;
+    }
+    my ($line)=grep {$_->[0]==90} @{$p->lines};
+    $line->[1]=sprintf('A=%05d:B=%05d',@addr{1000,1010});
+    die 'REU scratch layout changed' unless length($p->prg)==length($prg);
+    return $p;
+}
+# Keep both scratch buffers beyond BASIC's linked records in bank 0,
+# below the ROM overlay. Never FETCH into instructions, text or tokens.
+# Check the tail markers before allowing any DMA. Distinct initial bytes
+# distinguish no DMA (unchanged buffers) from a repeatable read.
+sub _fetch_program {
+    my ($p,$na,$nb)=@_;
+    my $raw=$p->prg;
+    my $base=$p->start+length($raw)-2+16;
+    die 'REU scratch above lower RAM' if $base+$na+$nb>=0x4000;
+    my ($line)=grep {$_->[0]==90} @{$p->lines};
+    $line->[1]=~s/A=00000/sprintf("A=%05d",$base)/e or die 'missing scratch address';
+    my $bytes=$p->prg;
+    die 'REU scratch moved' if length($bytes)!=length($raw);
+    return $bytes.("\0"x15)."\xb1".('A'x$na).('B'x$nb)."\xb2";
+}
+
+# Compare equal byte counts using the BASIC 7 FETCH path. This measures
+# loop and command overhead too, not the client renderer or network. A
+# private tail after BASIC's end marker holds the two transfer buffers.
+# The bytes never enter the BASIC link chain, a string, or executable code.
+sub _c128_reubench {
+    my $p=PETSGI::BASIC::Program->new(dialect=>'basic7');
+    $p->lines(<<'ENDBASIC');
+10 SLOW:TRAP 900:W=40:IF PEEK(215)=128 THEN W=80
+20 WINDOW 0,0,W-1,24:SCNCLR
+30 PRINT "PETSGI REU FETCH BENCHMARK"
+40 PRINT "DISPLAY";W;"COLUMNS - 1 MHZ"
+50 PRINT "READ ONLY: BANK 0 $C400-$CDFF"
+60 PRINT "Y TEST  ANY OTHER KEY QUIT"
+70 GETKEY K$:IF K$<>"Y" THEN PRINT "CANCELLED":END
+80 BANK 15:IF (PEEK(54534) AND 192)<>0 THEN PRINT "UNSUPPORTED DMA BANK":END
+90 A=00000:B=A+2560:C=50176:N=32
+100 BANK 0:IF PEEK(A-1)<>177 OR PEEK(B+16)<>178 THEN BANK 15:PRINT "RELOAD ORIGINAL PRG":END
+110 FOR J=0 TO 15:POKE A+J,65:POKE B+J,66:NEXT
+120 BANK 15:FETCH 16,A,C,0:FETCH 16,B,C,0
+130 BANK 0:FOR J=0 TO 15:IF PEEK(A+J)<>PEEK(B+J) THEN PRINT "NO REPEATABLE DMA":GOTO 700
+140 NEXT:BANK 15
+150 PRINT N;"PASSES OF 2560 BYTES EACH"
+160 PRINT "MEASURING BASIC FETCH..."
+170 T=TI:FOR I=1 TO N
+180 FOR J=0 TO 2304 STEP 192:FETCH 192,A+J,C+J,0:NEXT
+190 FETCH 64,A+2496,C+2496,0
+200 NEXT:SM=TI-T:IF SM<0 THEN SM=SM+5184000
+210 T=TI:FOR I=1 TO N:FETCH 2560,A,C,0:NEXT
+220 BU=TI-T:IF BU<0 THEN BU=BU+5184000
+230 PRINT "13 X 192 + 64 TICKS";SM
+240 PRINT "1 X 2560      TICKS";BU
+250 PRINT "INCLUDES BASIC LOOP AND SETUP"
+260 PRINT "NO SCREEN OR NETWORK TIMING"
+270 PRINT "POWERED BY PERL PETSGI"
+700 PRINT "CLEARING TEMPORARY RAM..."
+710 BANK 0:FOR J=A TO B+15:POKE J,0:NEXT:BANK 15:END
+900 BANK 15:SLOW:PRINT "DMA ERROR";ER;" AT";EL:END
+ENDBASIC
+    return _fetch_program($p,2560,16);
+}
+
+# Read-only inspection of the optional cache lease. Only checks headers,
+# never prints session identifiers or cached user data.
+sub _c128_reucache {
+    my $p=PETSGI::BASIC::Program->new(dialect=>'basic7');
+    $p->lines(<<'ENDBASIC');
+10 SLOW:TRAP 900:W=40:IF PEEK(215)=128 THEN W=80
+20 WINDOW 0,0,W-1,24:SCNCLR
+30 PRINT "PETSGI REU CACHE INSPECTOR"
+40 PRINT "BANK 0 $C000-$FFFF: READ ONLY"
+50 PRINT "CHECKS 7 HEADERS, NOT WHOLE PAGES"
+60 PRINT "Y TEST  ANY OTHER KEY QUIT"
+70 GETKEY K$:IF K$<>"Y" THEN END
+80 BANK 15:IF (PEEK(54534) AND 192)<>0 THEN PRINT "UNSUPPORTED DMA BANK":END
+90 A=00000:B=A+192:TT=TI:OC=0
+95 BANK 0:IF PEEK(A-1)<>177 OR PEEK(B+192)<>178 THEN BANK 15:PRINT "RELOAD ORIGINAL PRG":END
+100 FOR SL=0 TO 6:CB=49152:IF SL>0 THEN CB=50176+2560*(SL-1)
+110 LN=56:IF SL=0 THEN LN=192
+115 BANK 0:POKE A,65:POKE B,66
+120 BANK 15:FETCH LN,A,CB,0:FETCH LN,B,CB,0
+130 BANK 0:EQ=1:CS=0:CY=1
+140 FOR J=0 TO LN-1:X=PEEK(A+J):IF X<>PEEK(B+J) THEN EQ=0
+150 IF J<LN-2 THEN CS=CS+X
+160 IF SL=0 OR J<10 OR J>53 THEN 180
+170 IF X<48 OR (X>57 AND X<65) OR (X>70 AND X<97) OR X>102 THEN CY=0
+180 NEXT
+190 IF CS<>PEEK(A+LN-2)+256*PEEK(A+LN-1) THEN CY=0
+200 IF PEEK(A)<>80 OR PEEK(A+2)<>48 OR PEEK(A+3)<>55 THEN CY=0
+210 X=PEEK(A+1):IF SL=0 THEN 270
+220 PN=PEEK(A+4)+256*PEEK(A+5):PG=PEEK(A+6)+256*PEEK(A+7)
+230 CT=PEEK(A+8):PP=PEEK(A+9)
+240 IF X<>83 OR PN<1 OR PN>PG OR PG>999 OR CT<1 OR CT>PP THEN CY=0
+250 IF (PP<>8 AND PP<>12) OR PN-6*INT((PN-1)/6)<>SL THEN CY=0
+260 GOTO 280
+270 IF X<>72 AND X<>88 THEN CY=0
+280 FOR J=0 TO LN-1:POKE A+J,65:POKE B+J,66:NEXT:BANK 15
+290 PRINT "HEADER";SL;
+300 IF EQ=0 THEN PRINT " NO REPEATABLE DMA":GOTO 340
+310 IF CY=0 THEN PRINT " EMPTY/INVALID":GOTO 340
+320 IF SL=0 THEN PRINT " HANDOFF FORMAT OK":GOTO 340
+330 PRINT " SLOT FORMAT OK":OC=OC+1
+340 NEXT:HT=TI-TT:IF HT<0 THEN HT=HT+5184000
+350 PRINT "VALID SLOT HEADERS";OC;"OF 6"
+360 PRINT "INSPECTION TICKS";HT
+370 PRINT "NOT A WRITE OR CAPACITY TEST."
+380 PRINT "POWERED BY PERL PETSGI":END
+900 BANK 15:SLOW:PRINT "DMA ERROR";ER;" AT";EL:PRINT ERR$(ER):END
+ENDBASIC
+    return _fetch_program($p,192,192);
+}
 sub _screen {
     my ($p, $start, $width, @lines) = @_;
     $p->clear_screen($start);

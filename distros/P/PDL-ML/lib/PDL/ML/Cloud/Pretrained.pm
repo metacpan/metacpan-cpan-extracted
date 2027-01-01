@@ -7,7 +7,7 @@ use parent qw(PDL::ML::Cloud::GCP);
 use Carp qw(croak);
 use MIME::Base64 ();
 
-our $VERSION = '0.008';
+our $VERSION = '0.009';
 
 my $BCP47_RE = qr/\A[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*\z/;
 

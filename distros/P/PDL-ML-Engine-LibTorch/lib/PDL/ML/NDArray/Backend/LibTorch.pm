@@ -8,7 +8,7 @@ use PDL::Lite;
 use PDL::ML::Engine::LibTorch ();
 use PDL::ML::Engine::LibTorch::Tensor ();
 
-our $VERSION = '0.018';
+our $VERSION = '0.019';
 
 my %NON_PDL_FLOAT_DTYPE = (
     f16      => 1,

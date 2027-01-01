@@ -1,31 +1,25 @@
 /*
- * @(#)$Id: dbdimp.ec,v 2018.1 2018/05/11 08:21:12 jleffler Exp $
+ * vim: set ts=4 sw=4 et:
  *
- * @(#)$Product: Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31) $
- * @(#)Implementation details
+ * File:        dbdattr.ec
+ * Description: DBD::Informix - main Implementation details
  *
- * Copyright 1994-95 Tim Bunce
- * Copyright 1995-96 Alligator Descartes
- * Copyright 1994    Bill Hailes
- * Copyright 1996    Terry Nightingale
- * Copyright 1996-99 Jonathan Leffler
- * Copyright 1999    Bill Rothanburg <brothanb@fll-ro.dhl.com>
- * Copyright 2000-01 Informix Software Inc
- * Copyright 2000    Paul Palacios, C-Group Inc
- * Copyright 2001-03 IBM
- * Copyright 2002    Bryan Castillo <Bryan_Castillo@eFunds.com>
- * Copyright 2003-18 Jonathan Leffler
+ * Copyright 1994-1995 Tim Bunce
+ * Copyright 1995-1996 Alligator Descartes
+ * Copyright 1994      Bill Hailes
+ * Copyright 1996      Terry Nightingale
+ * Copyright 1996-1999 Jonathan Leffler
+ * Copyright 1999      Bill Rothanburg <brothanb@fll-ro.dhl.com>
+ * Copyright 2000-2001 Informix Software Inc
+ * Copyright 2000      Paul Palacios, C-Group Inc
+ * Copyright 2001-2003 IBM
+ * Copyright 2002      Bryan Castillo <Bryan_Castillo@eFunds.com>
+ * Copyright 2003-2019 Jonathan Leffler
+ * Copyright 2026      HCL Technologies Ltd.  All rights reserved.
  *
  * You may distribute under the terms of either the GNU General Public
  * License or the Artistic License, as specified in the Perl README file.
  */
-
-/*TABSTOP=4*/
-
-#ifndef lint
-/* Prevent over-aggressive optimizers from eliminating ID string */
-const char jlss_id_dbdimp_ec[] = "@(#)$Id: dbdimp.ec,v 2018.1 2018/05/11 08:21:12 jleffler Exp $";
-#endif /* lint */
 
 #include <float.h>
 #include <stdio.h>
@@ -119,7 +113,6 @@ void
     ** removed.  The esqlc_vN.ec code is used with no Perl whatsoever,
     ** so no imp_xxh is available.
     ** The calling code could pass the dbi_trace_level to those functions:
-    **       dbd_ix_opendatabase(), dbd_ix_closedatabase(),
     **       dbd_ix_connect(), dbd_ix_disconnect(), dbd_ix_setconnection()
     */
     if (DBIS->debug >= n)
@@ -252,7 +245,8 @@ dbd_ix_fmterror(ErrNum rc, char *msgbuf, size_t msgsiz)
         if (rgetmsg(sqlca.sqlerrd[1], errbuf, sizeof(errbuf)) != 0)
             strcpy(errbuf, "<<Failed to locate ISAM error message>>");
         snprintf(fmtbuf, sizeof(fmtbuf), errbuf, sqlca.sqlerrm);
-        isamlen = snprintf(isambuf, sizeof(isambuf), "ISAM: %ld: %s", (long)sqlca.sqlerrd[1], fmtbuf);
+        isamlen = snprintf(isambuf, sizeof(isambuf), "ISAM: %" PRId_sqlerrd
+                           ": %s", sqlca.sqlerrd[1], fmtbuf);
     }
     else
         isambuf[0] = '\0';
@@ -367,11 +361,11 @@ new_connection(imp_dbh_t *imp_dbh)
 }
 
 /* Get the server version number from DBINFO */
-static int dbd_ix_dbinfo_version(void)
+static int dbd_ix_dbinfo_version(Boolean is_modeansi)
 {
     EXEC SQL BEGIN DECLARE SECTION;
-    string maj_ver[SQL_USERLEN1];
-    string min_ver[SQL_USERLEN1];
+    int maj_ver;
+    int min_ver;
     EXEC SQL END DECLARE SECTION;
     int vernum = 0;
     Sqlca local = sqlca;
@@ -389,25 +383,15 @@ static int dbd_ix_dbinfo_version(void)
         {
             EXEC SQL FETCH c_dbinfo_version INTO :maj_ver, :min_ver;
             if (sqlca.sqlcode == 0)
-            {
-                /* Convert "11" and "10" to "1110". */
-                if (strlen(maj_ver) > 3 || strlen(min_ver) > 3)
-                {
-                    /* We've got problems! */
-                    dbd_ix_debug(0, "Bad Informix server version information <<%s>><<%s>>\n", maj_ver, min_ver);
-                    strcpy(maj_ver, "0");
-                }
-                else
-                {
-                    strcat(maj_ver, min_ver);
-                }
-                vernum = strtol(maj_ver, (char **)0, 10);
-            }
+                vernum = maj_ver * 100 + min_ver;
             EXEC SQL CLOSE c_dbinfo_version;
         }
         EXEC SQL FREE c_dbinfo_version;
-        /* In case we are in a MODE ANSI database */
-        EXEC SQL ROLLBACK WORK;
+        if (is_modeansi)
+        {
+            /* If we are in a MODE ANSI database */
+            EXEC SQL ROLLBACK WORK;
+        }
     }
     sqlca = local;
     return vernum;
@@ -415,7 +399,7 @@ static int dbd_ix_dbinfo_version(void)
 
 /* Get the server version number from systables.owner for tabname ' VERSION' */
 /* This gets confusing - IDS 11.10.xC1 identifies itself as 9.51C1 */
-static int dbd_ix_systab_version(void)
+static int dbd_ix_systab_version(Boolean is_modeansi)
 {
     EXEC SQL BEGIN DECLARE SECTION;
     string verstr[SQL_USERLEN1];
@@ -443,19 +427,22 @@ static int dbd_ix_systab_version(void)
             EXEC SQL CLOSE c_systab_version;
         }
         EXEC SQL FREE c_systab_version;
-        /* In case we are in a MODE ANSI database */
-        EXEC SQL ROLLBACK WORK;
+        if (is_modeansi)
+        {
+            /* If we are in a MODE ANSI database */
+            EXEC SQL ROLLBACK WORK;
+        }
     }
     sqlca = local;
     return vernum;
 }
 
 /* Get the server version number 930 => 9.30 */
-static int dbd_ix_serverversion(void)
+static int dbd_ix_serverversion(Boolean is_modeansi)
 {
     int vernum;
-    if ((vernum = dbd_ix_dbinfo_version()) <= 0)
-        vernum = dbd_ix_systab_version();
+    if ((vernum = dbd_ix_dbinfo_version(is_modeansi)) <= 0)
+        vernum = dbd_ix_systab_version(is_modeansi);
     return(vernum);
 }
 
@@ -472,7 +459,7 @@ dbd_ix_setdbtype(imp_dbh_t *imp_dbh)
     /* In general, OnLine 4.00 and later has blobs */
     imp_dbh->has_blobs = imp_dbh->is_onlinedb;
 
-    imp_dbh->srvr_vrsn = dbd_ix_serverversion();
+    imp_dbh->srvr_vrsn = dbd_ix_serverversion(imp_dbh->is_modeansi);
     if (imp_dbh->srvr_vrsn >= 800 && imp_dbh->srvr_vrsn < 830)
     {
         /* XPS 8.0x, 8.1x and 8.2x do not support stored procedures or blobs */
@@ -1818,8 +1805,7 @@ count_descriptors(char *stmt)
     if (sqlca.sqlcode >= 0)
     {
         n = u->sqld;
-#if defined(PERL_OBJECT) && \
-    (ESQLC_EFFVERSION >= 720 || (ESQLC_EFFVERSION >= 501 && ESQLC_EFFVERSION < 600))
+#if defined(PERL_OBJECT)
         /**
         ** JL 2000-02-29:
         ** Using SqlFreeMem() is the recommended fix for PTS Bug B83831
@@ -1841,7 +1827,7 @@ count_descriptors(char *stmt)
         SqlFreeMem(u, SQLDA_FREE);
 #else
         free(u);
-#endif /* PERL_OBJECT && ESQLC_EFFVERSION */
+#endif /* PERL_OBJECT */
     }
     dbd_ix_debug(1, "\t---- number of described fields %ld\n", (long)n);
     return(n);
@@ -2092,38 +2078,6 @@ dbd_ix_st_destroy(SV *sth, imp_sth_t *imp_sth)
     dbd_ix_exit(function);
 }
 
-/* Convert DECIMAL to convenient string */
-/* Patches problems with Informix conversion routines in pre-7.10 versions */
-/* Don't forget that decimals are stored in a base-100 notation */
-#if ESQLC_EFFVERSION < 710
-static char *
-decgen(dec_t *val, int collen)
-{
-    static char buffer[170];
-    char *str;
-    int dp = PRECDEC(collen);   /* Decimal places */
-    int sf = PRECTOT(collen);   /* Significant digits */
-
-    if (dp == 0xFF)
-    {
-        /* Floating point decimal */
-        dec_sci(val, sf, 0, buffer, sizeof(buffer));
-    }
-    else
-    {
-        /* Fixed point decimal */
-        dec_fix(val, dp, 0, buffer, sizeof(buffer));
-    }
-    str = buffer;
-    while (*str == ' ')
-        str++;
-    /* Chop trailing blanks */
-    str[byleng(str, strlen(str))] = '\0';
-    return str;
-}
-
-#else
-
 static char *
 decgen(dec_t *val, int collen)
 {
@@ -2141,8 +2095,6 @@ decgen(dec_t *val, int collen)
     str[byleng(str, strlen(str))] = '\0';
     return str;
 }
-
-#endif /* ESQLC_EFFVERSION */
 
 /*
 ** Fetch a single row of data.
@@ -3080,5 +3032,3 @@ dbd_ix_st_blob_read(SV *sth, imp_sth_t *imp_sth, int field, long offset,
     croak("%s - dbd_ix_st_blob_read() not implemented\n", dbd_ix_module());
     return -1;
 }
-
-/* -------------- End of $RCSfile: dbdimp.ec,v $ -------------- */

@@ -2,7 +2,7 @@ package DBIx::QuickORM::LookupTable::Identity;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak confess/;
 use Scalar::Util qw/weaken/;
@@ -10,11 +10,15 @@ use Role::Tiny::With;
 
 use DBIx::QuickORM::RowState();
 
+# A table's freed rows are first looked for once it has this many entries.
+use constant SWEEP_MIN => 1000;
+
 use parent 'DBIx::QuickORM::LookupTable';
 use Object::HashBase qw{
     <stack
-    +marks
+    +cleared
     +lookup_overridden
+    +sweep_at
 };
 
 =pod
@@ -81,43 +85,41 @@ The lookup table keeps one entry for each table and primary key. After a read or
 
 =item 2.
 
-The lookup table holds a stack of levels. The bottom level is the outside level, and each open transaction or savepoint adds a level. Writes go to the top level.
+Outside a transaction, entries are held weakly unless C<retain> is set.
 
 =item 3.
 
-Inside a transaction, C<lookup()> does not return entries from the outside level, so row data read before the transaction is not canonical inside it.
+For a typed key field, the entry is keyed by C<canonical_key_value()> on the field's type, so every form of one value finds the same entry.
 
 =item 4.
 
-When a savepoint commits, its level merges into its parent. When it rolls back, its level is discarded.
-
-=item 5.
-
-When the root transaction commits, its level merges into the outside level. When it rolls back, its level is discarded.
-
-=item 6.
-
-Inside a transaction, a key is removed from the outside level at once when its row is written, when C<forget()> is called for it, or when a read replaces its entry.
-
-=item 7.
-
-Outside a transaction, entries are held weakly unless C<retain> is set.
-
-=item 8.
-
-For a typed key field, the entry is keyed by C<canonical_key_value()> on the field's type, so every form of one value finds the same entry.
-
-=item 9.
-
 The lookup table croaks if the table has no primary key, if a key field is missing or undef, or if an untyped key field holds a reference.
 
-=item 10.
+=item 5.
 
 With C<debug> on, the lookup table records which call made a hash stop being canonical (see C<canon_status()>).
 
 =back
 
 For more details see L<DBIx::QuickORM::Manual::Caching>.
+
+=head1 LEVELS
+
+The lookup table holds a stack of levels. The bottom level is the outside
+level, and each open transaction or savepoint adds a level. Writes go to the
+top level.
+
+=over 4
+
+=item * Inside a transaction, C<lookup()> does not return entries from the outside level, so row data read before the transaction is not canonical inside it.
+
+=item * When a savepoint commits, its level merges into its parent. When the root transaction commits, its level merges into the outside level.
+
+=item * When a savepoint or the root transaction rolls back, its level is discarded.
+
+=item * Inside a transaction, a key is removed from the outside level at once when its row is written or C<forget()> is called for it. A read that replaces its entry removes it too.
+
+=back
 
 =head1 ATTRIBUTES AND METHODS
 
@@ -137,7 +139,7 @@ B<NOTES:>
 
 =item 1.
 
-Each level is C<< {$table => {$key => \%row_data}} >>. The first level is the outside level, and the last is the top.
+Each level is C<< {$table => {$key => \%row_data}} >>. The first level is the outside level, and the last is the top. An undef value stands for a row that was freed, or that was cleared in that level.
 
 =back
 
@@ -148,10 +150,10 @@ Each level is C<< {$table => {$key => \%row_data}} >>. The first level is the ou
 sub init {
     my $self = shift;
     $self->SUPER::init();
-    $self->{+STACK} = [{}];
-    $self->{+MARKS} = [undef];
+    $self->{+STACK}   = [{}];
+    $self->{+CLEARED} = [{}];    # per level, the tables that were cleared in it. The outside level has nothing below to hide
 
-    # Decided once, so the fast find pays a hash read instead of a can() call.
+    # Checked once here, so that the fast path of find() reads a hash entry instead of calling can().
     $self->{+LOOKUP_OVERRIDDEN} = $self->can('lookup') != \&lookup;
 }
 
@@ -214,7 +216,7 @@ sub lookup_value {
     my ($self, $table, $field, $value) = @_;
     return $self->lookup($table, {$field => $value}) if $self->{+LOOKUP_OVERRIDDEN};
     return $self->_find($table, "$value")            if @{$self->{+STACK}} > 1;
-    return $self->_get(0, $table, "$value");
+    return $self->_outside($table, "$value");
 }
 
 =pod
@@ -246,8 +248,8 @@ Croaks when a transaction is already open.
 sub begin_root {
     my $self = shift;
     croak "A transaction is already open" if $self->_in_txn;
-    push @{$self->{+STACK}} => {};
-    push @{$self->{+MARKS}} => undef;
+    push @{$self->{+STACK}}   => {};
+    push @{$self->{+CLEARED}} => {};
 }
 
 =pod
@@ -283,8 +285,8 @@ Croaks when no transaction is open.
 sub push_level {
     my $self = shift;
     croak "No transaction is open" unless $self->_in_txn;
-    push @{$self->{+STACK}} => {};
-    push @{$self->{+MARKS}} => undef;
+    push @{$self->{+STACK}}   => {};
+    push @{$self->{+CLEARED}} => {};
 }
 
 =pod
@@ -326,19 +328,25 @@ Croaks when no transaction is open.
 sub commit_level {
     my $self  = shift;
     my $stack = $self->{+STACK};
-    croak "No transaction is open" unless $self->_in_txn;
-    my $child = pop @$stack;
-    my $mark  = pop @{$self->{+MARKS}};
-    return $self->_merge($child, $mark) if @$stack > 1;
+    croak "No transaction is open" unless @$stack > 1;
+    my $level   = pop @$stack;
+    my $cleared = pop @{$self->{+CLEARED}};
+    my $parent  = $stack->[-1];
+    my $outside = @$stack == 1;
 
-    my $outside = $stack->[0];
-    $self->_apply_marks($outside, $mark) if $mark;
-    for my $table (keys %$child) {
-        my $rows = $outside->{$table} //= {};
-        for my $key (keys %{$child->{$table}}) {
-            $rows->{$key} = $child->{$table}->{$key};
-            weaken($rows->{$key}) unless $self->{+RETAIN};
+    for my $table (keys %$cleared) {
+        delete $parent->{$table};
+        $self->{+CLEARED}->[-1]->{$table} = 1 unless $outside;
+    }
+    for my $table (keys %$level) {
+        my $from = $level->{$table};
+        my $rows = $parent->{$table} //= {};
+        @$rows{keys %$from} = values %$from;
+        next unless $outside;
+        unless ($self->{+RETAIN}) {
+            weaken($_) for grep { $_ } @$rows{keys %$from};    # the slice and grep alias the entries
         }
+        $self->_sweep($table, $rows, scalar grep { $_ } values %$from) if keys(%$rows) > ($self->{+SWEEP_AT}->{$table} // SWEEP_MIN);
     }
     return;
 }
@@ -375,7 +383,7 @@ sub rollback_level {
     my $self = shift;
     croak "No transaction is open" unless $self->_in_txn;
     pop @{$self->{+STACK}};
-    pop @{$self->{+MARKS}};
+    pop @{$self->{+CLEARED}};
     return;
 }
 
@@ -474,29 +482,12 @@ $table - Required: The table name.
     $lookup->clear('users');
     my $cleared = $lookup->canon_status(users => $two);    # {cause => 'not_cached'}
 
-B<What each cause means:>
+L<DBIx::QuickORM/canon_status> lists the causes.
 
-=over 4
-
-=item * C<deleted> - The row was deleted, or a read found that it no longer exists.
-
-=item * C<key_lost> - The primary key is unknown. You set the key with C<sql()> and the database could not return it, an insert stored the key as C<NULL>, or an insert reported no row. After an insert that reported no row, the row may or may not be in the database.
-
-=item * C<not_in_db> - C<vivify()> built the hash, or its insert rolled back.
-
-=item * C<rolled_back> - The hash was read or written in a transaction or savepoint that rolled back, or whose outcome is unknown.
-
-=item * C<txn> - The hash is the entry from before the open transaction began.
-
-=item * C<replaced> - Another hash became the entry for its key, through a read of changed data or of fewer fields, a write, or a key change.
-
-=item * C<cache_cleared> - The hash's key was cleared by itself, not with its whole table.
-
-=item * C<not_cached> - The hash is not in the cache. It was read without the cache, or its table was cleared.
-
-=back
-
-With debug enabled, the hashref also reports the problematic call when it is known. The C<by> key holds it for C<deleted>, C<key_lost>, C<replaced> and C<cache_cleared>, and the C<last_clear> key holds it for C<not_cached>.
+With C<debug> on, the hashref also holds the call that made the hash stop
+being canonical, when that call is known. The C<by> key holds it for
+C<deleted>, C<key_lost>, C<replaced>, and C<cache_cleared>. The C<last_clear>
+key holds it for C<not_cached>.
 
 B<NOTES:>
 
@@ -508,7 +499,7 @@ The C<by> and C<last_clear> keys each hold the first four elements of C<caller(0
 
 =item 2.
 
-Without C<debug>, a copy that was never canonical also gets the C<replaced> cause.
+Without C<debug>, a hash that was never canonical also gets the C<replaced> cause while another hash is the entry for its key.
 
 =item 3.
 
@@ -530,9 +521,9 @@ sub canon_status {
     my $key   = $self->_key($table, $data);
     my $canon = $self->_find($table, $key);
     return undef            if $canon         && $canon == $data;
-    return {cause => 'txn'} if $self->_in_txn && ($self->_get(0, $table, $key) // 0) == $data;
+    return {cause => 'txn'} if $self->_in_txn && ($self->_outside($table, $key) // 0) == $data;
 
-    # no note without debug, but another hash holds the key
+    # Only debug mode records what replaced a hash. Without it, the cause is 'replaced' when another hash holds the key.
     return {cause => 'replaced'} if $canon && !$self->{+DEBUG};
     if (my $note = $self->{+DEBUG} && $self->{+DEBUG}->decanon($data)) {
         return {cause => $note->[0], $note->[1] ? (by => $note->[1]) : ()};
@@ -653,8 +644,9 @@ sub ingest {
     my $key = $self->_key($table, $data);
 
     my $canon = $self->_find($table, $key);
-    # a read inside a transaction may agree with the outside entry
-    $canon //= $self->_get(0, $table, $key) if @{$self->{+STACK}} > 1;
+    # The row may be in the cache from before the transaction. If this read has the same values, that hash stays
+    # canonical.
+    $canon //= $self->_outside($table, $key) if @{$self->{+STACK}} > 1;
     return $self->_store($table, $data, $key) unless $canon;
 
     # The held hash is the same row whichever level it came from, so a replacement keeps the mark that the row
@@ -702,11 +694,7 @@ B<NOTES:>
 
 =item 1.
 
-For a table keyed by one untyped field, outside a transaction, C<ingest_many()> compares fields inline, which is faster.
-
-=item 2.
-
-If a subclass overrides C<ingest()>, C<merge_or_replace()>, or C<differ()>, C<ingest_many()> calls C<ingest()> for each row instead.
+If a subclass overrides C<ingest()>, C<merge_or_replace()>, or C<differ()>, C<ingest_many()> calls C<ingest()> for each row, which is slower.
 
 =back
 
@@ -721,13 +709,15 @@ sub ingest_many {
     return []                                         unless @$rows;
     return [map { $self->ingest($table, $_) } @$rows] unless @{$self->{+STACK}} == 1 && $self->can('ingest') == \&ingest && $self->can('merge_or_replace') == \&merge_or_replace && $self->can('differ') == \&differ;
 
-    # pk() croaks for a table not in the map.
-    my $map = $self->{+DB_MAP};
-    my $t   = $map->table_ref($table) || $map->pk($table);
-    my $pk  = $t->{pk};
-    return [map { $self->ingest($table, $_) } @$rows] unless $pk && @$pk == 1 && !$t->{pk_types};
+    # For a table that is not in the map, _table() croaks and says why.
+    my $t  = $self->{+DB_MAP}->table_ref($table) || $self->{+CONNECTION}->_table($table);
+    my $pk = $t->{pk};
+    return [map { $self->ingest($table, $_) } @$rows] unless $pk && @$pk == 1;
 
     my $field  = $pk->[0];
+    my $record = $t->{fields}->{$field};
+    my $type   = $t->{pk_types} && $t->{pk_types}->[0];
+    my $conn   = $self->{+CONNECTION};
     my $retain = $self->{+RETAIN};
     my $stack  = $self->{+STACK};
 
@@ -737,12 +727,14 @@ sub ingest_many {
     # the levels.
     my $entries = $stack->[0]->{$table};
     my @out;
+    local $_;    # a type's code may assign to it
     ROW: for my $i (0 .. $#$rows) {
         # A copy of the element, not of the hash: reading the key of an undef row would otherwise autovivify a
         # hash into the caller's array.
         my $data = $rows->[$i];
         my $v    = $data->{$field} // confess "The primary key field '$field' of the table '$table' is missing or undefined";
-        confess "The primary key field '$field' of the table '$table' has no type, so its value cannot be a reference" if ref $v;
+        if    ($type)  { $v = $type->canonical_key_value($v, $record, $conn) }
+        elsif (ref $v) { confess "The primary key field '$field' of the table '$table' has no type, so its value cannot be a reference" }
         my $canon = $entries && $entries->{$v};
 
         unless ($canon) {
@@ -786,6 +778,7 @@ sub ingest_many {
         }
         $entries = $stack->[0]->{$table};
     }
+    $self->_sweep($table, $entries, scalar @$rows) if $entries && keys(%$entries) > ($self->{+SWEEP_AT}->{$table} // SWEEP_MIN);
 
     return \@out;
 }
@@ -923,7 +916,7 @@ sub store {
     my $self = shift;
     my ($table, $data) = @_;
     my $key = $self->_key($table, $data);
-    # the entry it replaces is only needed for the note
+    # Only debug mode needs the entry that this row replaces, to record what replaced it.
     return $self->_store($table, $data, $key, $self->{+DEBUG} ? $self->_find($table, $key) : undef);
 }
 
@@ -994,25 +987,14 @@ When given a key with C<debug> on, C<clear()> notes the hash that was canonical 
 sub clear {
     my $self = shift;
     my ($table, $pk) = @_;
-    my $stack = $self->{+STACK};
-    my $top   = $stack->[-1];
+    return $self->_clear_key($table, $self->_key($table, $pk), 'cache_cleared') if @_ > 1;
 
-    # Inside a transaction a mark hides the cleared entries from the levels below, and a root commit applies the
-    # clear to the outside level.
-    my $mark = @$stack > 1 ? ($self->{+MARKS}->[-1] //= {}) : undef;
-    if (!defined $table) {
-        $stack->[-1] = {};
-        $mark->{all} = 1 if $mark;
-        $self->{+DEBUG}->note_clear if $self->{+DEBUG};
+    my $stack = $self->{+STACK};
+    for my $name (defined($table) ? $table : map { keys %$_ } @$stack) {
+        delete $stack->[-1]->{$name};
+        $self->{+CLEARED}->[-1]->{$name} = 1 if @$stack > 1;    # hides the table's entries in the levels below
     }
-    elsif (@_ < 2) {
-        delete $top->{$table};
-        $mark->{tables}->{$table} = 1       if $mark;
-        $self->{+DEBUG}->note_clear($table) if $self->{+DEBUG};
-    }
-    else {
-        $self->_clear_key($table, $self->_key($table, $pk), 'cache_cleared');
-    }
+    $self->{+DEBUG}->note_clear($table) if $self->{+DEBUG};
     return;
 }
 
@@ -1089,8 +1071,9 @@ sub update_entry {
 
     my $old_key = $self->_key($table, $old_pk);
 
-    # A mark that the row was inserted in the open transaction also carries over from the canonical copy when the
-    # row data is another hash (a bare one, say). Marks exist only inside a transaction, so only then is it looked up.
+    # The open transaction may have marked the row as inserted. When $old_data is not the canonical hash, such as a bare
+    # one, the mark is on the canonical hash and must carry over from there. Marks exist only inside a transaction, so
+    # outside one the canonical hash is not looked up.
     my $canon = @{$self->{+STACK}} > 1 ? $self->_find($table, $old_key) : undef;
 
     my ($key, $err);
@@ -1102,13 +1085,12 @@ sub update_entry {
     # When the key changed, or no key can be built from the new data (the write set a key field to NULL, say), the
     # old entry is dropped.
     unless (defined($key) && $key eq $old_key) {
-        $self->_clear_key($table, $old_key, 'replaced');
-        $self->_touch($table, $old_key, 'replaced');
+        $self->_forget_key($table, $old_key, 'replaced');
         die $err unless defined $key;
     }
     $self->{+ROW_STATES}->carry_inserted($canon, $data) if $canon && $canon != $old_data;
 
-    # The entry being replaced is only needed for the note.
+    # Only debug mode needs the entry that this row replaces, to record what replaced it.
     return $self->_store($table, $data, $key, $self->{+DEBUG} ? $self->_find($table, $key) : undef);
 }
 
@@ -1176,16 +1158,12 @@ When the root transaction commits, the entries in its level are merged into the 
 
 sub forget {
     my $self = shift;
-    my ($table, @pk) = @_;
-    unless (@pk) {
-        $self->clear(@_);
-        $self->_touch(@_);
-        return;
-    }
+    my ($table, $pk) = @_;
+    return $self->_forget_key($table, $self->_key($table, $pk), 'cache_cleared') if @_ > 1;
 
-    my $key = $self->_key($table, $pk[0]);
-    $self->_clear_key($table, $key, 'cache_cleared');
-    $self->_touch($table, $key, 'cache_cleared');
+    $self->clear(@_);
+    my $outside = $self->{+STACK}->[0];
+    delete @$outside{defined($table) ? $table : keys %$outside};
     return;
 }
 
@@ -1247,7 +1225,7 @@ sub gone {
 
     # Inside a transaction, lookup() never reads the outside level, so the row's hash in the outside level is fetched
     # directly before forget() drops it.
-    my $outside = $self->_in_txn ? $self->_get(0, $table, $self->_key($table, $key)) : undef;
+    my $outside = $self->_in_txn ? $self->_outside($table, $self->_key($table, $key)) : undef;
 
     $self->forget($table, $key);
     $self->{+ROW_STATES}->mark_deleted(grep { $_ } $canon, $outside);
@@ -1329,21 +1307,32 @@ With C<debug> on, the lookup table records this as a clear of everything.
 sub clear_txn_levels {
     my $self  = shift;
     my $stack = $self->{+STACK};
-    $_ = {}    for @$stack[1 .. $#$stack];
-    $_ = undef for @{$self->{+MARKS}}[1 .. $#$stack];
+    $_ = {} for @$stack[1 .. $#$stack], @{$self->{+CLEARED}}[1 .. $#$stack];
     $self->{+DEBUG}->note_clear if $self->{+DEBUG};
     return;
 }
 
 sub _in_txn { @{$_[0]->{+STACK}} > 1 ? 1 : 0 }
 
+# Inside a transaction the key stays as an undef entry, which hides its entries in the levels below.
 sub _clear_key {
     my $self = shift;
     my ($table, $key, $cause) = @_;
     my $stack = $self->{+STACK};
-    $self->_decanon($cause, $self->_find($table, $key)) if $self->{+DEBUG};
-    delete $stack->[-1]->{$table}->{$key};
-    $self->{+MARKS}->[-1]->{keys}->{$table}->{$key} = 1 if @$stack > 1;
+    $self->{+DEBUG}->note_decanon($cause, $self->_find($table, $key)) if $self->{+DEBUG};
+    if (@$stack > 1) { $stack->[-1]->{$table}->{$key} = undef }
+    else             { delete $stack->[0]->{$table}->{$key} }
+    return;
+}
+
+# Clears a key from the top level and from the outside level.
+sub _forget_key {
+    my $self = shift;
+    my ($table, $key, $cause) = @_;
+    $self->_clear_key($table, $key, $cause);
+    my $outside = $self->{+STACK}->[0]->{$table} or return;
+    my $gone    = delete $outside->{$key};
+    $self->{+DEBUG}->note_decanon($cause, $gone) if $self->{+DEBUG};
     return;
 }
 
@@ -1351,8 +1340,9 @@ sub _key {
     my $self = shift;
     my ($table, $pk) = @_;
 
+    # For a table that is not in the map, _table() croaks and says why.
     my $map    = $self->{+DB_MAP};
-    my $t      = $map->table_ref($table) || $map->pk($table);    # pk() croaks for a table not in the map
+    my $t      = $map->table_ref($table) || $self->{+CONNECTION}->_table($table);
     my $fields = $t->{pk};
     confess "The table '$table' has no primary key" unless $fields && @$fields;
     my $types = $t->{pk_types};
@@ -1365,6 +1355,7 @@ sub _key {
     }
 
     my @vals = map { $pk->{$_} // confess "The primary key field '$_' of the table '$table' is missing or undefined" } @$fields;
+    local $_;    # a type's code may assign to it, and the caller may have a list of keys there
     for my $i (0 .. $#vals) {
         my $type = $types && $types->[$i];
         if    ($type)         { $vals[$i] = $type->canonical_key_value($vals[$i], $map->field($table, $fields->[$i]), $self->{+CONNECTION}) }
@@ -1387,117 +1378,86 @@ sub _store {
     my ($table, $data, $key, $old) = @_;
     my $stack = $self->{+STACK};
     $stack->[-1]->{$table}->{$key} = $data;
-    $self->_decanon(replaced => $old) if $self->{+DEBUG} && $old && $old != $data;
+    $self->{+DEBUG}->note_decanon(replaced => $old) if $self->{+DEBUG} && $old && $old != $data;
 
     if (@$stack > 1) {
         $self->{+ROW_STATES}->_defer_stored($data);
         my $outside = $stack->[0]->{$table};
         my $held    = $outside && delete $outside->{$key};
-        $self->_decanon(replaced => $held) if $self->{+DEBUG} && $held && $held != $data && (!$old || $held != $old);
+        $self->{+DEBUG}->note_decanon(replaced => $held) if $self->{+DEBUG} && $held && $held != $data && (!$old || $held != $old);
     }
     elsif (!$self->{+RETAIN}) {
-        weaken($stack->[-1]->{$table}->{$key});
+        my $rows = $stack->[-1]->{$table};
+        weaken($rows->{$key});
+        $self->_sweep($table, $rows, 1) if keys(%$rows) > ($self->{+SWEEP_AT}->{$table} // SWEEP_MIN);
     }
 
     return $data;
 }
 
+# A freed row leaves its key behind in the outside level. Those keys are dropped once the table has twice the entries
+# that the last sweep left, so memory follows the most rows held at one time and not every row ever read. The caller
+# still holds $held of the rows. No key is dropped while those are at least half of the entries, so reading a whole
+# table does not also search it.
+sub _sweep {
+    my $self = shift;
+    my ($table, $rows, $held) = @_;
+    delete @$rows{grep { !$rows->{$_} } keys %$rows} if keys(%$rows) > 2 * $held;
+    my $twice = 2 * keys(%$rows);
+    $self->{+SWEEP_AT}->{$table} = $twice > SWEEP_MIN ? $twice : SWEEP_MIN;
+    return;
+}
+
 # A hash read inside a transaction moves to the top level, out of the levels below, and is marked stored there. If
-# that level rolls back, no level still holds the hash, so the next read builds new row data.
+# that level rolls back, no level still holds the hash, so the next read builds new row data. The undef entry it leaves
+# hides an older hash held further down.
 sub _hold_in_txn {
     my $self = shift;
     my ($table, $key, $data) = @_;
     my $stack = $self->{+STACK};
     for my $i (0 .. $#$stack - 1) {
         my $rows = $stack->[$i]->{$table} or next;
-        delete $rows->{$key} if $rows->{$key} && $rows->{$key} == $data;
+        $rows->{$key} = undef if $rows->{$key} && $rows->{$key} == $data;
     }
     $stack->[-1]->{$table}->{$key} = $data;
     $self->{+ROW_STATES}->_defer_stored($data);
     return;
 }
 
-sub _decanon {
+# Returns a sub that takes a hash out of every level that holds it. The undef entry hides an older hash further down.
+sub _dropper {
     my $self = shift;
-    my ($cause, $data) = @_;
-    $self->{+DEBUG}->note_decanon($cause, $data) if $self->{+DEBUG};
-    return;
+    my ($table, $data) = @_;
+    my ($stack, $key) = ($self->{+STACK}, $self->_key($table, $data));
+    weaken($data);
+    return sub {
+        for my $rows (grep { $_ } map { $_->{$table} } @$stack) {
+            $rows->{$key} = undef if $data && $rows->{$key} && $rows->{$key} == $data;
+        }
+    };
 }
 
+# The first level that holds the key, or cleared it or its table, decides.
 sub _find {
     my $self = shift;
     my ($table, $key) = @_;
     my $stack = $self->{+STACK};
-    return $self->_get(0, $table, $key) unless @$stack > 1;
+    return $self->_outside($table, $key) unless @$stack > 1;
 
-    my $marks = $self->{+MARKS};
     for (my $i = $#$stack; $i > 0; $i--) {
         my $rows = $stack->[$i]->{$table};
         return $rows->{$key} if $rows && exists $rows->{$key};
-        my $mark = $marks->[$i] or next;
-        my $keys = $mark->{keys} && $mark->{keys}->{$table};
-        return undef if $mark->{all} || ($mark->{tables} && $mark->{tables}->{$table}) || ($keys && $keys->{$key});
+        return undef         if $self->{+CLEARED}->[$i]->{$table};
     }
     return undef;
 }
 
-sub _merge {
+sub _outside {
     my $self = shift;
-    my ($child, $mark) = @_;
-    my $parent = $self->{+STACK}->[-1];
-
-    $self->_apply_marks($parent, $mark, $self->{+MARKS}->[-1] //= {}) if $mark;
-
-    for my $table (keys %$child) {
-        my $rows = $parent->{$table} //= {};
-        $rows->{$_} = $child->{$table}->{$_} for keys %{$child->{$table}};
-    }
-    return;
-}
-
-sub _apply_marks {
-    my $self = shift;
-    my ($level, $mark, $into) = @_;
-
-    if ($mark->{all}) {
-        %$level = ();
-        $into->{all} = 1 if $into;
-    }
-    for my $table (keys %{$mark->{tables} // {}}) {
-        delete $level->{$table};
-        $into->{tables}->{$table} = 1 if $into;
-    }
-    my $keys = $mark->{keys} // {};
-    for my $table (keys %$keys) {
-        for my $key (keys %{$keys->{$table}}) {
-            delete $level->{$table}->{$key}     if $level->{$table};
-            $into->{keys}->{$table}->{$key} = 1 if $into;
-        }
-    }
-    return;
-}
-
-sub _get {
-    my $self = shift;
-    my ($index, $table, $key) = @_;
-    my $rows = $self->{+STACK}->[$index]->{$table} or return undef;
+    my ($table, $key) = @_;
+    my $rows = $self->{+STACK}->[0]->{$table} or return undef;
     return undef unless exists $rows->{$key};
     return $rows->{$key} // delete $rows->{$key};
-}
-
-sub _touch {
-    my $self = shift;
-    my ($table, $key, $cause) = @_;
-    my $stack = $self->{+STACK};
-    return unless @$stack > 1;
-    if (!defined $table) { $stack->[0] = {}; return }
-    my $rows = $stack->[0]->{$table} or return;
-    if (defined $key) {
-        my $gone = delete $rows->{$key};
-        $self->_decanon($cause, $gone) if $self->{+DEBUG};
-    }
-    else { delete $stack->[0]->{$table} }
-    return;
 }
 
 with 'DBIx::QuickORM::Role::LookupTable';

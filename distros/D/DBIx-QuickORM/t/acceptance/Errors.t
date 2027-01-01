@@ -71,6 +71,23 @@ do_for_all_dbs {
         $check->('failed CHECK', 'check_violation', 'INSERT INTO child (id, pid, n, u) VALUES (6, 1, -1, 6)');
     }
 
+    # PostgreSQL 18 and later, and SQLite, report it with a code of its own.
+    subtest restrict => sub {
+        $dbh->do('CREATE TABLE restricted (id INTEGER PRIMARY KEY, pid INTEGER, FOREIGN KEY (pid) REFERENCES parent (id) ON DELETE RESTRICT)');
+        $dbh->do('INSERT INTO parent (id) VALUES (2)');
+        $dbh->do('INSERT INTO restricted (id, pid) VALUES (1, 2)');
+
+        my $err = dies { $dbh->do('DELETE FROM parent WHERE id = 2') };
+        isa_ok($err, [$EXC], "ON DELETE RESTRICT stops the delete");
+        is([$err->kind, $err->retriable], ['foreign_key_violation', 0], "as a foreign key violation, which is not retriable");
+
+        return unless $family eq 'SQLite';
+        $dbh->do("CREATE TRIGGER keep_two BEFORE DELETE ON parent WHEN OLD.id = 2 BEGIN SELECT RAISE(ABORT, 'row 2 stays'); END");
+        $dbh->do('DELETE FROM restricted');
+        $err = dies { $dbh->do('DELETE FROM parent WHERE id = 2') };
+        is([$err->native, $err->errstr, $err->kind], [1811, 'row 2 stays', undef], "A trigger's own error has the same code, and no kind");
+    };
+
     subtest message => sub {
         my $sql   = 'INSERT INTO child (id, pid, n, u) VALUES (1, 1, 1, 1)';
         my $plain = $db->connect;

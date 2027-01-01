@@ -205,7 +205,7 @@ FASTX::ReaderPaired - Warning, Experimental Paired-End FASTQ files reader, based
 
 =head1 VERSION
 
-version 1.17.0
+version 1.18.0
 
 =head1 SYNOPSIS
 

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Keys;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 1;
 
@@ -14,13 +14,13 @@ __END__
 
 =head1 NAME
 
-DBIx::QuickORM::Manual::Keys - Primary keys: the forms they take, typed keys, and keys for keyless tables and views.
+DBIx::QuickORM::Manual::Keys - Primary keys: the forms they take, many keys at once, typed and generated keys, and keys for keyless tables and views.
 
 =head1 DESCRIPTION
 
-This page shows the forms a primary key argument can take in C<find()>,
-C<clear_cache()>, and C<refresh_row()>. It also shows how to declare a key for
-a table or view that has no primary key in the database.
+This page shows how to find rows by primary key, one at a time or many at once.
+It also shows how to declare a key for a table or view that has no primary key
+in the database, how the ORM compares typed keys, and when it generates a key.
 
 See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
 documentation uses.
@@ -37,7 +37,20 @@ documentation uses.
     $row = $orm->find(users => {id => $id});      # a hashref, other fields ignored
     $row = $orm->find(users => $ann);             # a row object, or its row data
 
-    $orm->clear_cache(users => $id);              # every key argument takes the same forms
+    $orm->clear_cache(users => $id);              # clear_cache() and refresh_row() accept the same forms
+
+=head1 MANY KEYS AT ONCE
+
+    my $users = $orm->handle('users')->find_many([$id, $other_id]);
+    my $first = $users->[0];    # the row for $id, or undef if no row has that key
+
+    # the author of each post, without one query for each post
+    my @posts   = $orm->handle('posts')->all;
+    my $authors = $orm->handle('users')->find_many([map { $_->field('user_id') } @posts]);
+    my $name    = $authors->[0]->field('name');    # the author of $posts[0]
+
+C<find_many()> returns an arrayref with one entry for each key, in the order of
+the keys. For more details see C<find_many()> in L<DBIx::QuickORM::Handle>.
 
 =head1 COMPOSITE KEYS
 
@@ -78,7 +91,7 @@ This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> do
 
     my $hit = $orm->find(popular_posts => $post_id);
 
-Or in an ORM class:
+An ORM class declares the key with C<pk>.
 
 This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
 
@@ -134,7 +147,7 @@ This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> do
     );
     my $same   = $orm->find(audit_log => [$id, $logged]);
 
-A UUID key matches in either case:
+A UUID key matches in upper case and in lower case.
 
 This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
 
@@ -143,8 +156,8 @@ This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> do
 
     my $found = $orm->find(sessions => lc $sid);    # the row inserted above
 
-A C<format> hint changes the text sent for a typed field, for a database that
-wants another form:
+If your database needs another form of the text, the C<format> hint changes what
+the ORM sends for a typed field.
 
 This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
 
@@ -173,17 +186,13 @@ B<NOTES:>
 
 =item 1.
 
-Held rows (L<DBIx::QuickORM::Manual::Caching>) are keyed by the type's canonical form, so every form of one value finds the same row.
+Every form of one key finds the same row, also in the row cache (L<DBIx::QuickORM::Manual::Caching>). For example, the upper-case and the lower-case text of a UUID are one key, and so are a DateTime and its text.
 
 =item 2.
 
 A timestamp with time zone matches the same instant in any zone.
 
 =item 3.
-
-The ORM deflates the value as given, then formats it, and sends the result to the database.
-
-=item 4.
 
 C<format> applies to text only, not to binary fields. See L<DBIx::QuickORM::Manual::Types/"REGISTERING TYPES">.
 
@@ -195,14 +204,14 @@ C<format> applies to text only, not to binary fields. See L<DBIx::QuickORM::Manu
     my $pid  = $post->field('id');    # filled by the database, read back
 
 If an insert leaves out a UUID primary key, the ORM generates a new version 7
-UUID for it:
+UUID for it.
 
 This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
 
     my $session = $orm->insert(sessions => {user_id => $id});
     my $sid     = $session->field('id');    # '01a2334f-6fc3-7f70-...'
 
-The C<generate> hint turns that off:
+To turn that off, set the C<generate> hint to C<'none'>.
 
 This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
 
@@ -215,7 +224,19 @@ This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> do
         types       => {sessions => {id => {generate => 'none'}}},
     );
 
-    $orm->insert(sessions => {user_id => $id});    # croaks, since the database gets NULL for id
+    $orm->insert(sessions => {user_id => $id});    # croaks, since id cannot be NULL. SQLite stores the row with a NULL id instead
+
+C<generate> has three values:
+
+=over 4
+
+=item * C<prefer_db> - The default. The ORM generates the key if the database does not, or if the ORM cannot read the new key back. It cannot read a UUID back on MySQL, Oracle, and Exasol, for SQL Server tables with triggers, or through the Generic dialect without its C<returning> option.
+
+=item * C<prefer_orm> - The ORM generates the key, even if the database would. C<new()> croaks if the column refuses values, which a C<GENERATED ALWAYS AS IDENTITY> column does.
+
+=item * C<none> - The ORM never generates the key.
+
+=back
 
 B<NOTES:>
 
@@ -223,23 +244,19 @@ B<NOTES:>
 
 =item 1.
 
-C<generate> takes one of three values. C<prefer_db> is the default, and with it the ORM generates a key unless the database fills the column. With C<prefer_orm> the ORM generates the key even when the database would fill the column. With C<none> the ORM never generates it.
+If the insert has a value for the key, the ORM always uses it.
 
 =item 2.
 
-If C<prefer_orm> is set on a column that refuses values (C<GENERATED ALWAYS AS IDENTITY>), building the ORM croaks.
+UUID is the only built-in type that generates keys. To write another type that generates keys, see C<generate_key_value()> in L<DBIx::QuickORM::Role::Type>.
 
 =item 3.
 
-MySQL cannot return a key generated by the database, so the ORM generates a UUID there even under C<prefer_db>. An C<AUTO_INCREMENT> id is still read back after a single-row insert.
+On MySQL, the ORM still reads back an C<AUTO_INCREMENT> id after an insert of one row.
 
 =item 4.
 
-No other built-in type generates keys. If the insert gives a value, the ORM always uses it.
-
-=item 5.
-
-To write a type that generates keys, see C<generate_key_value()> in L<DBIx::QuickORM::Role::Type>.
+MySQL, MariaDB before 10.7, Oracle, Firebird, and Exasol have no column type for UUIDs. The ORM cannot tell that C<sessions.id> is a UUID there, so it generates no key. Set the type of the field with C<< types => {sessions => {id => 'UUID'}} >>, or in an ORM class. A field name that has C<uuid> as a word, such as C<session_uuid>, is enough if the column can hold a UUID (L<DBIx::QuickORM::Type::UUID>).
 
 =back
 

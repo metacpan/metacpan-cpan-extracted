@@ -2,13 +2,14 @@ package DBIx::QuickORM::Dialect::SQLServer;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
-use Carp qw/croak confess/;
+use Carp qw/confess/;
 use DBI();
 
 use parent 'DBIx::QuickORM::Dialect';
 use DBIx::QuickORM::Registry::Dialect;
+use DBIx::QuickORM::Util qw/is_sql/;
 use Role::Tiny::With qw/with/;
 # DriverTransactions supplies begin_root(), commit_root(), rollback_root(), init_session_level() and
 # reset_session_level().
@@ -36,83 +37,8 @@ on SQL Server.
 
     my $sqlserver = DBIx::QuickORM::Dialect->for_name('sqlserver');
 
-B<NOTES:>
-
-=over 4
-
-=item 1.
-
-The examples on this page use the C<$dialect>, C<$dbh>, and C<$sqlserver> above.
-
-=item 2.
-
-This dialect keeps most defaults of L<DBIx::QuickORM::Dialect>. It differs from the base in these ways:
-
-=over 4
-
-=item * Transactions open and end through the driver, and savepoints have no release.
-
-=item * Writes return their rows with C<OUTPUT>. For a table with an enabled trigger, the ORM reads a write's row count from C<@@ROWCOUNT>, a generated key comes from C<SCOPE_IDENTITY()>, and the row is read back by its key.
-
-=item * The isolation level is set for the session when it differs, and set back to the session's baseline when the transaction ends.
-
-=item * QuickORM cannot use SQL Server's temporary tables, and SQL Server has no temporary views.
-
-=item * Errors are classified by their message.
-
-=back
-
-=item 3.
-
-Use L<DBD::ODBC> built with Unicode support, which is the default on Linux. Store text in C<nvarchar>. A C<varchar> column holds only the characters of the database's code page, unless its collation is a UTF-8 one.
-
-=item 4.
-
-SQL Server has no session time zone, so the ORM's C<time_zone> changes no SQL. A C<datetimeoffset> value keeps its own offset. C<SYSDATETIMEOFFSET()> uses the server's zone.
-
-=item 5.
-
-On a table with an enabled trigger, C<insert_many()> cannot return rows with generated keys, since the database cannot return the keys, and an identity column refuses a given key. Pass C<< count => 1 >>.
-
-=item 6.
-
-A C<UNIQUE> constraint allows only one row with a NULL.
-
-=item 7.
-
-When a transaction is chosen as a deadlock victim or hits a snapshot update conflict, SQL Server ends the whole transaction, even inside a nested one. The ORM then marks every enclosing transaction failed, so it can only be rolled back (L<DBIx::QuickORM::Manual::Transactions/A FAILED STATEMENT>).
-
-=item 8.
-
-The scan finds C<geography>, C<geometry>, and C<hierarchyid> fields, and fields of user CLR types, with C<string> affinity. Write C<geography> and C<geometry> values as WKT text, such as C<POINT(1 2)>, and C<hierarchyid> values as text, such as C</1/2/>. QuickORM does not support writing a field of a user CLR type.
-
-=item 9.
-
-L<DBD::ODBC> 1.61 cannot fetch a C<geography> or C<geometry> value. Leave those fields out of reads with C<omit> or C<auto_omit> (L<DBIx::QuickORM>), and write them with C<< read_back => 'off' >>, since reading the row back would fetch them. Read the value with SQL, such as a computed field of C<\'loc.STAsText()'>.
-
-=item 10.
-
-A C<hierarchyid> value reads as the hex of its bytes, such as C<5B40> for C</1/2/>. Read it with C<\'node.ToString()'> to get the path.
-
-=item 11.
-
-A C<db_map> given in place of a scan must set C<< triggers => 1 >> on the record of each table with an enabled trigger. Without it, writes to the table fail with the server's error 334 about C<OUTPUT>.
-
-=item 12.
-
-The scan does not set C<triggers> on an updatable view over a table with an enabled trigger, so writes through the view fail with error 334. Set C<< triggers => 1 >> on the view's record in the C<db_map>.
-
-=item 13.
-
-On a table with an enabled trigger, the ORM selects C<@@ROWCOUNT> within the statement of each write whose count or key it reads, so it reports the write's row count even when a trigger without C<SET NOCOUNT ON> sends counts of its own. SQL with several statements given to C<bulk_write()> on the connection gets the count of its last statement.
-
-=item 14.
-
-On a view with an C<INSTEAD OF INSERT> trigger, C<SCOPE_IDENTITY()> is NULL, so the ORM cannot read the key an insert generates. Outside a transaction, under the default C<read_back> mode, the insert croaks and nothing is written. Inside a transaction, or with C<< read_back => 'off' >>, the row is written, and the returned row has no primary key. Row counts through C<INSTEAD OF> triggers are right.
-
-=back
-
-For more details see L<DBIx::QuickORM::Manual::Dialects>.
+The examples on this page use the C<$dialect>, C<$dbh>, and C<$sqlserver>
+above. For more details see L<DBIx::QuickORM::Manual::Dialects>.
 
 =head1 CONNECTING
 
@@ -149,7 +75,122 @@ The DSN parts:
 
 =back
 
-Note 3 above covers the Unicode build of L<DBD::ODBC>, and note 9 covers the C<geography> and C<geometry> values that it cannot fetch.
+Use L<DBD::ODBC> built with Unicode support, which is the default on Linux.
+Store text in C<nvarchar>. A C<varchar> column holds only the characters of
+the database's code page, unless its collation is a UTF-8 one.
+
+To set the isolation level, pass C<isolation> to C<new()>. Do not send
+C<SET TRANSACTION ISOLATION LEVEL> in the C<connect> sub, because the ORM does
+not see a level that you set through the database handle. If the ORM's
+C<isolation> is C<read committed>, the default, its transactions then run at
+your level, until a transaction at another level sets the level again.
+
+=head1 DIFFERENCES
+
+This dialect keeps most defaults of L<DBIx::QuickORM::Dialect>. It differs
+from the base in these ways:
+
+=over 4
+
+=item * Transactions open and end through the driver, and savepoints have no release.
+
+=item * Writes return their rows with C<OUTPUT>, except on a table with an enabled trigger (L</"TABLES WITH TRIGGERS">).
+
+=item * If a transaction needs another isolation level, the ORM sets the level for the session, and sets it back when the transaction ends.
+
+=item * QuickORM cannot use SQL Server's temporary tables, and SQL Server has no temporary views.
+
+=item * Errors are classified by their message.
+
+=back
+
+SQL Server itself differs from other databases in these ways:
+
+=over 4
+
+=item * SQL Server has no session time zone. The ORM's C<time_zone> applies only to a floating DateTime that you write to a C<datetimeoffset> field. A C<datetimeoffset> value keeps its own offset. C<SYSDATETIMEOFFSET()> uses the server's zone.
+
+=item * A C<UNIQUE> constraint allows only one row with a NULL.
+
+=item * When a transaction is chosen as a deadlock victim or hits a snapshot update conflict, SQL Server ends the whole transaction, even inside a nested one. The ORM then marks every enclosing transaction failed, so you can only roll them back (L<DBIx::QuickORM::Manual::Transactions/A FAILED STATEMENT>).
+
+=back
+
+=head1 TABLES WITH TRIGGERS
+
+SQL Server refuses C<OUTPUT> on a table with an enabled trigger, so the ORM
+writes to such a table without it. The ORM reads the row count from
+C<@@ROWCOUNT> and a generated key from C<SCOPE_IDENTITY()>, then reads the row
+back by its key.
+
+A write can also run a trigger of another table. If C<posts.user_id> has
+C<ON DELETE CASCADE>, deleting a user also deletes posts, and this runs the
+delete trigger of C<posts>. SQL Server skips that trigger without an error if
+the C<DELETE> has an C<OUTPUT> clause (tested on SQL Server 2025). So if the
+deletes of a table can run such a trigger, the ORM sends all of them without
+C<OUTPUT>. It does the same for updates, whichever fields they change.
+
+The scan finds both kinds of tables. After you add or remove a trigger, or a
+foreign key with an action, run the scan again:
+
+    my $orm = DBIx::QuickORM->new(
+        connect => $connect,
+        rescan  => 1,
+    );
+
+These cases need extra care:
+
+=over 4
+
+=item * C<insert_many()> cannot return rows with generated keys, because the database cannot return the keys, and an identity column refuses a key that you give. Pass C<< count => 1 >>.
+
+=item * If you give the ORM a C<db_map> in place of a scan, set C<< triggers => 1 >> on the record of each table with an enabled trigger. Without it, writes to the table fail with the server's error 334 about C<OUTPUT>. If the deletes or updates of a table run a trigger of another table, set C<triggers> to C<'delete'>, C<'update'>, or C<'delete update'>. Without it, the server skips that trigger.
+
+=item * The scan does not set C<triggers> on an updatable view. In the C<db_map>, give the view's record the C<triggers> of its table.
+
+=item * SQL Server shows a login only the triggers of tables on which it has a permission. If your login has none on the other table, the scan misses the trigger, and the server skips it without an error. Grant the login C<VIEW DEFINITION> on that table, or set C<triggers> in a C<db_map>.
+
+=item * A view with an C<INSTEAD OF INSERT> trigger cannot return a generated key, because C<SCOPE_IDENTITY()> is NULL there. Outside a transaction, under the default C<read_back> mode, the insert croaks and nothing is written. Inside a transaction, or with C<< read_back => 'off' >>, the row is written, and the returned row has no primary key.
+
+=back
+
+Row counts are right for these tables and views, even when a trigger without
+C<SET NOCOUNT ON> sends counts of its own. SQL with several statements given
+to C<bulk_write()> on the connection gets the count of its last statement.
+
+=head1 GEOGRAPHY, GEOMETRY, AND HIERARCHYID FIELDS
+
+L<DBD::ODBC> 1.61 cannot fetch a C<geography> or C<geometry> value. Leave
+these fields out of reads with C<auto_omit>, or with C<omit> for single fields
+(L<DBIx::QuickORM/CONSTRUCTION>). Then read them as text through SQL.
+
+In this example, the table C<places> has a C<geography> field C<loc> and a
+C<hierarchyid> field C<node>:
+
+    my $orm = DBIx::QuickORM->new(
+        connect   => $connect,
+        auto_omit => {db_types => ['geography', 'geometry']},
+    );
+
+    # reading the row back would fetch loc
+    my $office = $orm->insert(places => {name => 'Office', loc => 'POINT(1 2)', node => '/1/2/'}, read_back => 'off');
+
+    my $text = $orm->handle('places')->where({name => 'Office'})->fields({
+        wkt  => \'loc.STAsText()',     # 'POINT (1 2)'
+        path => \'node.ToString()',    # '/1/2/'
+    })->only;
+
+=over 4
+
+=item * C<geography> and C<geometry> - Write a value as WKT text, such as C<POINT(1 2)>, and pass C<< read_back => 'off' >>. If the ORM reads the value back, the driver croaks.
+
+=item * C<hierarchyid> - Write a value as text, such as C</1/2/>. A plain read returns the hex of its bytes, such as C<5B40>.
+
+=item * User CLR types - QuickORM does not support writing these fields.
+
+=back
+
+The scan finds all of these fields, with C<string> affinity.
 
 =head1 ATTRIBUTES AND METHODS
 
@@ -179,11 +220,7 @@ The C<SET> runs before the driver opens the transaction, since SQL Server refuse
 
 =item 3.
 
-The ORM tracks the session's level, which starts at its baseline, and sends the C<SET> only when a transaction wants another level. It sends one more statement after such a transaction, to return to the baseline. The baseline is the ORM-wide C<isolation> level, or C<read committed>.
-
-=item 4.
-
-If you set a level through the database handle, such as C<< $dbh->do('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE') >>, the ORM does not see it. A later transaction that asks for the level the ORM last set runs at your level instead, until a transaction at another level sets the level again. The likeliest case is a level set in the C<connect> callback, which transactions at the default level then inherit.
+The ORM sends the C<SET> only when a transaction needs a level other than the session's. After that transaction, it sets the session back to the ORM's default level. That is the C<isolation> given to C<new()>, or C<read committed>.
 
 =back
 
@@ -199,12 +236,6 @@ the session.
 Sets the session's isolation level. Sends the C<SET> from
 C<session_isolation_sql()> unprepared, so the level lasts for the session.
 Returns nothing.
-
-=item $bool = $dialect->reset_session_level($conn, $level)
-
-Sets the session back to C<$level> after a transaction ends. Sends the C<SET>
-straight to the database handle. Returns true on success. On failure it warns,
-only while the connection still works, and returns false.
 
 =item $bool = $dialect->supports_isolation
 
@@ -250,8 +281,10 @@ C<ROLLBACK TRANSACTION $name>. A savepoint ends with its transaction.
 
 SQL Server returns written rows with an C<OUTPUT> clause, which goes before
 C<VALUES> or C<WHERE>. The C<supports_returning_*()> methods return true,
-except for a table with an enabled trigger. C<returning_write_sql()> puts the
-C<OUTPUT> clause between C<$head> and C<$tail>.
+except for a table with an enabled trigger, and for the updates or deletes of a
+table that can run a trigger of another table through a foreign key action.
+C<returning_write_sql()> puts the C<OUTPUT> clause between C<$head> and
+C<$tail>.
 
     my $returning = $sqlserver->supports_returning_insert;    # 1
     my $sql       = $sqlserver->returning_write_sql(delete => 'DELETE FROM "users"', ' WHERE "id" = ?', ['id']);
@@ -263,15 +296,54 @@ B<NOTES:>
 
 =item 1.
 
-SQL Server refuses C<OUTPUT> on a table with an enabled trigger. The scan sets C<triggers> on such a table's record, and the ORM then reads the row back by its key. Run the scan again (C<< rescan => 1 >>) after adding or removing a trigger.
+For a table with an enabled trigger, see L</"TABLES WITH TRIGGERS">.
 
 =item 2.
 
-C<OUTPUT> returns the values as written, before C<AFTER> triggers run.
+Confesses if C<$head> is empty, since C<OUTPUT> has no place to go.
+
+=back
+
+=item $bool = $dialect->supports_upsert(\%table, $map, \@updates)
+
+=item $bool = $dialect->supports_upsert(\%table, $map, \@updates, \%row)
+
+=item $sql = $dialect->upsert_value_sql($field)
+
+=item ($head, $tail) = $dialect->upsert_write_sql(\%table, \@fields, \@rows, \@by, \@updates)
+
+SQL Server writes an upsert as one C<MERGE>. C<supports_upsert()> returns false
+for a view, for a table with an enabled trigger, and for a row that gives a
+value for an identity field or a value with C<sql()>. C<upsert()> then reads the
+row first.
+
+    my $table = {name => 'users', fields => {email => {}, name => {}}};
+    my $name  = $sqlserver->upsert_value_sql('name');    # _qorm_new."new name"
+    my ($head, $tail) = $sqlserver->upsert_write_sql($table, ['email', 'name'], ['(?, ?)'], ['email'], [['name', $name]]);
+    # $head:
+    # MERGE INTO "users" WITH (HOLDLOCK)
+    #     USING (VALUES (?, ?)) AS _qorm_new ("new email", "new name")
+    #     ON ("users"."email" = _qorm_new."new email")
+    #     WHEN MATCHED THEN UPDATE SET "name" = _qorm_new."new name"
+    #     WHEN NOT MATCHED THEN INSERT ("email", "name")
+    #         VALUES (_qorm_new."new email", _qorm_new."new name")
+    # $tail: ;
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+SQL Server refuses a C<MERGE> that inserts a value into an identity field, even when the row is already stored.
+
+=item 2.
+
+C<HOLDLOCK> makes another session that writes the same key wait. Without it, both sessions could try to insert the row. It locks the gap between two stored keys, so sessions that insert different new keys can deadlock (L<DBIx::QuickORM::Manual::Upsert/CONCURRENT UPSERTS>).
 
 =item 3.
 
-Confesses if C<$head> is empty, since C<OUTPUT> has no place to go.
+C<VALUES> gives each column one type for all rows. A value with C<sql()> in one row could then change the value of another row, so such rows are not written with C<MERGE>.
 
 =back
 
@@ -285,7 +357,7 @@ rows this way in three queries:
 
 =over 4
 
-=item * The read of an upsert's row by its C<by> values. SQL Server has no upsert statement, so every upsert runs this read, on any table.
+=item * The read of an upsert's row by its C<by> values, unless the upsert is one C<MERGE> that returns the row.
 
 =item * The query that selects the keys for C<mark_deleted>.
 
@@ -293,16 +365,17 @@ rows this way in three queries:
 
 =back
 
-The last two run only for a table with an enabled trigger, since writes to
-other tables return their rows with C<OUTPUT>. Under the C<read_back> mode
-C<'txn'>, the read after a write runs for every table.
+The last two run only for a write that cannot use C<OUTPUT>, such as a write
+to a table with an enabled trigger. Under the C<read_back> mode C<'txn'>, the
+read after a write runs for every table.
 
     my $sql = $sqlserver->lock_select_sql(posts => 'SELECT "id" FROM "posts" WHERE "views" > ?');
     # 'SELECT "id" FROM "posts" WITH (UPDLOCK, ROWLOCK) WHERE "views" > ?'
 
 =item $case = $dialect->uuid_case
 
-Returns C<upper>, the case SQL Server returns C<uniqueidentifier> values in.
+Returns C<upper>, because SQL Server returns C<uniqueidentifier> values in
+upper case.
 
     my $case = $sqlserver->uuid_case;    # 'upper'
 
@@ -316,6 +389,15 @@ rows.
 
     my $binds = $sqlserver->bind_limit;           # 2000
     my $rows  = $sqlserver->insert_rows_limit;    # 1000
+
+=item $bool = $dialect->reruns_failed_statements
+
+Returns false. If a write that also selects C<@@ROWCOUNT> fails, its statement
+handle keeps the connection busy until it is destroyed, and every other query
+fails (L<DBD::ODBC> 1.61, Microsoft's driver 18). The ORM therefore empties its
+cache of prepared statements after an error.
+
+    my $reruns = $sqlserver->reruns_failed_statements;    # 0
 
 =item $sql = $dialect->limit_sql($limit, $offset, $ordered)
 
@@ -344,12 +426,39 @@ C<FETCH> refuses 0 rows. For a limit of 0, the clause uses the largest possible 
 
 =cut
 
-sub db_type_keys              { ('sqlserver', 'any') }
-sub supports_returning_insert { $_[1] && $_[1]->{triggers} ? 0 : 1 }
-sub supports_returning_update { $_[1] && $_[1]->{triggers} ? 0 : 1 }
-sub supports_returning_delete { $_[1] && $_[1]->{triggers} ? 0 : 1 }
-sub bind_limit                { 2000 }
-sub insert_rows_limit         { 1000 }
+sub db_type_keys             { ('sqlserver', 'any') }
+sub bind_limit               { 2000 }
+sub insert_rows_limit        { 1000 }
+sub reruns_failed_statements { 0 }
+
+# A record's triggers are 1 when the table has an enabled trigger. SQL Server refuses OUTPUT there. Otherwise they name
+# the writes that can run a trigger of another table through a foreign key action. OUTPUT would keep that trigger from
+# running.
+sub supports_returning_insert { $_[1] && ($_[1]->{triggers} // '') eq '1'         ? 0 : 1 }
+sub supports_returning_update { $_[1] && ($_[1]->{triggers} // '') =~ m/1|update/ ? 0 : 1 }
+sub supports_returning_delete { $_[1] && ($_[1]->{triggers} // '') =~ m/1|delete/ ? 0 : 1 }
+
+# MERGE cannot name an identity column in its INSERT part, even when every row is already stored. Its OUTPUT clause fails
+# on a table with a trigger.
+# The source of the MERGE gives each column one type for all rows, so an sql() value in one row could change the plain
+# value of another. It also refuses sql('DEFAULT') and NEXT VALUE FOR.
+sub supports_upsert {
+    my $self = shift;
+    my ($t, undef, undef, $row) = @_;
+    return 0 if $t->{view} || $t->{triggers};
+    return 1 unless $row;
+    my $values = $row->{values};
+    return (grep { is_sql($values->{$_}) || $t->{fields}->{$_}->{db_refuses_value} } keys %$values) ? 0 : 1;
+}
+
+sub upsert_value_sql { '_qorm_new.' . $_[0]->quote_identifier("new $_[1]") }
+
+sub upsert_write_sql {
+    my $self = shift;
+    my ($t, $names, $rows, $by, $updates) = @_;
+    my $source = '(VALUES ' . join(', ' => @$rows) . ') AS _qorm_new (' . join(', ' => map { $self->quote_identifier("new $_") } @$names) . ')';
+    return ($self->_merge_sql($t, ' WITH (HOLDLOCK)', $source, $names, $by, $updates), ';');
+}
 
 sub returning_write_sql {
     my $self = shift;
@@ -372,27 +481,13 @@ sub isolation_levels   { ($_[0]->SUPER::isolation_levels, 'SNAPSHOT') }
 sub uuid_case          { 'upper' }
 
 # A SET run as a prepared statement lasts only for that statement, so this sends it unprepared and the level lasts
-# for the session.
+# for the session. It runs after a transaction too, when $conn->do() may still refuse every statement, so it goes
+# straight to the handle.
 sub set_session_level {
     my $self = shift;
     my ($conn, $level) = @_;
-    $conn->do($_, [], attrs => {odbc_execdirect => 1}) for $self->session_isolation_sql($level);
+    $conn->dbh->prepare($_, {odbc_execdirect => 1})->execute for $self->session_isolation_sql($level);
     return;
-}
-
-# The ended transaction may still be on the stack, so the SET goes straight to the handle, past the connection's
-# guard. It warns only while the connection still works.
-sub reset_session_level {
-    my $self = shift;
-    my ($conn, $level) = @_;
-    my $dbh = $conn->dbh;
-    for my $sql ($self->session_isolation_sql($level)) {
-        next if eval { $dbh->prepare($sql, {odbc_execdirect => 1})->execute; 1 };
-        my $err = $@;
-        warn "Could not run '$sql' after the transaction ended: $err" if $dbh->ping;
-        return 0;
-    }
-    return 1;
 }
 
 sub session_isolation_sql {
@@ -431,8 +526,9 @@ sub limit_sql {
 =item $dialect->init_session($dbh, $time_zone, $level)
 
 Runs C<SET DATEFORMAT ymd>, so SQL Server reads C<2026-03-04> as March 4 in
-every language, and C<session_isolation_sql($level)> when given a level. It also raises the handle's C<LongReadLen> to 64 MiB, when it
-is still DBI's default of 80 bytes.
+every language. If given a level, it also runs
+C<session_isolation_sql($level)>. It raises the handle's C<LongReadLen> to 64
+MiB if that is still DBI's default of 80 bytes.
 
     $dialect->init_session($dbh, 'UTC');
 
@@ -480,37 +576,8 @@ sub init_session {
     return $dbh->do(join '; ' => 'SET DATEFORMAT ymd', ($level ? $self->session_isolation_sql($level) : ()));
 }
 
-sub namespace {
-    my $self  = shift;
-    my ($dbh) = @_;
-    my ($ns)  = $dbh->selectrow_array('SELECT SCHEMA_NAME()');
-    return $ns;
-}
-
-sub scan_cache_key {
-    my $self = shift;
-    my ($dbh, $namespace) = @_;
-    my ($db) = $dbh->selectrow_array('SELECT DB_NAME()');
-    return $self->_scan_key($dbh, $namespace, $db);
-}
-
-# Reads the namespace and the scan cache key in one query when connecting. If a subclass overrides namespace() or
-# scan_cache_key(), the two are read separately so the overrides are used.
-sub _namespace_and_scan_key {
-    my $self = shift;
-    my ($dbh) = @_;
-    return $self->SUPER::_namespace_and_scan_key($dbh) if $self->can('namespace') != \&namespace || $self->can('scan_cache_key') != \&scan_cache_key;
-
-    my ($ns, $db) = $dbh->selectrow_array('SELECT SCHEMA_NAME(), DB_NAME()');
-    return (undef, undef) unless defined $ns;
-    return ($ns,   $self->_scan_key($dbh, $ns, $db));
-}
-
-sub _scan_key {
-    my $self = shift;
-    my ($dbh, $namespace, $db) = @_;
-    return join "\0" => $self->SUPER::scan_cache_key($dbh, $namespace), $db // '';
-}
+sub namespace_sql    { 'SCHEMA_NAME()' }
+sub scan_key_columns { 'DB_NAME()' }
 
 # SQL_DBMS_VER, such as 17.00.5075, needs no query.
 sub read_server_version { $_[0]->version_number($_[1]->get_info(18)) }
@@ -521,7 +588,7 @@ sub read_server_version { $_[0]->version_number($_[1]->get_info(18)) }
 
 =item $sql = $dialect->counted_write_sql(\%table, $sql, $key_field)
 
-For a table with an enabled trigger, adds C<SELECT @@ROWCOUNT> to the write,
+If the table's record has C<triggers>, adds C<SELECT @@ROWCOUNT> to the write,
 since the trigger's own row counts reach the driver first. With
 C<$key_field>, the C<SELECT> also reads the key generated for that field by
 the insert, since SQL Server reports it only to the statement that ran the
@@ -535,7 +602,7 @@ For any other table, returns C<$sql> unchanged.
 
 =item $count = $dialect->write_count($sth, \%table)
 
-For a table with an enabled trigger, reads the row count that the write
+If the table's record has C<triggers>, reads the row count that the write
 selected from C<$sth>, and finishes it. For any other table, returns
 C<< $sth->rows >>.
 
@@ -615,7 +682,7 @@ B<NOTES:>
 
 =item 1.
 
-C<error_kind()> recognizes only SQL Server's English messages. For a login whose language is not English, it returns undef.
+C<error_kind()> recognizes only SQL Server's English messages. For a login whose language is not English, it returns undef, and C<txn()> with C<retry> does not run its block again after a deadlock. Send C<SET LANGUAGE us_english> in the C<connect> sub to prevent that.
 
 =item 2.
 
@@ -638,17 +705,7 @@ my @MESSAGE_KIND = (
     [qr/Lock request time out period exceeded/                                        => 'lock_timeout'],
 );
 
-sub error_kind {
-    my $self = shift;
-    my (undef, undef, $errstr) = @_;
-    return undef unless defined $errstr;
-
-    for my $pair (@MESSAGE_KIND) {
-        return $pair->[1] if $errstr =~ $pair->[0];
-    }
-
-    return undef;
-}
+sub error_kind { $_[0]->_kind_from_text($_[3], \@MESSAGE_KIND) }
 
 =pod
 
@@ -693,8 +750,8 @@ C<timestamp> is the old name of C<rowversion>. It holds a version number, not a 
 
 =item $attrs = $dialect->bind_attrs(\%field)
 
-Returns C<< {TYPE => SQL_WVARCHAR} >> for fields whose text the ODBC driver would
-otherwise refuse. It returns undef for every other field, binary ones included.
+Returns C<< {TYPE => SQL_WVARCHAR} >> for fields whose text would otherwise be
+refused or stored wrong. It returns undef for every other field, binary ones included.
 The fields are:
 
 =over 4
@@ -704,6 +761,8 @@ The fields are:
 =item * C<geography>, C<geometry>, and C<hierarchyid>, so that they take text such as C<POINT(1 2)> or C</1/2/>.
 
 =item * C<decimal>, C<numeric>, C<money>, and C<smallmoney>, so that they take every digit that the column can hold.
+
+=item * C<sql_variant>, so that it keeps characters outside ASCII.
 
 =back
 
@@ -751,8 +810,9 @@ sub binary_bind_attrs { undef }
 sub datetime_format   { ('DateTime::Format::Pg', undef) }
 
 # The ODBC driver refuses some or all text for these types unless the value is bound as text. It refuses a decimal
-# string longer than the column's precision, such as one with 19 digits and a decimal point for decimal(19,4).
-my %TEXT_BIND = map { $_ => 1 } qw/datetimeoffset geography geometry hierarchyid decimal numeric money smallmoney/;
+# string longer than the column's precision, such as one with 19 digits and a decimal point for decimal(19,4). For a
+# sql_variant, DBD::ODBC would send a string's internal bytes.
+my %TEXT_BIND = map { $_ => 1 } qw/datetimeoffset geography geometry hierarchyid decimal numeric money smallmoney sql_variant/;
 
 sub bind_attrs {
     my $self = shift;
@@ -802,8 +862,8 @@ Server keeps them.
 
 =item $sql = $dialect->fk_action_sql($action)
 
-Writes C<restrict>, which SQL Server does not have, as C<NO ACTION>, which
-refuses the same changes.
+Writes C<restrict> as C<NO ACTION>. SQL Server has no C<RESTRICT>, and
+C<NO ACTION> refuses the same changes.
 
     my $sql = $sqlserver->fk_action_sql('restrict');    # NO ACTION
 
@@ -825,24 +885,12 @@ check.
     my ($type, $check) = $sqlserver->enum_column('mood', 'mood', ['happy', 'sad']);
     # 'nvarchar(5)' and q{"mood" IN ('happy', 'sad')}
 
-=item $bool = $dialect->supports_temp_views
+=item $why = $dialect->temp_refused
 
-Returns false, since SQL Server has no temporary views.
+Returns a string that says why the ORM cannot use SQL Server's temporary
+tables. SQL Server has no temporary views.
 
-    my $views = $sqlserver->supports_temp_views;    # 0
-
-=item @sql = $dialect->create_table_sql($name, \%spec, temp => 1)
-
-=item $sql = $dialect->create_table_as_sql($name, $select_sql, temp => 1)
-
-=item @sql = $dialect->drop_sql($name, $kind, \%spec, temp => 1)
-
-=item \%table = $dialect->scan_temp($dbh, $name)
-
-Each croaks for a temporary table. Without C<temp>, C<create_table_sql()>
-returns the statements that create a regular table.
-
-    my $ok = eval { $sqlserver->create_table_as_sql(busy => 'SELECT 1', temp => 1); 1 };    # croaks
+    my $ok = eval { $sqlserver->create_table_as_sql(busy => 'SELECT 1', temp => 1); 1 };    # croaks with the reason
 
 B<NOTES:>
 
@@ -905,20 +953,7 @@ sub column_parts {
     return $parts;
 }
 
-sub supports_temp_views { 0 }
-
-my $NO_TEMP = "QuickORM cannot use SQL Server temporary tables: their names start with '#', and one created by a prepared statement is dropped when the statement ends";
-
-sub create_table_sql {
-    my $self = shift;
-    my ($name, $spec, %opts) = @_;
-    croak $NO_TEMP if $opts{temp};
-    return $self->SUPER::create_table_sql(@_);
-}
-
-sub create_table_as_sql { croak $NO_TEMP }
-sub drop_sql            { croak $NO_TEMP }
-sub scan_temp           { croak $NO_TEMP }
+sub temp_refused { "QuickORM cannot use SQL Server temporary tables: their names start with '#', and one created by a prepared statement is dropped when the statement ends" }
 
 # }}} Schema building
 
@@ -928,19 +963,18 @@ sub scan_temp           { croak $NO_TEMP }
 
 =over 4
 
-=item $sql = $dialect->tables_sql($dbh, $temp)
+=item $sql = $dialect->tables_sql($dbh)
 
-=item $sql = $dialect->fields_sql($dbh, $temp)
+=item $sql = $dialect->fields_sql($dbh)
 
-=item $sql = $dialect->pk_sql($dbh, $temp)
+=item $sql = $dialect->pk_sql($dbh)
 
-=item $sql = $dialect->unique_sql($dbh, $temp)
+=item $sql = $dialect->unique_sql($dbh)
 
-=item $sql = $dialect->fk_sql($dbh, $temp)
+=item $sql = $dialect->fk_sql($dbh)
 
 These return the scan queries. They read the C<sys> catalog views for the
 tables and views of the session's default schema in the current database.
-Each croaks when given C<$temp>.
 
     my $rows = $dbh->selectall_arrayref($dialect->pk_sql($dbh, undef));    # [['posts', 'id'], ['users', 'id']]
 
@@ -966,7 +1000,11 @@ Unique keys come from unique constraints and unique indexes. Filtered indexes ar
 
 =item 5.
 
-C<tables_sql()> also returns 1 for a table or view with an enabled trigger, and the scan sets C<triggers> on its record.
+C<tables_sql()> also returns the C<triggers> of each record, which is 1 for a table or view with an enabled trigger. For any other table, it names the writes that run a trigger of another table through a foreign key action: C<delete>, C<update>, or C<delete update>.
+
+=item 6.
+
+A foreign key to a table in another schema is left out.
 
 =back
 
@@ -974,22 +1012,45 @@ C<tables_sql()> also returns 1 for a table or view with an enabled trigger, and 
 
 =cut
 
+# steps lists each write that changes another table through a foreign key action, and the write that arrives there. runs
+# follows them back from the enabled triggers. It needs no limit, since SQL Server refuses keys whose deletes or updates
+# form a cycle. By default the server stops it with an error after 100 steps.
 sub tables_sql {
-    my $self = shift;
-    $self->_no_temp(@_);
     return <<"    EOT";
+        WITH steps AS (
+            SELECT referenced_object_id AS id, 'delete' AS event, parent_object_id AS child, CASE delete_referential_action WHEN 1 THEN 'delete' ELSE 'update' END AS effect
+              FROM sys.foreign_keys
+             WHERE delete_referential_action > 0 AND is_disabled = 0
+             UNION ALL
+            SELECT referenced_object_id, 'update', parent_object_id, 'update'
+              FROM sys.foreign_keys
+             WHERE update_referential_action > 0 AND is_disabled = 0
+        ), runs AS (
+            SELECT tr.parent_id AS id, CASE te.type WHEN 3 THEN 'delete' ELSE 'update' END AS event
+              FROM sys.triggers       tr
+              JOIN sys.trigger_events te ON te.object_id = tr.object_id
+             WHERE tr.is_disabled = 0 AND te.type IN (2, 3)
+             UNION ALL
+            SELECT s.id, s.event
+              FROM runs  r
+              JOIN steps s ON s.child = r.id AND s.effect = r.event
+        )
         SELECT o.name, CASE o.type WHEN 'V' THEN 'view' END,
-               CASE WHEN EXISTS (SELECT 1 FROM sys.triggers tr WHERE tr.parent_id = o.object_id AND tr.is_disabled = 0) THEN 1 END
+               CASE WHEN EXISTS (SELECT 1 FROM sys.triggers tr WHERE tr.parent_id = o.object_id AND tr.is_disabled = 0) THEN '1'
+                    WHEN r.lo <> r.hi THEN 'delete update'
+                    ELSE r.lo
+               END
           FROM sys.objects o
+     LEFT JOIN (SELECT id, MIN(event) AS lo, MAX(event) AS hi FROM runs GROUP BY id) r ON r.id = o.object_id
          WHERE o.schema_id = SCHEMA_ID()
            AND o.type IN ('U', 'V')
            AND o.is_ms_shipped = 0
+        OPTION (MAXRECURSION 0)
     EOT
 }
 
 sub fields_sql {
     my $self = shift;
-    $self->_no_temp(@_);
     my $type = $self->_type_sql('t.name');
     my $base = $self->_type_sql('st.name');
     return <<"    EOT";
@@ -1009,8 +1070,6 @@ sub fields_sql {
 }
 
 sub pk_sql {
-    my $self = shift;
-    $self->_no_temp(@_);
     return <<"    EOT";
         SELECT o.name, c.name
           FROM sys.indexes       i
@@ -1024,8 +1083,6 @@ sub pk_sql {
 }
 
 sub unique_sql {
-    my $self = shift;
-    $self->_no_temp(@_);
     return <<"    EOT";
         SELECT o.name, i.name, c.name
           FROM sys.indexes       i
@@ -1041,8 +1098,6 @@ sub unique_sql {
 }
 
 sub fk_sql {
-    my $self = shift;
-    $self->_no_temp(@_);
     return <<"    EOT";
         SELECT o.name, fk.name, c.name, ro.name, rc.name
           FROM sys.foreign_keys        fk
@@ -1052,6 +1107,7 @@ sub fk_sql {
           JOIN sys.columns             c   ON c.object_id = fkc.parent_object_id AND c.column_id = fkc.parent_column_id
           JOIN sys.columns             rc  ON rc.object_id = fkc.referenced_object_id AND rc.column_id = fkc.referenced_column_id
          WHERE o.schema_id = SCHEMA_ID()
+           AND ro.schema_id = SCHEMA_ID()
       ORDER BY o.name, fk.name, fkc.constraint_column_id
     EOT
 }
@@ -1071,12 +1127,6 @@ sub _type_sql {
              WHEN $name = 'timestamp' THEN 'rowversion'
              ELSE $name END
     EOT
-}
-
-sub _no_temp {
-    my $self = shift;
-    my (undef, $temp) = @_;
-    croak $NO_TEMP if defined $temp;
 }
 
 # }}} Scanning

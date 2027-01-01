@@ -4,11 +4,11 @@ use Fcntl();
 
 subtest 'from_fh accepts constructor params' => sub {
     my ($r, $w) = Atomic::Pipe->pair;
-    my $wp = Atomic::Pipe->from_fh('>&', $w->wh, use_io_select => 0);
-    my $rp = Atomic::Pipe->from_fh('<&', $r->rh, use_io_select => 0);
+    my $wp = Atomic::Pipe->from_fh('>&', $w->wh, max_read => 500);
+    my $rp = Atomic::Pipe->from_fh('<&', $r->rh, max_read => 500);
 
-    is($wp->use_io_select, 0, "writer stored the param");
-    is($rp->use_io_select, 0, "reader stored the param");
+    is($wp->max_read, 500, "writer stored the param");
+    is($rp->max_read, 500, "reader stored the param");
 
     $wp->write_message("hello");
     is($rp->read_message, "hello", "round trip works");
@@ -16,10 +16,10 @@ subtest 'from_fh accepts constructor params' => sub {
 
 subtest 'from_fd accepts constructor params' => sub {
     my ($r, $w) = Atomic::Pipe->pair;
-    my $wp = Atomic::Pipe->from_fd('>&', fileno($w->wh), use_io_select => 0);
-    my $rp = Atomic::Pipe->from_fd('<&', fileno($r->rh), use_io_select => 0);
+    my $wp = Atomic::Pipe->from_fd('>&', fileno($w->wh), max_read => 500);
+    my $rp = Atomic::Pipe->from_fd('<&', fileno($r->rh), max_read => 500);
 
-    is($wp->use_io_select, 0, "writer stored the param");
+    is($wp->max_read, 500, "writer stored the param");
 
     $wp->write_message("fd round trip");
     is($rp->read_message, "fd round trip", "round trip works");
@@ -27,7 +27,7 @@ subtest 'from_fd accepts constructor params' => sub {
 
 subtest 'unknown options croak' => sub {
     my ($r, $w) = Atomic::Pipe->pair;
-    my $unknown = qr/Unknown option 'compression'\. Valid options: max_read, mixed_data_mode, partial_timeout, read_blocking, read_size, use_io_select, write_blocking/;
+    my $unknown = qr/Unknown option 'compression'\. Valid options: max_read, mixed_data_mode, read_blocking, read_size, write_blocking/;
     like(dies { Atomic::Pipe->new(compression => 'zstd') },                      $unknown, "new() rejects an unknown option");
     like(dies { Atomic::Pipe->pair(compression => 'zstd') },                     $unknown, "pair() rejects an unknown option");
     like(dies { Atomic::Pipe->from_fh('>&', $w->wh, compression => 'zstd') },    $unknown, "from_fh() rejects an unknown option");
@@ -37,7 +37,7 @@ subtest 'unknown options croak' => sub {
         like(dies { Atomic::Pipe->new($key => 1) }, qr/Unknown option '$key'/, "new() rejects $key");
     }
 
-    ok(lives { Atomic::Pipe->new(mixed_data_mode => 1, read_size => 100, use_io_select => 0, read_blocking => 1, write_blocking => 1) }, "the valid options are accepted");
+    ok(lives { Atomic::Pipe->new(mixed_data_mode => 1, read_size => 100, read_blocking => 1, write_blocking => 1) }, "the valid options are accepted");
 };
 
 subtest 'mixed_data_mode param works on all constructors' => sub {

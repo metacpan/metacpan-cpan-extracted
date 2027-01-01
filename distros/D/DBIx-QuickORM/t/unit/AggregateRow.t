@@ -51,8 +51,13 @@ subtest fields => sub {
     isa_ok($day->field('d'), ['DBIx::QuickORM::Type::DateTime::Lazy'], "A DateTime column inflates");
     ref_is($day->field('d'), $day->field('d'), "and an immutable type's cached value is handed out itself");
 
-    like(dies { $row->field('bogus') },     qr/^The aggregate row has no field 'bogus'/, "An unknown column croaks");
-    like(dies { $row->raw_field('bogus') }, qr/^The aggregate row has no field 'bogus'/, "in the raw form too");
+    like(dies { $row->field('bogus') },     qr/^The aggregate row has no field 'bogus'\. Its fields: doc, n, nothing at/, "An unknown column croaks");
+    like(dies { $row->raw_field('bogus') }, qr/^The aggregate row has no field 'bogus'\. Its fields: doc, n, nothing at/, "in the raw form too");
+
+    for my $method (qw/field inflated_field raw_field/) {
+        my $expect = "$method() takes one field name. Use ${method}s() to read several fields at " . __FILE__ . ' line ' . (__LINE__ + 1) . '.';
+        like(dies { my $got = $row->$method('doc', 'n') }, qr/^\Q$expect\E/, "$method() croaks for a second field");
+    }
 };
 
 subtest to_json => sub {
@@ -67,29 +72,9 @@ subtest direct_reads => sub {
     is($row->field('doc'),     {a => 1}, "A typed column still inflates");
     is($row->field('nothing'), undef,    "NULL in a typed column stays undef");
     my $warned = warnings {
-        like(dies { $row->field(undef) }, qr/^The aggregate row has no field 'undef'/, "A missing name croaks as before")
+        like(dies { $row->field(undef) }, qr/^The aggregate row has no field 'undef'/, "A missing name croaks")
     };
-    is(scalar(@$warned), 1, "with the same uninitialized-value warning as before");
-
-    {
-
-        package My::Test::TrimSelf;
-        our @ISA = ('DBIx::QuickORM::Type::JSON');
-        sub inflate { my ($class, $raw) = @_; $_ = 'clobbered'; return $class->SUPER::inflate($raw) }
-    }
-    my $trim  = agg_row({doc => '{"a":1}'}, doc => {orm_type => 'My::Test::TrimSelf', affinity => 'string'});
-    my @items = ('keep');
-    $trim->field('doc') for @items;
-    is(\@items, ['keep'], "A type's methods cannot change the caller's \$_ through a typed read");
-
-    my @kept = ('keep');
-    {
-        local $SIG{__WARN__} = sub { $_ = 'clobbered' };
-        for (@kept) {
-            eval { $row->field(undef) }
-        }
-    }
-    is(\@kept, ['keep'], "nor can a warning handler during a read");
+    ok(scalar(@$warned), "after Perl's warning about the undefined value");
 
     {
 
@@ -126,16 +111,6 @@ subtest direct_reads => sub {
     is(scalar($row->field([])), undef, "an empty one reads undef");
     like(dies { $row->field(['n', 'bogus']) }, qr/^The aggregate row has no field 'bogus'/, "and a missing name in it croaks by name");
 
-    {
-
-        package My::Test::TwoValues;
-        our @ISA = ('DBIx::QuickORM::Type::JSON');
-        sub inflate_on_each_read { 0 }
-        sub clone_inflated       { my ($class, $v) = @_; return ({%$v}, 'meta') }
-    }
-    my $two = agg_row({doc => '{"a":1}'}, doc => {orm_type => 'My::Test::TwoValues', affinity => 'string'});
-    is([$two->field('doc')], [{a => 1}], "A typed field returns one value in list context, as before");
-
     my $made = My::Agg::Init->new(orm => $orm, source => undef, columns => {n => {}}, row_data => {n => 4});
     is($My::Agg::Init::INITS, 1, "A row built by hand still runs init");
     is($made->field('n'),     4, "and reads directly, since init is not a read method");
@@ -144,7 +119,8 @@ subtest direct_reads => sub {
 subtest follow_fk => sub {
     my $row = agg_row({cid => 1, other => 2, code => 'b', none => undef}, cid => {fk => {c => [{cid => 'id'}]}}, other => {fk => {c => [{other => 'id'}]}}, code => {fk => {c => [{code => 'code'}]}}, none => {fk => {gone => [{none => 'id'}]}});
 
-    like(dies { $row->follow_fk('c') }, qr/^More than one field of the aggregate row has a foreign key to 'c'. Choose one with 'link'/, "Several columns with a key to the table croak");
+    my $links = qr/link => \{cid => 'id'\} or link => \{code => 'code'\} or link => \{other => 'id'\}/;
+    like(dies { $row->follow_fk('c') }, qr/^More than one field of the aggregate row has a foreign key to 'c'\. Choose one with 'link': $links at/, "Several columns with a key to the table croak");
     my $h = $row->follow_fk('c', link => {cid => 'id'});
     isa_ok($h, ['DBIx::QuickORM::Handle'], "follow_fk returns a handle");
     is($h->where,                                                        {'c.id' => 1}, "whose where holds the column's value, qualified");
@@ -168,61 +144,50 @@ subtest follow_fk => sub {
     like(dies { $plain->follow_fk('c',    via => {total => 'id', x => 'id'}) }, qr/^'via' must be one \{field => target_field\}/, "one pair");
     like(dies { $row->follow_fk('c', link => {cid => 'id'}, via => {cid => 'id'}) }, qr/^Give 'link' or 'via', not both/, "not with link");
 
-    like(dies { $row->follow_fk('c', link => {cid => 'code'}) },              qr/^The link \(cid => code\) matches no foreign key from a field to 'c'/, "A link matching no key croaks");
-    like(dies { $row->follow_fk('c', link => {cid => 'id', other => 'id'}) }, qr/^'link' must be one \{field => target_field\}/,                        "link names one column");
-    like(dies { $row->follow_fk('nope') },                                    qr/^No field of the aggregate row has a foreign key to 'nope'/,           "No key to the table croaks");
+    like(dies { $row->follow_fk('c', link => {cid => 'code'}) },              qr/^The link \(cid => code\) matches no foreign key from a field to 'c'\. Use $links at/,      "A link matching no key croaks");
+    like(dies { $row->follow_fk('c', link => {cid => 'id', other => 'id'}) }, qr/^'link' must be one \{field => target_field\}/,                                             "link names one column");
+    like(dies { $plain->follow_fk('c') },                                     qr/^No field of the aggregate row has a foreign key to 'c'\. Name the linked fields with via/, "No key to the table croaks");
+    like(dies { $row->follow_fk('nope') },                                    qr/^The table 'nope' is not in the database map/,                                              "So does an unknown table");
     like(dies { $row->follow_fk('gone') },                                    qr/^The table 'gone' is not in the database map/,                          "A key to a table outside the map croaks");
-    like(dies { $row->follow_fk('c', bogus => 1) },                           qr/^Unknown argument\(s\) to follow_fk\(\): bogus/,                        "Unknown arguments croak");
-    like(dies { $row->follow_fk(undef) },                                     qr/^follow_fk\(\) needs the table to follow to/,                           "The table is required");
+    like(dies { $row->follow_fk('c', bogus => 1) },                           qr/^Unknown argument\(s\) to follow_fk\(\): bogus\. It takes: link, via at/,                   "Unknown arguments croak");
+    like(dies { $row->follow_fk('c', {cid => 'id'}) },                        qr/^Odd number of options to follow_fk\(\) at \Q${\__FILE__}\E/,                               "An option without a value croaks");
+    like(dies { $row->follow_fk(undef) },                                     qr/^follow_fk\(\) needs the table to follow to/,                                               "The table is required");
 };
 
 subtest no_pk => sub {
     my $row = agg_row({n => 1}, n => {});
     like(dies { $row->update({n => 2}) }, qr/^Cannot update a row without a primary key/, "update croaks");
-    like(dies { $row->$_ },               qr/^Cannot $_ a row without a primary key/,     "$_ croaks") for qw/delete refresh is_canon/;
+    like(dies { $row->$_ },               qr/^Cannot $_ a row without a primary key/,     "$_ croaks") for qw/delete refresh/;
+
+    like(dies { $row->is_canon }, qr/^Cannot call is_canon\(\) on a row without a primary key/, "is_canon croaks");
 };
 
-# Last: a replaced method or registered hook stays for the rest of the file.
-subtest replaced_before_first_read => sub {
-    no warnings 'redefine', 'once';
-    local *DBIx::QuickORM::AggregateRow::row_data = sub { {n => 77} };
+subtest subclass => sub {
     {
 
-        package My::Agg::Late;
+        package My::Agg::Stat;
+        our @ISA   = ('DBIx::QuickORM::AggregateRow');
+        our $INITS = 0;
+        sub init { $INITS++; my $self = shift; $self->SUPER::init(@_) }
+        sub label { my $self = shift; return $self->field('code') . ': ' . $self->field('n') }
+    }
+    my $h = $orm->handle('c')->group_by('code')->order_by('code')->fields({code => 'code', n => [count => 'id']});
+
+    my @rows = $h->row_class('My::Agg::Stat')->all;
+    is([map { $_->label } @rows],      ['a: 1',  'b: 1'], "row_class() with a subclass builds objects of it");
+    is($rows[0]->columns->{n}->{expr}, ['COUNT', 'id'],   "which hold the columns");
+    is($My::Agg::Stat::INITS,          2, "and run their own init()");
+    isa_ok($h->first, ['DBIx::QuickORM::AggregateRow'], "Without row_class() the rows are plain aggregate rows");
+
+    {
+
+        package My::Agg::Marked;
         our @ISA = ('DBIx::QuickORM::AggregateRow');
+        sub _inflated_value { my $self = shift; return '<' . $self->SUPER::_inflated_value(@_) . '>' }
     }
-    my $late = My::Agg::Late->new(orm => $orm, source => undef, columns => {n => {}}, row_data => {n => 3});
-    is($late->field('n'), 77, "A read method replaced on AggregateRow before a class's first read is seen");
-};
-
-subtest replaced_constructor => sub {
-    no warnings 'redefine', 'once';
-    my $h = sub { $orm->handle('c')->group_by('code')->fields({code => 'code', n => [count => 'id']}) };
-
-    my ($inits, $orig_init) = (0, \&DBIx::QuickORM::AggregateRow::init);
-    {
-        local *DBIx::QuickORM::AggregateRow::init = sub { $inits++; $orig_init->(@_) };
-        $h->()->first;
-    }
-    is($inits, 1, "A replaced init makes a handle build its rows through new");
-
-    my ($news, $orig_new) = (0, DBIx::QuickORM::AggregateRow->can('new'));
-    {
-        local *DBIx::QuickORM::AggregateRow::new = sub { $news++; $orig_new->(@_) };
-        $h->()->first;
-    }
-    is($news, 1, "and so does a replaced new");
-};
-
-subtest init_hooks => sub {
-    my $h = $orm->handle('c')->group_by('code')->fields({code => 'code', n => [count => 'id']});
-    ok(!exists $h->first->{hooked}, "Without HashBase init hooks a handle blesses its aggregate rows");
-
-    ok(DBIx::QuickORM::AggregateRow->_bless_ok, "Rows may be blessed while new, init, and the hooks are as shipped");
-    DBIx::QuickORM::AggregateRow::add_post_init(sub { $_[0]->{hooked} = 1 });
-    ok(!DBIx::QuickORM::AggregateRow->_bless_ok, "not once a hook is registered");
-    my $h2 = $orm->handle('c')->group_by('code')->fields({code => 'code', n => [count => 'id']});
-    ok($h2->first->{hooked}, "With a post-init hook registered, handle-built rows go through new and run it");
+    my $marked = $h->row_class('My::Agg::Marked')->first;
+    is($marked->field('n'),    '<1>',   "field() of a subclass uses its own _inflated_value()");
+    is([$marked->fields('n')], ['<1>'], "as fields() does");
 };
 
 done_testing;

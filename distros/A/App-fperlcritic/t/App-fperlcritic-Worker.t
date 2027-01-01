@@ -29,7 +29,15 @@ use Test::MockModule           ();
 use List::Util                 ();
 use Perl::Critic::Distribution ();    ## no critic (ProhibitUnusedImports) -- loaded for the worker to find, and for the mock to redefine
 
+use FindBin::libs;
+use FperlcriticPoll ();
+
+use App::fperlcritic::Cost ();
 use App::fperlcritic::Worker;
+
+# A worker saves the costs that it measures, by default in this directory.
+my $cache = File::Temp->newdir;
+local $ENV{XDG_CACHE_HOME} = "$cache";
 
 my $profile = <<'INI';
 only = 1
@@ -73,6 +81,43 @@ subtest critique => sub {
         my $worker = App::fperlcritic::Worker->new( critic => $critic->(), jobs => $jobs );
         is( $rows->( $worker->critique( \$fixture ) ), $plain, "with $jobs jobs, critique gives what Perl::Critic gives" );
     }
+};
+
+subtest 'violations at one place' => sub {
+    my $at_start = "only = 1\nseverity = 1\n[Modules::RequireVersionVar]\n[Modules::RequireExplicitPackage]\n[Modules::RequireEndWithOne]\n";
+    my $source   = "my \$x = 1;\n";
+    my @plain    = Perl::Critic->new( -profile => \$at_start )->critique( \$source );
+    my @places;
+    foreach my $violation (@plain) { push @places, join q{:}, @{ $violation->location }[ 0, 1 ] }
+    is( \@places, [ ('1:1') x 3 ], 'the three policies report at one place' );
+
+    # The first policy of Perl::Critic waits until the other two finish, so
+    # that a worker that keeps the order in which the policies finish puts
+    # its violation last.
+    my $finished = File::Temp->newdir;
+    my @mocks;
+    foreach my $name (qw( RequireVersionVar RequireExplicitPackage )) {
+        my $mock     = Test::MockModule->new("Perl::Critic::Policy::Modules::$name");
+        my $violates = $mock->original('violates');
+        $mock->redefine(
+            violates => sub {
+                my @violations = $violates->(@_);
+                IO::File->new( "$finished/$name", '>' ) or die "Cannot write $finished/$name: $!";
+                return @violations;
+            }
+        );
+        push @mocks, $mock;
+    }
+    my $slow     = Test::MockModule->new('Perl::Critic::Policy::Modules::RequireEndWithOne');
+    my $violates = $slow->original('violates');
+    $slow->redefine(
+        violates => sub {
+            FperlcriticPoll::poll( sub { -e "$finished/RequireVersionVar" && -e "$finished/RequireExplicitPackage" } ) or die "The other policies did not finish\n";
+            return $violates->(@_);
+        }
+    );
+    my $worker = App::fperlcritic::Worker->new( critic => Perl::Critic->new( -profile => \$at_start ), jobs => 3 );
+    is( $rows->( $worker->critique( \$source ) ), $rows->(@plain), 'in parallel, they come in the order of Perl::Critic, which perlcritic prints' );
 };
 
 subtest warm => sub {
@@ -192,6 +237,50 @@ subtest load_cache => sub {
 
     $loading->unmock('load_cache');
     ok( !$worker->load_cache('/bogus/lib/Foo.pm'), 'nor does a Distribution that has no load_cache' );
+};
+
+subtest 'the costs of the policies' => sub {
+    my @classes  = sort map { ref } $critic->()->policies;
+    my $measured = sub {
+        my ($store) = @_;
+        my @with;
+        foreach my $class (@classes) { push @with, $class if defined $store->per_line($class) }
+        return \@with;
+    };
+
+    foreach my $jobs ( 1, 3 ) {
+        my $file   = "$cache/critique-$jobs.json.gz";
+        my $worker = App::fperlcritic::Worker->new( critic => $critic->(), jobs => $jobs, cost => App::fperlcritic::Cost->new( file => $file ) );
+        $worker->critique( \$fixture );
+        my $saved = App::fperlcritic::Cost->new( file => $file );
+        is( $measured->($saved), \@classes, "with $jobs jobs, critique saves a cost for each policy, those after the queue too" );
+    }
+
+    my $file = "$cache/warm.json.gz";
+    App::fperlcritic::Worker->new( critic => $critic->(), cost => App::fperlcritic::Cost->new( file => $file ) )->warm( \$fixture );
+    my $saved = App::fperlcritic::Cost->new( file => $file );
+    is( $measured->($saved), \@classes, 'warm saves a cost for each policy' );
+
+    ok( App::fperlcritic::Worker->new( critic => $critic->() )->cost->isa('App::fperlcritic::Cost'), 'a worker has a store when it is given none' );
+    is( App::fperlcritic::Worker->new( critic => $critic->() )->cost->{file}, App::fperlcritic::Cost->default_file, 'in the default file' );
+};
+
+subtest 'the order of the queue' => sub {
+    my $store = App::fperlcritic::Cost->new( file => undef );
+    $store->record( 10, { 'Fake::Order::Cheap' => 0.1, 'Fake::Order::Costly' => 5, 'Fake::Order::Middle' => 1, 'Fake::Order::Twin' => 1 } );
+    my $worker = App::fperlcritic::Worker->new( critic => $critic->(), cost => $store );
+    my @queue  = map { bless {}, "Fake::Order::$_" } qw( Cheap Twin Unknown Costly Middle Other );
+    my @order  = map { ref( $queue[$_] ) =~ s/\AFake::Order:://rxs } $worker->_order( \@queue );
+    is( \@order, [qw( Unknown Other Costly Twin Middle Cheap )], 'the policies with no cost first, then the most expensive first, and ties in the order of the profile' );
+
+    my $file  = "$cache/order.json.gz";
+    my $other = App::fperlcritic::Cost->new( file => $file );
+    my $read  = App::fperlcritic::Worker->new( critic => $critic->(), cost => App::fperlcritic::Cost->new( file => $file ) );
+    $other->record( 10, { 'Fake::Order::Cheap' => 0.1, 'Fake::Order::Costly' => 5 } );
+    $other->save;
+    my @two = @queue[ 0, 3 ];
+    @order = map { ref( $two[$_] ) =~ s/\AFake::Order:://rxs } $read->_order( \@two );
+    is( \@order, [qw( Costly Cheap )], 'by what another process saved after the worker read the store' );
 };
 
 subtest 'the configuration' => sub {

@@ -3,23 +3,9 @@ use FindBin qw($Bin);
 use lib $Bin;
 use t_Common qw/oops/; # strict, warnings, Carp
 use t_TestCommon ':silent', qw/bug/; # Test2::V0 etc.
+use t_DDITestUtil qw/ $pkgname getPkgVar verifConfig setPkgVar callPkgNew /;
 
 use Data::Dumper::Interp;
-my $pkgname = "Data::Dumper::Interp";
-
-sub getPkgVar($) {
-  my ($varname) = @_;
-  no strict 'refs'; my $r = eval "\$${pkgname}::$varname"; die $@ if $@;
-  $r
-}
-sub setPkgVar($$) {
-  my ($varname, $value) = @_;
-  no strict 'refs'; eval "\$${pkgname}::$varname = \$value"; die $@ if $@;
-}
-sub callPkgNew(@) {
-  no strict 'refs'; my $r; eval "\$r = ${pkgname}->new(\@_)"; die $@ if $@;
-  $r
-}
 
 use File::Temp qw/tempfile tempdir/;
 
@@ -101,6 +87,7 @@ die "Expected initial ${pkgname}::Foldwidth to be undef"
   if defined getPkgVar("Foldwidth");
 () = ivis("abc");
 my $expected = getPkgVar("Foldwidth") // die "Foldwidth remained undef";
+verifConfig("Foldwidth", $expected);
 
 # COLUMNS should over-ride the actual terminal width
 setPkgVar("Foldwidth", undef); # re-enable auto-detect
@@ -108,6 +95,7 @@ setPkgVar("Foldwidth", undef); # re-enable auto-detect
   () = ivis("abc");
   die "${pkgname}::Foldwidth ",u(getPkgVar('Foldwidth'))," does not honor ENV{COLUMS}=$ENV{COLUMNS}"
     unless u(getPkgVar("Foldwidth")) == $expected + 13;
+  verifConfig("Foldwidth", $expected + 13);
 }
 
 # Verify auto-detect works more than once
@@ -132,7 +120,7 @@ if (unix_compatible_os()) {
     close(STDIN) or die;
     die "bug" unless POSIX::setsid()==$$; # Loose controlling tty
     open(my $ttyfd, "</dev/tty") && die "/dev/tty unexpectedly still available";
-    die "WHAT?? (should still be undef)" if defined(getPkgVar('Foldwidth'));
+    exit(252) if defined(getPkgVar('Foldwidth')); # WHAT?? (should still be undef)
     setPkgVar("Foldwidth", undef); # re-enable auto-detect
     () = ivis("abc");
     exit(getPkgVar('Foldwidth') // 253);

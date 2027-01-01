@@ -31,7 +31,7 @@ The source-download link and ?download=cgi redirect to the release copy
 on the reference site. They **never return the installed CGI source**.
 Private configuration stays private. Existing ?download=1 requests on
 executable IEC endpoints return the generated native PRG, not Perl.
-The reference server is HTTP-only today; use HTTP only for public data on
+The reference server supports HTTPS and retains HTTP without redirects; use HTTP only for public data on
 trusted networks. Use HTTPS where the actual device supports it. Hardware,
 certificate validation and hosting support vary.
 

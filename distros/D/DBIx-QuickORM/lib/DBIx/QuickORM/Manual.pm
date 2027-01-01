@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 =pod
 
@@ -14,7 +14,8 @@ DBIx::QuickORM::Manual - The DBIx::QuickORM manual.
 
 =head1 DESCRIPTION
 
-This page lists the manual pages. Start with L<DBIx::QuickORM/QUICKSTART>.
+This page lists the manual pages by task. If you are new to DBIx::QuickORM,
+read L<DBIx::QuickORM/QUICKSTART> first.
 
 =head1 START HERE
 
@@ -25,64 +26,74 @@ This page lists the manual pages. Start with L<DBIx::QuickORM/QUICKSTART>.
 Connecting, row operations, transactions, handles, temporary tables, and
 background queries, by example.
 
-=item * L<DBIx::QuickORM::Manual::DocSchema>
-
-The schema used by most examples in the documentation.
-
-=item * L<DBIx::QuickORM::Manual::DocSchema::Extended>
-
-The larger schema used by the examples that need more tables.
-
 =item * L<DBIx::QuickORM::Manual::DBIC>
 
-For DBIx::Class users: each task in DBIx::Class and in DBIx::QuickORM, side
-by side.
+For DBIx::Class users: each task in DBIx::Class and in DBIx::QuickORM, side by
+side, and the differences that break ported code.
 
 =item * L<DBIx::QuickORM::Manual::Glossary>
 
 The terms the documentation uses, such as canonical copy, lookup table, row
 data, and dialect, each defined in a few sentences.
 
+=item * L<DBIx::QuickORM::Manual::DocSchema>
+
+The tables that most examples in the documentation use.
+
+=item * L<DBIx::QuickORM::Manual::DocSchema::Extended>
+
+The tables for the examples that need more than users and posts.
+
 =back
 
-=head1 QUERIES
+=head1 READING ROWS
 
 =over 4
 
+=item * L<DBIx::QuickORM::Handle>
+
+Queries: conditions, order, limits, and every method that reads or writes the
+matching rows.
+
+=item * L<DBIx::QuickORM::Manual::Keys>
+
+Finding rows by primary key, one at a time or many at once, keys made of
+several fields, and keys that the ORM generates.
+
 =item * L<DBIx::QuickORM::Manual::Joins>
 
-Inner, left, and self joins, aliases, and join rows.
-
-=item * L<DBIx::QuickORM::Manual::Aggregates>
-
-C<group_by()>, C<having()>, computed fields, and aggregate rows.
+Rows of several tables in one query, with inner, left, and self joins.
 
 =item * L<DBIx::QuickORM::Manual::ForeignKeys>
 
-C<follow_fk()>, C<insert_fk()>, C<insert_many_fk()>, and foreign keys that
-are not declared in the database.
+Going from a row to its linked rows with C<follow_fk()>, and inserting linked
+rows with C<insert_fk()> and C<insert_many_fk()>. It also covers foreign keys
+that are not declared in the database.
 
-=item * L<DBIx::QuickORM::Manual::Background>
+=item * L<DBIx::QuickORM::Manual::Aggregates>
 
-C<async()>, C<aside()>, and C<forked()> queries.
-
-=item * L<DBIx::QuickORM::Manual::Replicas>
-
-Reading from read replicas with C<replica()>, and what lag means for rows.
-
-=item * L<DBIx::QuickORM::Manual::Failover>
-
-Moving the main connection to another server when the primary is down, with a dual-master example.
+Counting and grouping rows, and fields computed by the database, with
+C<group_by()> and C<having()>.
 
 =item * L<DBIx::QuickORM::Manual::TempTables>
 
 Temporary tables and views.
 
+=item * L<DBIx::QuickORM::Manual::Background>
+
+C<async()>, C<aside()>, and C<forked()> queries, which run while your code goes
+on. It also covers lost connections, and processes that fork.
+
 =back
 
-=head1 WRITING
+=head1 WRITING ROWS
 
 =over 4
+
+=item * L<DBIx::QuickORM/"CRUD operations">
+
+The methods of the ORM for single rows, such as C<insert()>, C<update_row()>,
+and C<delete_row()>, and the options that they share.
 
 =item * L<DBIx::QuickORM::Manual::BulkInsert>
 
@@ -90,46 +101,49 @@ C<insert_many()>, which inserts many rows in few statements.
 
 =item * L<DBIx::QuickORM::Manual::Upsert>
 
-C<upsert()>, C<upsert_many()>, and C<find_or_insert()>, which write rows by a
-unique key.
-
-=item * L<DBIx::QuickORM::Manual::Transactions>
-
-Transactions, savepoints, and C<retry>.
-
-=item * L<DBIx::QuickORM::Manual::Errors>
-
-Database errors, their kinds, and retrying.
+C<upsert()>, C<upsert_many()>, and C<find_or_insert()>, for rows that may
+already be in the database.
 
 =item * L<DBIx::QuickORM::Manual::ReadBack>
 
-How a row gets updated data after a write. Covers the C<read_back>
-modes and what each database supports.
+How a row object gets the values that the database set during a write, the
+C<read_back> modes, and which writes need C<RETURNING>.
+
+=item * L<DBIx::QuickORM::Manual::Transactions>
+
+Transactions, savepoints, isolation levels, and running a failed transaction
+again with C<retry>.
+
+=item * L<DBIx::QuickORM::Manual::Errors>
+
+Catching a database error, telling a duplicate key from a deadlock, and trying
+again.
+
+=back
+
+=head1 ROWS AND VALUES
+
+=over 4
+
+=item * L<DBIx::QuickORM::Manual::RowClasses>
+
+Methods and accessors on rows, plain hashrefs instead of rows, rows that are
+not in the database yet, and rows as JSON.
+
+=item * L<DBIx::QuickORM::Manual::RowData>
+
+The hashref behind every row object, and how to use it in place of a row.
 
 =item * L<DBIx::QuickORM::Manual::Caching>
 
 How the ORM caches rows and tracks which copy is current, and why it can
 refuse to write a stale row.
 
-=item * L<DBIx::QuickORM::Manual::RowData>
-
-The plain hashref behind every row: missing keys, undef values, what the ORM
-keeps about it, and passing it in place of a row.
-
-=back
-
-=head1 FIELDS AND VALUES
-
-=over 4
-
 =item * L<DBIx::QuickORM::Manual::Values>
 
-Inflation, deflation, and the C<raw()>, C<inflated()>, C<binary()>, and
-C<sql()> markers.
-
-=item * L<DBIx::QuickORM::Manual::Keys>
-
-Primary key forms, typed keys, and generated keys.
+What C<field()> returns for dates, JSON, UUIDs, and booleans, and what you can
+pass to C<insert()>, C<update()>, and C<where()>. It also covers the markers
+C<raw()>, C<inflated()>, C<binary()>, and C<sql()>.
 
 =item * L<DBIx::QuickORM::Manual::Types>
 
@@ -147,25 +161,21 @@ Writing a type for money. DBIx::QuickORM does not include a money type.
 
 =item * L<DBIx::QuickORM::Manual::ScanOverrides>
 
-Changing or adding to the schema the ORM reads from the database: types,
-time zones, omitted fields, keys, row classes, and missing tables.
+Changing or adding to the schema the ORM reads from the database: types, time
+zones, omitted fields, keys, row classes, and tables that may be missing.
 
 =item * L<DBIx::QuickORM::Manual::OrmClasses>
 
-An ORM defined in a Perl package, with tables inline or in classes of their
-own.
-
-=item * L<DBIx::QuickORM::Manual::RowClasses>
-
-Row classes for one table, every table, or one query.
+An ORM defined in a Perl package, with its tables in the same package or in
+classes of their own.
 
 =item * L<DBIx::QuickORM::Manual::SchemaBuilding>
 
-Writing the tables in code, and getting their SQL.
+Defining tables in Perl, then creating them or printing their SQL.
 
 =back
 
-=head1 DATABASES AND SPEED
+=head1 DATABASES, SERVERS, AND SPEED
 
 =over 4
 
@@ -177,13 +187,46 @@ What differs between the supported databases.
 
 Changing a dialect, or writing one for another database.
 
+=item * L<DBIx::QuickORM::Manual::Replicas>
+
+Sending reads to replicas with C<replica()>. A replica may be behind the
+primary server.
+
+=item * L<DBIx::QuickORM::Manual::Failover>
+
+Moving the main connection to another server when the primary is down, with a
+dual-master example.
+
 =item * L<DBIx::QuickORM::Manual::Optimizations>
 
 What is fast, what is slow, and the faster forms.
 
 =item * L<DBIx::QuickORM::Manual::Comparisons>
 
-QuickORM against other Perl ORMs, its lookup tables against each other, and the databases against each other.
+QuickORM against other Perl ORMs, its lookup tables against each other, and the
+databases against each other.
+
+=back
+
+=head1 OTHER REFERENCE PAGES
+
+=over 4
+
+=item * L<DBIx::QuickORM>
+
+Every argument of C<new()>, and every method of the ORM.
+
+=item * L<DBIx::QuickORM::Role::Row>
+
+Every method of a row.
+
+=item * L<DBIx::QuickORM::DSL>
+
+Every keyword of an ORM class, a table class, and a row class.
+
+=item * L<DBIx::QuickORM::Exception::DB>
+
+Every method of a database error.
 
 =back
 

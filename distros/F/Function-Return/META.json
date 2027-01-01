@@ -28,7 +28,7 @@
    "prereqs" : {
       "configure" : {
          "requires" : {
-            "Module::Build::Tiny" : "0.035"
+            "ExtUtils::MakeMaker" : "6.64"
          }
       },
       "develop" : {
@@ -62,7 +62,7 @@
    "provides" : {
       "Function::Return" : {
          "file" : "lib/Function/Return.pm",
-         "version" : "v0.151.1"
+         "version" : "v0.151.2"
       }
    },
    "release_status" : "stable",
@@ -77,7 +77,7 @@
          "web" : "https://github.com/kfly8/p5-Function-Return"
       }
    },
-   "version" : "v0.151.1",
+   "version" : "v0.151.2",
    "x_authority" : "cpan:KFLY",
    "x_contributors" : [
       "Mohammad S Anwar <mohammad.anwar@yahoo.com>",

@@ -2,6 +2,8 @@ package WWW::MailboxOrg::API::Spamprotect;
 
 # ABSTRACT: Spam protection API
 
+our $VERSION = '0.101';
+
 use Moo;
 with 'WWW::MailboxOrg::Role::API';
 use Params::ValidationCompiler qw( validation_for );
@@ -57,7 +59,7 @@ WWW::MailboxOrg::API::Spamprotect - Spam protection API
 
 =head1 VERSION
 
-version 0.100
+version 0.101
 
 =head2 status
 
@@ -78,7 +80,7 @@ Enable or disable spam protection. Required: C<account>, C<active>.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-www-mailboxorg/issues>.
 
 =head2 IRC

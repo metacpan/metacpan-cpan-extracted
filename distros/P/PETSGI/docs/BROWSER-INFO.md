@@ -48,9 +48,9 @@ for the allowlist, build and deployment instructions.
 
 Examples on the reference deployment:
 
-- http://petsgi.org/cgi-bin/pet40/petdisk-max/santa.cgi
-- http://petsgi.org/cgi-bin/pet40/petdisk-max/pilot.cgi
-- http://petsgi.org/cgi-bin/x16/serialcard/christmas.cgi
+- http://petsgi.org/pet/santa
+- http://petsgi.org/pet/pilot
+- http://petsgi.org/x16/christmas
 
 The browser helper and both PET Santa entry points were introduced in
 PETSGI 0.002; the curated CGI download links were added in 0.003. See [PET setup](PET-APPS.md) for read-only and writable

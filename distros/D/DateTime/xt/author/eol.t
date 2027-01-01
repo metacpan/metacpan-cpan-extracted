@@ -69,6 +69,7 @@ my @files = (
     't/49-without-sub-util.t',
     't/50large-seconds.t',
     't/51date-range.t',
+    't/52overflow.t',
     't/zzz-check-breaks.t'
 );
 

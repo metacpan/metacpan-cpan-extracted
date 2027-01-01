@@ -1,3 +1,140 @@
+0.000042  2026-12-31 23:09:03-08:00 America/Los_Angeles
+    - handle(), field(), and most methods without arguments, such as all(), now croak if given an extra argument. Before, handle('users', {id => 1})->delete ignored the condition and deleted every row.
+    - On SQLite, a misspelled field name in where(), having() or order_by() now dies. Before, it could match every row, and delete() then removed them all.
+    - The SQL for SQLite now has names in backticks, not in double quotes. A test that compares SQL text may need an update.
+    - and() and or() on a handle now put a condition given as SQL, such as \"a = 1 OR b = 2", in parentheses. Before, its OR could match rows outside the other condition.
+    - where() with a list that holds only the text -or or -and, such as {name => ['-or']}, now looks for that text. Before, it matched every row, and delete() removed them all.
+    - A foreign key into another schema (on MySQL and MariaDB, another database) no longer leads to a table of that name in the scanned one. If your code needs that link, declare it with fks.
+    - On MySQL, Percona, MariaDB and Oracle, a transaction now sends its isolation level only if txn() names one. A level that your code sets for the session then lasts until the ORM connects again.
+    - On MariaDB, a JSON field now gets the JSON type, and its db_type in the map is json, not longtext. To keep reading text, use raw_field(), or set the field to undef in types.
+    - On MySQL, Percona and MariaDB, schema building now croaks for on_delete or on_update => 'set default', which makes these servers refuse the delete or update. Use restrict instead.
+    - A field's name now gives it the JSON or UUID type only if its column can hold such data. Custom types must list enum or date columns in db_types to get them by name.
+    - Methods of a row and the join methods now croak for an option without a value. Before, $row->update({name => 'x'}, 'cas') wrote the row without comparing it.
+    - The ORM now looks for DBI callbacks on fetchrow_arrayref() once, when it connects. Set them in the connect sub, not on the handle later.
+    - clear_cache() now croaks for a table that is not in the database map, such as a misspelled name. Before, clear_cache('user') did nothing.
+    - find() on a handle with fields() now reads those fields, as find_many() does, and croaks if the handle has computed fields. Before, it read every default field.
+    - one() and only() now croak when limit() was given something that is not a number, as the other reads do. They returned undef.
+    - A format hint that returns no value, such as a match that fails, or more than one value now croaks. Before, a write of one row could store the wrong values in the other fields.
+    - $row->field('day') eq $datetime is now true for the same date and time, and ne is false. Before, the two were compared as text, which could differ.
+    - A date read from a row no longer equals undef. Comparisons such as < and <=> with undef now croak, so a sort by a field with NULL dates dies.
+    - On SQLite and DuckDB, the text of a database error now holds characters, not UTF-8 bytes. If your code decodes this text, remove that, and set an output encoding to print it.
+    - On Exasol and SQL Server, text passed as UTF-8 bytes is now stored as one character for each byte. Decode such text first, and on SQL Server use binary() for bytes in raw SQL.
+    - On SQL Server, text of more than 2,000 characters now dies in a sql_variant field, and in a varchar(n) or char(n) field if it holds characters outside ASCII. Use varchar(max) or nvarchar(max).
+    - qorm-generate-sql now prints UTF-8, so PostgreSQL accepts a file with accented letters. A class file that holds such letters needs use utf8, or they are encoded twice.
+    - When temp_table() fails, nothing stays in the database. Do not call it in a transaction that your code opened with its own BEGIN, because it may commit that transaction.
+    - Nested transactions are faster. Their savepoints are now named after their depth, so the name() of a transaction is no longer unique on its connection.
+    - A row now asks a type class once for inflated_is_immutable_for_cache() and inflate_on_each_read(). An answer that changes while the program runs is ignored.
+    - An error that the ORM raises for a handle now ends with your call, as in "(from all() at app.pl line 8)". A $SIG{__DIE__} handler now runs twice for such an error.
+    - only() now shows a stack trace when it finds a second row, so the error names your line.
+    - The texts of many errors have changed, so a program that compares error texts may need an update.
+    - With debug => 1, canon_status() and the error for a stale row now always name the call in your code, also for writes in a txn() block or through connection().
+    - The error for a row that is no longer canonical now also names a reconnect, a fork, or another copy of the row as a possible cause.
+    - Errors about a wrong link of follow_fk() or join(), or about an unknown join component, pool node, or option, now list the possible ones. Only new() does not list its options.
+    - Errors about a table that is not in the database map now add the reason if the table is elective, or was a temporary table that was dropped or rolled back.
+    - Errors about the type of a field now name the field, and more errors of schema building name the table. More of both show what to write.
+    - Errors about a missing key value in find_or_insert() and upsert() now mention the option by. insert_many() and upsert_many() now name the fields that differ between rows.
+    - The error for a reference in a field without a type now shows how to declare the type. Its old advice, raw => 1, could store HASH(0x...).
+    - The error for SQL that returns no rows, such as an UPDATE given to handle(), now says that the database ran the SQL, and it names do() on the ORM.
+    - The errors for a wrong option to find() and to delete() on a row now name these methods, not refresh_row() and delete_row().
+    - new() now checks the shape of all its arguments before it connects. An entry of the wrong shape for a missing elective table now croaks. Before, nothing reported it.
+    - new() on an ORM class now says that elective must be an arrayref of table names if you give it anything else. Before, it died with an internal Perl error.
+    - An ORM from offline() now says that it has no database when you call insert_many(), upsert_many(), or txn(). Before, these died with an internal Perl error.
+    - After a mistake, qorm-generate-sql now prints the reason and the usage line, and no longer the whole help. If the ORM class is not found, the error mentions -I.
+    - After a nested transaction read a row and rolled back, find() no longer returns the row as it was before an update in the transaction around it.
+    - A row object that reads a missing field in a transaction now needs a refresh() if that transaction rolls back. Before, find() could return the rolled back value.
+    - A forked child that dies in, or returns from, a txn() block of its parent no longer rolls back the parent's transaction.
+    - With txn(retry => $n), a forked child no longer runs the parent's block a second time when the block dies there. Before, it wrote the parent's rows again, outside the transaction.
+    - After a program makes a second ORM on the same database handle, txn() of that ORM now also croaks when a statement in it failed and your code caught the error.
+    - Calls that take a row object as the key, such as update_row(), now find its row when the key has a type that stores a value in another form.
+    - The row cache no longer grows with every row a long-running program reads. The keys of rows that the program has dropped are now removed.
+    - A read through a handle or a generated accessor no longer empties $@. A call that has to connect first, async(), aside() and forked() still empty it.
+    - $orm->txn() now uses the caller option that you pass. Before, it ignored the option.
+    - On SQLite, a row from insert() or upsert() now holds the number you gave to an identity field that is not the primary key. Before, the ORM read it back with one more query, or could not.
+    - insert() with read_back => 'off' into a table without a primary key now returns an empty row, not undef, when none of the values given can be returned, as with sql().
+    - order_by() on a handle now accepts sql() markers. Before, it died inside SQL::Abstract.
+    - SQL given to handle() may now end in a -- comment. Before, one(), only(), count() and where() on such a handle died with a syntax error.
+    - row_class() on a grouped handle now accepts a subclass of DBIx::QuickORM::AggregateRow. Before, reading a row croaked.
+    - follow_fk() on a row from vivify() that has no value for the foreign key now finds nothing. Before, it croaked, or followed the key of the stored row with the same primary key.
+    - On a native UUID key with a format hint that adds braces or drops the dashes, calls that take the key now find the cached row. Before, clear_cache() and delete_row() by key left it canonical.
+    - The JSON form of a row now keeps a text of 16 characters in a UUID field, such as a device id in device_uuid. Before, TO_JSON() read the characters as the bytes of a UUID.
+    - On SQLite, the JSON form of a row now has a UUID that another program stored as 16 bytes as these bytes, as field() does. Before, it had the UUID as text.
+    - Reading a boolean or JSON field of a row no longer opens a connection. Before, it did after disconnect() and in a forked child.
+    - Writes and find_many() no longer fail or store NULL when a method of a custom type, such as deflate() or generate_key_value(), assigns to $_, as while (<$fh>) does.
+    - upsert_many() no longer makes each generated key twice when it writes the rows one at a time.
+    - The map from db_map_from_schema() or offline() now lists the unique indexes made with add_index as unique keys, as a scan does.
+    - temp_tables() returns the number of temporary tables and views in scalar context. Before, it was always false there, even with tables left.
+    - find(), insert(), and join() on a handle of a temporary table that was dropped now croak, as reading the handle already did. Before, they used a later temporary table of the same name.
+    - After a join of a table with itself, the rows of the handle's own table can now always be updated. Before, this depended on the order of the rows.
+    - A connection no longer grows with every temporary table or view that ended. A program that makes one for each job kept about 1 kB for each.
+    - Programs that run under perl -w no longer get the warning "Subroutine DBIx::QuickORM::Role::Type::with redefined".
+    - The tests now need Carp 1.25. Before, installing on Perl 5.14 with its own Carp failed 8 test files.
+    - On DuckDB, a table with a dot or a double quote in its name can now have an identity column. Before, build_schema => 1 and temp_table() died.
+    - On SQLite, having() on a computed number, such as a count, now finds the right groups. SQL you write yourself and computed fields of a view still need a cast.
+    - On SQLite, a condition on a computed text field of a view, such as UPPER(name) AS loud, now finds its rows. To find bytes in such a field, use the binary() marker of DBIx::QuickORM::Value.
+    - On SQLite, a foreign key that spells the other table or its field in another letter case, such as REFERENCES users(id) for a table Users, can now be followed and joined.
+    - On SQLite, insert() in a transaction no longer warns about an uninitialized value when a trigger numbers the only field of a table without a primary key.
+    - On SQLite, schema building now creates tables that reference each other. Before, it croaked.
+    - With pretty => 1, build_sql() no longer croaks for a column without SQL on SQLite, and writes correct SQL for a column default that ends in a comment and a line break.
+    - On SQLite, delete(mark_deleted => 1) no longer croaks after the delete when a deleted row has a NULL primary key.
+    - On SQLite, an infinite DateTime is now stored as infinity or -infinity. Before, it was stored as text such as Inf Inf.000000Inf, and reading the field died.
+    - When ON DELETE RESTRICT stops a delete on SQLite, or on PostgreSQL 18 and later, kind() on the exception now returns foreign_key_violation, as on the other databases. It returned undef.
+    - On PostgreSQL, binary data is now stored as given in a column whose type is a domain over another domain. Before, such a column was treated as text.
+    - On PostgreSQL 12 and later, a foreign key to a partitioned table now gets its generated accessor, and an fk_accessors entry may name its field.
+    - On MySQL, Percona and MariaDB, upsert() now dies with a unique violation when another row matches in a unique index over a column prefix or an expression. Before, it overwrote that row.
+    - An upsert() that reads the row first, as on SQL Server and Oracle, and changes its primary key no longer makes the table's other cached rows stale.
+    - On MySQL, Percona and MariaDB, the scan now finds every permanent table and its fields in a session that sets sql_select_limit. Before, it left out some without an error.
+    - On MySQL, Percona and MariaDB, a program no longer crashes when it calls insert() on a Connection object from before a disconnect() or reconnect(). The call now dies with an error.
+    - On MySQL and Percona, rows can now be read from a temporary table that has an index over an expression. Before, the read died with an unknown column error.
+    - With DBD::mysql, new(build_schema => 1) now sends names and defaults outside ASCII as UTF-8. Before, a column could get a garbled name.
+    - MariaDB's system-versioned tables are now in the map. Before, every use of one died with 'is not in the database map'.
+    - On SQL Server, writes now also run a trigger that they reach through a foreign key action, such as ON DELETE CASCADE. Such a write cannot set the primary key with sql().
+    - On SQL Server, delete() and update() through a handle now return their own row count if a foreign key action runs a trigger without SET NOCOUNT ON. Before, they returned the trigger's count.
+    - On SQL Server, a refused write to a table with a trigger no longer makes the next query die, or the outer transaction fail after a nested one.
+    - On SQL Server, Firebird, and Exasol, a forked child no longer breaks the next call of its parent. On Firebird, end the child with POSIX::_exit(), not with exit().
+    - Text outside ASCII that Perl holds as Latin-1 no longer dies on Exasol, and no longer becomes ? in a varchar column on SQL Server.
+    - insert() on Oracle and SQL Server no longer dies when the generated key is 0.
+    - On Exasol through DBD::ODBC, a text of 16,384 or more characters is now stored as given. Before, a write could store the text of an earlier row instead, without an error.
+    - On Exasol, delete() now works with every condition. It died unless every condition compared with =, and mark_deleted => 1 died when more than one row matched.
+    - On Exasol, a HASHTYPE(16 BYTE) field whose name contains the word uuid, such as owner_uuid, now gets the UUID type, so an insert that leaves out such a key no longer dies.
+    - On Exasol, after a duplicate key failed a transaction at its COMMIT, the next insert of the same shape no longer dies with "Execution of prepared statement not allowed after exception".
+    - On Firebird, insert() now commits its row before it returns. Before, other connections did not see the row until the next statement, and a txn() that died next removed it.
+    - On Firebird, update() and upsert() can now set a BLOB field, such as JSON. Setting the primary key of such a table with sql() now croaks unless read_back is 'off'.
+    - On Firebird, a call such as insert() or all() now dies at most once after DDL such as CREATE INDEX on the same connection. Before, it died from then on.
+    - The DateTime type now also takes TIMESTAMP_S, _MS, _NS and TIMESTAMPTZ_NS fields on DuckDB, and smalldatetime on SQL Server. To keep the text of such a field, set it to undef in types.
+    - Reads through a handle with an and(), an order, a comparison such as >, or a list of values take about 30% to 50% less time when they find a row or two.
+    - find() and refresh_row() by a hashref or arrayref of the key take about half the time for a cached row, and about 40% less for one that is read.
+    - find() and refresh_row() by a UUID or another typed key take about 30% less time, and so does find() with cache => 0. Other calls of find() take about 10% less work.
+    - Reading many rows from a table whose key is a UUID takes about half the time.
+    - follow_fk() takes about 30% less time for a cached row, and about 20% less for one that is read. It sends no query for a foreign key that is NULL.
+    - A generated accessor for a foreign key takes about a quarter of the time for a cached row, and about half for one that is read.
+    - Reading a join is faster, most of all for many rows with bare(), which now take less than a third of the time.
+    - raw_field() is faster, and so is field() on a JSON or a boolean field. Reading rows and one boolean field of each takes about half the time.
+    - On MySQL and MariaDB, upsert() by an integer primary key no longer reads the row back in void context. It sends one statement, not four, if no other unique key could match a stored row. A row object that you hold for that row is then no longer canonical, so refresh() it before an update.
+    - insert(), update(), delete(), upsert() and find_or_insert() of one row are faster.
+    - Transactions are faster: BEGIN, COMMIT and ROLLBACK are now prepared once and used again.
+    - insert_many() is faster, most of all for tables with dates or other typed fields: 15% to 50% less time on SQLite without rows back, 10% to 30% with them. upsert_many() is faster too.
+    - insert_many() and upsert_many() now reuse their prepared statement, on PostgreSQL only if they return no rows. In a transaction, small batches take 60% to 90% less time on SQL Server and Exasol.
+    - On SQL Server and Exasol, upsert() and upsert_many() now send one MERGE. For 200 rows that takes about a seventh of the time. On Exasol, sessions that upsert the same rows at once no longer die with a transaction collision, unless their transaction read the table first. On SQL Server, a table with a trigger and a row with a value for an identity field are still written as before, and so is a row with an sql() value on both.
+    - On SQL Server, sessions that call upsert_many() at the same time can now deadlock when they insert new rows, even with different keys, and so can several upsert() calls in one transaction. Put them in a txn() with retry.
+    - On SQL Server, a failed upsert() in a txn() block now fails the transaction, as other failed statements do. Before, a program that caught the error could go on and commit.
+    - Add the dialect method upsert_write_sql(), for databases whose upsert is not an INSERT.
+    - Add the dialect methods namespace_sql() and scan_key_columns(). A dialect of your own can name the SQL that gives its schema and the settings that change what a scan finds.
+    - Add the dialect methods keeps_handles(), rereads_types(), commits_at_finish(), error_is_bytes() and having_number_sql(). Override them for a driver or a database that differs from most.
+    - insert() on Oracle takes about half the time when the database generates the key. It now also finds a key that a trigger or a default such as SYS_GUID() filled.
+    - insert_many() takes about a third less time on Oracle and Firebird, and is faster through the Generic dialect.
+    - On Exasol, an insert() that reads its generated key takes about 20% less time inside a transaction, and about 10% less on its own.
+    - The first connect to a database is faster, because the scan does less work for each field. With 100 tables it takes 20% to 33% less time.
+    - new() takes about half the time for a database that the program has scanned before. With only a few tables it gains less.
+    - Loading DBIx::QuickORM is a little faster. Atomic::Pipe and Digest::SHA are now loaded when they are first used.
+    - debug => 1 now costs almost nothing for calls that replace no row data.
+    - The dialect methods unique_rows() and, on DuckDB, unique_index_sql() are gone. unique_sql() on DuckDB now also returns the unique indexes.
+    - The dialect method update_returning_refused() is gone. supports_returning_update() now gets the map as its second argument, and returns false on DuckDB for a table that a foreign key references.
+    - New dialect method temp_refused() returns why the ORM cannot make temporary tables on a database. A dialect that defines it no longer has to refuse them in each method.
+    - New dialect methods supports_early_fks(), restates_isolation() and bind_output(). On Oracle, last_insert_id() now returns undef after an INSERT that you sent through the database handle.
+    - last_insert_id() of a dialect must now return undef, not 0, when the insert generated no key.
+    - A dialect outside the distribution now upgrades Latin-1 text before it is sent. Override text_to_db() to do nothing if that is wrong for its driver.
+    - Atomic::Pipe::XS is now a recommended module. forked() queries use it when it is installed.
+
 0.000041  2026-12-28 18:37:16-08:00 America/Los_Angeles
     - scan() on a connected dialect no longer loses the date or time kind of a column type that the dialect does not list.
     - Add DBIx::QuickORM::Dialect::Generic, a basic dialect for databases that have no dialect of their own. It is used only when you pass it in the dialect argument.

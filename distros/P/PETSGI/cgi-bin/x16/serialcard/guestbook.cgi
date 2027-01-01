@@ -37,7 +37,7 @@ use PETSGI::App::Guestbook;
 use PETSGI::Adapter::X16FormCGI;
 use PETSGI::Target::X16::Guestbook;
 my $db=$ENV{PETSGI_GUESTBOOK_DB}//"$FindBin::RealBin/../../../guestbook/guestbook.sqlite";
-my $app=PETSGI::App::Guestbook->new(db=>$db);
+my $app=PETSGI::App::Guestbook->new(db=>$db,platform=>'x16',interface=>'serialcard');
 PETSGI::Adapter::X16FormCGI->run(
     client_name=>'PETSGI-GUESTBOOK.PRG',
     get=>sub {$app->get(@_)},

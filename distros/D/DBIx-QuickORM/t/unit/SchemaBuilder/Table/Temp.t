@@ -7,7 +7,7 @@ my $orm = bless {}, 'My::FakeORM';
 my $new = sub { DBIx::QuickORM::SchemaBuilder::Table::Temp->new(orm => $orm, name => 't') };
 
 isa_ok($new->(), ['DBIx::QuickORM::SchemaBuilder::Table'], "A temporary table builder is a table builder");
-like(dies { $new->()->build }, qr/A table needs at least one column/, "build() needs a column");
+like(dies { $new->()->build }, qr/^The table '\w+' needs at least one column at/, "build() needs a column");
 
 subtest build => sub {
     my @built;

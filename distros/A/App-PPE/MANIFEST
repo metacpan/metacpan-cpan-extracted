@@ -1,7 +1,7 @@
-Build.PL
 Changes
 LICENSE
 META.json
+Makefile.PL
 README.md
 cpanfile
 img/example-critical.png

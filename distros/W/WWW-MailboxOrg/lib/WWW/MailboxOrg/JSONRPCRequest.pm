@@ -2,6 +2,8 @@ package WWW::MailboxOrg::JSONRPCRequest;
 
 # ABSTRACT: JSON-RPC 2.0 request object
 
+our $VERSION = '0.101';
+
 use Moo;
 
 
@@ -24,10 +26,16 @@ has params => (
 
 
 has id => (
-    is       => 'ro',
-    predicate => 'has_id',
+    is => 'ro',
 );
 
+
+# Value-based, not existence-based: Moo would report a request as having an id
+# as soon as the key exists, but a notification sets the id to undef.
+sub has_id {
+    my ($self) = @_;
+    return defined $self->{id};
+}
 
 has url => (
     is       => 'ro',
@@ -46,8 +54,8 @@ sub to_hash {
     my %hash = (
         jsonrpc => $self->jsonrpc,
         method  => $self->method,
-        id      => $self->id,
     );
+    $hash{id} = $self->id if $self->has_id;
     my $params = $self->params;
     $hash{params} = $params if $params && (ref($params) eq 'ARRAY' ? @$params : %$params);
     return \%hash;
@@ -68,7 +76,7 @@ WWW::MailboxOrg::JSONRPCRequest - JSON-RPC 2.0 request object
 
 =head1 VERSION
 
-version 0.100
+version 0.101
 
 =head1 SYNOPSIS
 
@@ -100,7 +108,8 @@ ArrayRef of positional parameters or HashRef of named parameters.
 
 =head2 id
 
-Request ID for correlating responses. Undef for notifications.
+Request ID for correlating responses. Undef for notifications - a notification
+carries no id, so C<has_id> is false for it.
 
 =head2 url
 
@@ -112,13 +121,14 @@ Hashref of HTTP headers (e.g. HPLS-AUTH).
 
 =head2 to_hash
 
-Returns a hashref representation for JSON encoding.
+Returns a hashref representation for JSON encoding. A request without an id
+carries no C<id> member at all - that is what makes it a notification.
 
 =head1 SUPPORT
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-www-mailboxorg/issues>.
 
 =head2 IRC

@@ -1,12 +1,11 @@
-#! /usr/bin/perl -w
+#!/usr/bin/perl -w
 #
-#	@(#)$Id: BugReport,v 100.5 2002/02/08 22:48:42 jleffler Exp $
+# Produce output for a Informix Database Driver for Perl DBI Bug Report
 #
-#	Produce output for a Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31) Bug Report
-#
-#	Copyright 1999 Jonathan Leffler
-#	Copyright 2000 Informix Software Inc
-#	Copyright 2002 IBM
+# Copyright 1999 Jonathan Leffler
+# Copyright 2000 Informix Software Inc
+# Copyright 2002 IBM
+# Copyright 2026 HCL Technologies Ltd.  All rights reserved.
 #
 # * See Notes/bug.reports for lots more details.
 # * By default (no arguments), produces just the most basic bug

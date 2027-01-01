@@ -184,67 +184,67 @@ CREATE TABLE audit_log (
     action       text         NOT NULL
 );
 
-CREATE TABLE "files" (
-    "id"      integer    PRIMARY KEY,
+CREATE TABLE `files` (
+    `id`      integer    PRIMARY KEY,
 
-    "name"    text       NOT NULL,
-    "data"    blob
+    `name`    text       NOT NULL,
+    `data`    blob
 );
 
-CREATE TABLE "users" (
-    "id"             integer         PRIMARY KEY,
+CREATE TABLE `users` (
+    `id`             integer         PRIMARY KEY,
 
-    "uuid"           uuid                                                     UNIQUE,
-    "name"           text                                         NOT NULL,
-    "email"          varchar(255)                                             UNIQUE,
-    "prefs"          json,
-    "created"        datetime        DEFAULT CURRENT_TIMESTAMP    NOT NULL,
-    "referred_by"    integer,
+    `uuid`           uuid                                                     UNIQUE,
+    `name`           text                                         NOT NULL,
+    `email`          varchar(255)                                             UNIQUE,
+    `prefs`          json,
+    `created`        datetime        DEFAULT CURRENT_TIMESTAMP    NOT NULL,
+    `referred_by`    integer,
 
-    FOREIGN KEY ("referred_by") REFERENCES "users" ("id")
+    FOREIGN KEY (`referred_by`) REFERENCES `users` (`id`)
 );
 
-CREATE TABLE "posts" (
-    "id"         integer    PRIMARY KEY,
+CREATE TABLE `posts` (
+    `id`         integer    PRIMARY KEY,
 
-    "user_id"    integer                       NOT NULL,
-    "title"      text                          NOT NULL,
-    "status"     text       DEFAULT 'draft'    NOT NULL,
-    "views"      integer    DEFAULT '0'        NOT NULL,
+    `user_id`    integer                       NOT NULL,
+    `title`      text                          NOT NULL,
+    `status`     text       DEFAULT 'draft'    NOT NULL,
+    `views`      integer    DEFAULT '0'        NOT NULL,
 
-    CHECK ("status" IN ('draft', 'published')),
-    FOREIGN KEY ("user_id") REFERENCES "users" ("id")
+    CHECK (`status` IN ('draft', 'published')),
+    FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
 );
-CREATE INDEX "posts_user_id_idx" ON "posts" ("user_id");
+CREATE INDEX `posts_user_id_idx` ON `posts` (`user_id`);
 
-CREATE TABLE "sessions" (
-    "id"         uuid,
+CREATE TABLE `sessions` (
+    `id`         uuid,
 
-    "user_id"    integer    NOT NULL,
+    `user_id`    integer    NOT NULL,
 
-    PRIMARY KEY ("id"),
-    FOREIGN KEY ("user_id") REFERENCES "users" ("id")
-);
-
-CREATE TABLE "comments" (
-    "id"         integer    PRIMARY KEY,
-
-    "post_id"    integer    NOT NULL,
-    "user_id"    integer    NOT NULL,
-    "body"       text       NOT NULL,
-
-    FOREIGN KEY ("post_id") REFERENCES "posts" ("id")
+    PRIMARY KEY (`id`),
+    FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
 );
 
-CREATE TABLE "post_tags" (
-    "post_id"    integer,
-    "tag"        varchar(50),
+CREATE TABLE `comments` (
+    `id`         integer    PRIMARY KEY,
 
-    PRIMARY KEY ("post_id", "tag"),
-    FOREIGN KEY ("post_id") REFERENCES "posts" ("id")
+    `post_id`    integer    NOT NULL,
+    `user_id`    integer    NOT NULL,
+    `body`       text       NOT NULL,
+
+    FOREIGN KEY (`post_id`) REFERENCES `posts` (`id`)
 );
 
-CREATE VIEW "popular_posts" AS SELECT id, title, views FROM posts WHERE views >= 100;
+CREATE TABLE `post_tags` (
+    `post_id`    integer,
+    `tag`        varchar(50),
+
+    PRIMARY KEY (`post_id`, `tag`),
+    FOREIGN KEY (`post_id`) REFERENCES `posts` (`id`)
+);
+
+CREATE VIEW `popular_posts` AS SELECT id, title, views FROM posts WHERE views >= 100;
 EOT
     postgresql => $EXTENDED_SCHEMA,
     mariadb    => <<'EOT',

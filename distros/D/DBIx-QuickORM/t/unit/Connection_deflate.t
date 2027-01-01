@@ -4,12 +4,16 @@ use Test2::V0;
 use lib 't/lib';
 use DBIx::QuickORM::Test::SQLite;
 
+use DateTime;
 use DBI;
+use JSON::PP();
 use DBIx::QuickORM;
 use DBIx::QuickORM::Test::Type::Box;
 use DBIx::QuickORM::Value qw/raw inflated binary sql/;
 
 my $BOX = '+DBIx::QuickORM::Test::Type::Box';
+
+@My::Moment::ISA = ('DateTime');
 
 sub orm {
     my $dbh = DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1});
@@ -39,7 +43,13 @@ subtest insert => sub {
     $orm->insert(things => {id => 3, tags => 'd', plain => 'box:e'});
     is([stored($orm, 'SELECT tags, plain FROM things WHERE id = 3')], ['d', 'box:e'], "Other plain values are sent as given, typed or not");
 
-    like(dies { $orm->insert(things => {id => 4, plain => ['x']}) }, qr/^The field 'plain' of 'things' has no type to deflate a reference with/, "A reference on a field without a type croaks");
+    my $advice = sub { qr/^\QThe field 'plain' of 'things' has no type to deflate a reference with. Give the field a type in 'types', such as {things => {plain => '$_[0]'}}, or pass the value as a string. For SQL use sql('...'), and for a PostgreSQL array raw([...]), both from DBIx::QuickORM::Value at / };
+    like(dies { $orm->insert(things => {id => 4, plain => ['x']}) }, $advice->('JSON'), "A reference on a field without a type croaks, and the message shows how to declare the type");
+    my $dt = DateTime->new(year => 2026);
+    like(dies { $orm->insert(things => {id => 4, plain => $dt}) },                                $advice->('DateTime'),  "For a DateTime object the message shows that type");
+    like(dies { $orm->insert(things => {id => 4, plain => bless($dt->clone, 'My::Moment')}) },    $advice->('DateTime'),  "and for a subclass of DateTime");
+    like(dies { $orm->insert(things => {id => 4, plain => JSON::PP::true()}) },                   $advice->('Boolean'),   "For a JSON boolean it shows Boolean");
+    like(dies { $orm->insert(things => {id => 4, plain => DateTime::Duration->new(days => 1)}) }, $advice->('+My::Type'), "For an object that no type of the library takes, it shows a class of your own");
 
     $orm->insert(things => {id => 5, tags => 'box:f'}, raw => 1);
     is(stored($orm, 'SELECT tags FROM things WHERE id = 5'), 'box:f', "raw => 1 sends values as given");
@@ -137,6 +147,33 @@ subtest format => sub {
     is([stored($orm, "SELECT id, owner_uuid FROM tokens WHERE id = 'raw-id'")], ['raw-id', 'not a uuid'], "Values the type does not deflate are sent as given");
 };
 
+subtest format_returns_one_value => sub {
+    my $U   = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
+    my $dbh = DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1});
+    $dbh->do("CREATE TABLE tokens (id INTEGER PRIMARY KEY, token CHAR(36), note TEXT)");
+    my %format = (
+        0 => sub { $_[0] =~ m/^(\d+)\z/ },       # a match that fails returns an empty list
+        2 => sub { $_[0] =~ m/^(\w+)-(\w+)/ },
+        1 => sub { $_[0] =~ m/^(\w+)/ },         # the sub is called in list context, so this returns the capture
+    );
+
+    for my $count (0, 2) {
+        my $orm   = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, types => {tokens => {token => {class => 'UUID', format => $format{$count}}}});
+        my $error = qr/^The 'format' hint of the field 'token' of 'tokens' must return one value, but it returned $count at /;
+        $dbh->do("DELETE FROM tokens");
+        $dbh->do("INSERT INTO tokens (id, token, note) VALUES (1, 'old', 'old')");
+
+        like(dies { $orm->insert(tokens => {token => $U, note => 'new'}) },                                    $error, "insert() croaks for $count values");
+        like(dies { $orm->insert_many(tokens => [{token => $U, note => 'new'}]) },                             $error, "and so does insert_many()");
+        like(dies { $orm->update_row(tokens => {id => 1}, {token => $U, note => 'new'}, enforce_canon => 0) }, $error, "and update_row()");
+        like(dies { $orm->handle('tokens')->where({token => $U})->all },                                       $error, "and a condition");
+        is($dbh->selectall_arrayref("SELECT id, token, note FROM tokens"), [[1, 'old', 'old']], "and nothing is written");
+    }
+
+    my $orm = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, types => {tokens => {token => {class => 'UUID', format => $format{1}}}});
+    is($orm->insert(tokens => {token => $U, note => 'new'}), hash { field token => '0190a6e8'; field note => 'new'; etc }, "One captured value is stored");
+};
+
 subtest format_where_and_raw => sub {
     my $U   = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
     my $dbh = DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1});
@@ -232,12 +269,12 @@ subtest type_loading => sub {
 
     like(
         dies { DBIx::QuickORM->new(dbh => $dbh, types => {t => {v => '+No::Such::Type'}}) },
-        qr{^'types' names the type '\+No::Such::Type', which could not be loaded: Can't locate No/Such/Type\.pm},
+        qr{^The field 'v' of the table 't' in 'types' has the type '\+No::Such::Type', which could not be loaded: Can't locate No/Such/Type\.pm},
         "A type that cannot be loaded croaks in new()",
     );
     like(
         dies { DBIx::QuickORM->new(dbh => $dbh, db_map => {t => {fields => {v => {affinity => 'string', db_type => 'text', type => 'text', orm_type => 'No::Such::Type'}}, pk => undef, unique => [], fk => {}}}) },
-        qr{^'db_map' names the type '\+No::Such::Type', which could not be loaded},
+        qr{^The field 'v' of the table 't' in 'db_map' has the type '\+No::Such::Type', which could not be loaded},
         "and so does a type a given map names",
     );
 };

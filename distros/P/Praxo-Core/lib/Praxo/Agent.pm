@@ -9,35 +9,11 @@ use Praxo::Models ();
 use Praxo::Errors qw(praxo_error error_code);
 use Praxo::Execution ();
 use Praxo::ExecutionCorrelation ();
+use Praxo::Lifecycle ();
+use Praxo::Agent::Model ();
+use Praxo::Agent::FuncTool ();
 
 our @EXPORT_OK = qw(run_agent);
-
-package Praxo::Agent::FuncTool;
-
-sub new {
-    my ($class, $name, $description, $function, $parameters, $risk) = @_;
-    return bless {
-        name => $name // '',
-        description => $description // '',
-        function => $function,
-        parameters => $parameters,
-        risk => $risk,
-    }, $class;
-}
-
-sub name { $_[0]->{name} }
-sub description { $_[0]->{description} }
-sub invoke { $_[0]->{function}->($_[1]) }
-
-sub spec {
-    my ($self) = @_;
-    return Praxo::Models::tool_spec(
-        name => $self->{name},
-        description => $self->{description},
-        parameters => $self->{parameters},
-        risk => $self->{risk},
-    );
-}
 
 package Praxo::Agent::ToolRegistry;
 
@@ -116,6 +92,7 @@ sub new {
         on_interrupt => undef,
         deadline => undef,
         outcome_ledger => undef,
+        lifecycle_observer => undef,
     }, $class;
 }
 
@@ -166,11 +143,13 @@ sub run {
     my ($self, $session, $prompt) = @_;
     my $options = $self->{options};
     my $deadline = $options->{deadline};
-    my $run_id = 'run-' . time() . '-' . (++$run_sequence);
+    my $run_id = Praxo::Lifecycle::new_id();
     return Praxo::ExecutionCorrelation::_run_scope(
         $run_id, $session->{id}, sub {
+            return Praxo::Lifecycle::with_run(
+                $options->{lifecycle_observer}, $run_id, $session->{id}, sub {
             if (defined $deadline
-                && (!looks_like_number($deadline) || $deadline <= 0)) {
+                && (!Scalar::Util::looks_like_number($deadline) || $deadline <= 0)) {
                 die _deadline_error();
             }
             if (defined $deadline) {
@@ -179,6 +158,7 @@ sub run {
                 });
             }
             return $self->_run_impl($session, $prompt, $run_id);
+            });
         },
     );
 }
@@ -199,27 +179,11 @@ sub _run_impl {
     my $result;
     my $committed = 0;
     my $ok = eval {
-        Praxo::Execution::check_deadline();
+        Praxo::Lifecycle::check($options);
         _emit($options, 'run.started', $session->{id}, $run_id);
         for $step (1 .. $max_steps) {
-            Praxo::Execution::check_deadline();
-            _authorize($options, Praxo::Models::action(
-                kind => 'model.generate', session_id => $session->{id},
-            ));
-            if ($options->{context}) {
-                my ($compacted, $context_ok) = $options->{context}->compact(\@messages);
-                Praxo::Errors::praxo_error('AGENT_CONTEXT_BUDGET', 'context budget') unless $context_ok;
-                @messages = @$compacted;
-            }
-            my $request = Praxo::Models::request(
-                messages => \@messages,
-                tools => $options->{tools} ? $options->{tools}->specs() : [],
-                tool_choice => $options->{tool_choice},
-            );
-            Praxo::Execution::check_deadline();
-            my $response = $options->{on_delta} && $options->{model}->can('generate_stream')
-                ? $options->{model}->generate_stream($request, $options->{on_delta})
-                : $options->{model}->generate($request);
+            Praxo::Lifecycle::check($options);
+            my $response = _model_step($options, $session->{id}, \@messages);
             Praxo::Execution::check_deadline();
             $usage = Praxo::Models::usage_plus($usage, $response->{usage} // {});
             my $total = ($usage->{inputTokens} // 0) + ($usage->{outputTokens} // 0);
@@ -265,7 +229,7 @@ sub _run_impl {
     if (!$ok) {
         my $error = $@;
         if (Praxo::Execution::deadline_expired()
-            && error_code($error) ne 'AGENT_DEADLINE_EXCEEDED') {
+            && Praxo::Errors::error_code($error) ne 'AGENT_DEADLINE_EXCEEDED') {
             my $deadline_error = _deadline_error();
             Praxo::Errors::attach_secondary($deadline_error, $error);
             $error = $deadline_error;
@@ -287,7 +251,7 @@ sub _run_impl {
             1;
         } or Praxo::Errors::attach_secondary($error, $@);
         eval {
-            my $code = error_code($error);
+            my $code = Praxo::Errors::error_code($error);
             my $state = $code eq 'AGENT_CANCELLED' ? 'cancelled' : 'failed';
             my $reason = $code eq '' ? 'EXECUTION_INTERNAL' : $code;
             Praxo::Execution::record_outcome(
@@ -307,6 +271,13 @@ sub _run_impl {
 }
 
 sub _invoke_tool {
+    my @args = @_;
+    return Praxo::Lifecycle::action('toolAction', sub {
+        return _invoke_tool_impl(@args);
+    });
+}
+
+sub _invoke_tool_impl {
     my ($options, $call, $run_id, $session_id) = @_;
     my $original_name = $call->{name};
     my $original_arguments = _deep_copy($call->{arguments} // {});
@@ -348,9 +319,12 @@ sub _invoke_tool {
     _emit($options, 'tool.call', $session_id, $run_id, {
         name => $call->{name}, arguments => _deep_copy($call->{arguments} // {}),
     });
-    Praxo::Execution::check_deadline();
-    my $value = $tool->invoke($call->{arguments} // {});
-    Praxo::Execution::check_deadline();
+    Praxo::Lifecycle::check($options);
+    my $value = Praxo::Lifecycle::span('toolAttempt', sub {
+        my $value = $tool->invoke($call->{arguments} // {});
+        Praxo::Lifecycle::check($options);
+        return $value;
+    });
     return Praxo::Models::message_tool(
         Praxo::Json::stringify($value),
         $call->{id} // '',
@@ -471,11 +445,13 @@ sub _deep_copy {
 sub _authorize {
     my ($options, $action) = @_;
     return unless $options->{policy};
+    return Praxo::Lifecycle::span('policy', sub {
     my $decision = $options->{policy}->($action);
     Praxo::Errors::praxo_error('POLICY_ERROR', 'policy: invalid authorization decision')
         unless Praxo::Models::valid_decision($decision);
     Praxo::Errors::praxo_error('POLICY_ERROR', 'policy denied the action')
         unless $decision->{allowed};
+    });
 }
 
 sub _emit {

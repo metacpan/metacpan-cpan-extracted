@@ -91,6 +91,8 @@ my $user = $session{CurrentUser};
 my $start_date = RT::Date->new( $user );
 if ( $StartDate ) {
     $start_date->Set( Value => $StartDate, Format => 'unknown' );
+    # The day DST starts can be parsed as 23:00 of the day before.
+    RT::Extension::TimeTracking->SetDateToMidnightForDST( $start_date );
 }
 else {
     $start_date->SetToNow;
@@ -98,20 +100,23 @@ else {
       RT::Extension::TimeTracking::WeekStartDate( $user, $start_date, RT->Config->Get( 'TimeTrackingFirstDayOfWeek' ) );
     $start_date = $week_start_date if $ret;
 }
-$start_date->SetToMidnight( Timezone => 'user' );
+# SetToMidnight applies the offset of the given time, not of midnight.
+$start_date->Unix( $start_date->Timelocal( 'user', 0, 0, 0, ( $start_date->Localtime('user') )[ 3 .. 5 ] ) );
 
 my $end_date = RT::Date->new( $user );
 if ( $EndDate ) {
     $end_date->Set( Value => $EndDate, Format => 'unknown' );
+    RT::Extension::TimeTracking->SetDateToMidnightForDST( $end_date );
 }
 else {
     $end_date->SetToNow;
 }
-$end_date->SetToMidnight( Timezone => 'user' );
+$end_date->Unix( $end_date->Timelocal( 'user', 0, 0, 0, ( $end_date->Localtime('user') )[ 3 .. 5 ] ) );
 
 my $exclusive_end_date = RT::Date->new( $user );
 $exclusive_end_date->Set( Value => $end_date->Unix, Format => 'Unix' );
 $exclusive_end_date->AddDays( 1 );
+RT::Extension::TimeTracking->SetDateToMidnightForDST( $exclusive_end_date );
 
 my %ticket_worked;
 my $total_time_worked = 0;

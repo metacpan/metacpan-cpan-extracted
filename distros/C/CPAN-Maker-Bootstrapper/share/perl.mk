@@ -25,22 +25,42 @@ PERL_BIN_CHECKED_FILES = $(PERL_BIN_FILES:%=%.checked)
 
 CLEANFILES += $(TIDY_FILES) $(CRITIC_FILES) $(ERR_FILES) $(PERL_CHECKED_FILES) $(PERL_BIN_CHECKED_FILES)
 
+# .pm files are created from .pm.in files. They are read-only, so that you
+# don't edit the wrong one, and so that we can tell them from yours.
 ifeq ($(POD),extract)
 
 %.pm %.pod &: %.pm.rendered
-	$(NO_ECHO)$(PODEXTRACT) -i $< -o $*.pm -p $*.pod
+	$(NO_ECHO)rm -f $*.pm; \
+	$(PODEXTRACT) -i $< -o $*.pm -p $*.pod && chmod a-w $*.pm
 
 else ifeq ($(POD),remove)
 
 %.pm: %.pm.rendered
-	$(NO_ECHO)$(PODEXTRACT) -i $< -o $@ -p /dev/null
+	$(NO_ECHO)rm -f $@; \
+	$(PODEXTRACT) -i $< -o $@ -p /dev/null && chmod a-w $@
 
 else
 
 %.pm: %.pm.rendered
-	$(NO_ECHO)cp $< $@
+	$(NO_ECHO)rm -f $@; \
+	cp $< $@ && chmod a-w $@
 
 endif
+
+# A .pm file without a .pm.in file would be added to the distribution.
+.PHONY: check-sources
+check-sources:
+	$(NO_ECHO)failed=""; \
+	for f in $$(find lib -name '*.pm' 2>/dev/null | sort); do \
+	  [[ -e "$$f.in" ]] && continue; \
+	  failed=1; \
+	  if [[ -n "$$(find "$$f" ! -perm -u+w)" ]]; then \
+	    echo "ERROR: $$f was created from $$f.in, which is gone. Remove $$f, or run 'make clean'." >&2; \
+	  else \
+	    echo "ERROR: $$f has no $$f.in. If you wrote it, rename it to $$f.in. If not, remove it." >&2; \
+	  fi; \
+	done; \
+	[[ -z "$$failed" ]]
 
 # ------------------------------------------------------------------
 # snippets
@@ -162,7 +182,7 @@ gen-vars-file = $(file >$(1),)$(foreach v,$(TEMPLATE_VARS),$(file >>$(1),$(v)=$(
 #
 
 
-$(addsuffix .rendered,$(PERL_MODULES)) &: $(addsuffix .in,$(PERL_MODULES))
+$(addsuffix .rendered,$(PERL_MODULES)) &: $(addsuffix .in,$(PERL_MODULES)) | check-sources
 	$(call gen-vars-file,resolve-vars.vars)
 	$(NO_ECHO)render_files="$$(mktemp)"; \
 	trap 'rm -f "$$render_files" resolve-vars.vars' EXIT; \
@@ -185,7 +205,7 @@ $(addsuffix .rendered,$(PERL_MODULES)) &: $(addsuffix .in,$(PERL_MODULES))
 	rm -f "$@"; \
 	$(BOOTSTRAPPER) resolve-vars $< > $@; \
 	chmod +x "$@"; \
-	chmod -w "$@"
+	chmod a-w "$@"
 
 .PHONY: check-syntax
 ifneq ($(syntax_on),)

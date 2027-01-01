@@ -8,70 +8,71 @@ fu-cat - concatenate FASTA or FASTQ files
 
 # DESCRIPTION
 
-This program parses a list of FASTA/FASTQ and will concatenate them
-ensuring consistent output. Will rename duplicate sequence names.
-Will try to autodetect the format of all files before executing and
-decide accordingly the output format (FASTA if at least one of the
-files is FASTA, otherwise FASTQ). If reading from STDIN the first
-sequence is in FASTQ format, will skip all the sequences without a
-quality string.
+This program parses a list of FASTA/FASTQ files and concatenates them,
+ensuring consistent output. Duplicate sequence names are renamed.
+The output format is autodetected before execution: FASTA if at least one
+input file is FASTA, otherwise FASTQ. When reading from STDIN without an
+explicit format option, output defaults to FASTA; use `--fastq` to force
+FASTQ. With `--fastq`, sequences without a quality string are skipped.
 
-If no files are provided the program will try reading from STDIN,
-otherwise add a '-' to the list of files to also read from STDIN.
+If no files are provided the program reads from STDIN; otherwise add a
+`-` to the list of files to also read from STDIN.
 
 # PARAMETERS
 
 - _-s_, _--separator_
 
     When a second sequence with a name that was already printed is found,
-    the program will append a progressive number, separated by this string.
-    Use \`fu-rename\` if you need more options.
+    the program appends a progressive number separated by this string
+    (for example `name.1`, `name.2`).
+    Use `fu-rename` if you need more options.
     \[default: "."\]
 
 - _-f_, _--fasta_
 
-    Force FASTA output
+    Force FASTA output.
 
 - _-q_, _--fastq_
 
-    Force FASTQ output. Will **not** print any sequence without quality
-    (they will be skipped)
+    Force FASTQ output. Sequences without a quality string will be skipped.
 
 - _-d_, _--dereplicate_
 
-    Print each sequence only only once
+    Print each unique sequence only once.
 
 - _-5_, _--rename-md5_
 
-    (use with -d) rename each sequence name with the MD5sum of the sequence.
+    Use with `-d`. Rename each sequence with the base64-encoded MD5 digest
+    of its sequence.
 
 - _-l_, _--minlen_ INT
 
-    Do not print sequences shorter (exclusive) than INT
+    Do not print sequences shorter than INT.
 
 - _-m_, _--maxlen_ INT
 
-    Do not print sequences longer (exclusive) than INT
+    Do not print sequences longer than INT.
 
 - _-u_, _--uppercase_
 
-    Will print the whole sequence in uppercase
+    Print sequences in uppercase (applies to both FASTA and FASTQ output).
 
 - _-w_, _--width_ INT
 
-    Size of the FASTA lines. Specifing 0 will print the whole sequence in the same line (default: 0)
+    Line width for output sequences. Specifying 0 prints each sequence on a
+    single line (default: 0).
 
 - _--verbose_
 
-    Print more details
+    Print more details.
 
 - _--help_
 
-    Display this help page
+    Display this help page.
 
 - _--version_
 
-    Print version and exit
+    Print version and exit.
 
 # MODERN ALTERNATIVE
 

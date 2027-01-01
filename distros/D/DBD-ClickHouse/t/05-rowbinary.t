@@ -175,4 +175,67 @@ is(DBD::ClickHouse::Format::format_datetime(0, undef), '1970-01-01 00:00:00', 'n
 is(DBD::ClickHouse::Format::format_datetime64(-1, 3, 'UTC', 0), '1969-12-31 23:59:59.999', 'negative DateTime64');
 is(DBD::ClickHouse::Format::format_date(0), '1970-01-01', 'format_date');
 ok(!exists $ENV{TZ} || defined $ENV{TZ}, 'TZ restored');
+{
+    # Simulated Android/Bionic libc: unrecognized TZ values (including POSIX
+    # TZ rules) fall back to the device's non-UTC system timezone (Pacific:
+    # -28800 winter, -25200 summer) instead of UTC.
+    no warnings 'once';
+    local $DBD::ClickHouse::Format::TZ_TEST_FALLBACK = {
+        fallback => [-28800, -25200],
+        zones    => {
+            'America/Chicago'     => [-21600, -18000],
+            'Asia/Tokyo'          => [32400, 32400],
+            'America/Los_Angeles' => [-28800, -25200],
+            'America/Phoenix'     => [-28800, -28800],
+            'Africa/Abidjan'      => [0, 0],
+        },
+    };
+    local %DBD::ClickHouse::Format::TZ_OK;
+    local %DBD::ClickHouse::Format::OFFSET;
+
+    ok(!DBD::ClickHouse::Format::tz_usable('No/Such_Zone'),
+        'non-UTC fallback: No/Such_Zone is not usable');
+    ok(!DBD::ClickHouse::Format::rowbinary_decoder(["DateTime('No/Such_Zone')"], {}),
+        'non-UTC fallback: DateTime(No/Such_Zone) declines RowBinary');
+
+    ok(!DBD::ClickHouse::Format::tz_usable($CHTZ),
+        'non-UTC fallback: unsupported POSIX TZ rule is not usable');
+    ok(!DBD::ClickHouse::Format::rowbinary_decoder(["DateTime('$CHTZ')"], {}),
+        'non-UTC fallback: DateTime with unsupported POSIX TZ rule declines RowBinary');
+    ok(!DBD::ClickHouse::Format::rowbinary_decoder(["DateTime64(3, '$CHTZ')"], {}),
+        'non-UTC fallback: DateTime64 with unsupported POSIX TZ rule declines RowBinary');
+    ok(!DBD::ClickHouse::Format::rowbinary_decoder(['DateTime'], { server_tz => $CHTZ }),
+        'non-UTC fallback: server_tz with unsupported POSIX TZ rule declines RowBinary');
+
+    ok(DBD::ClickHouse::Format::tz_usable('America/Chicago'),
+        'non-UTC fallback: recognized America/Chicago is usable');
+    ok(DBD::ClickHouse::Format::tz_usable('Asia/Tokyo'),
+        'non-UTC fallback: recognized Asia/Tokyo is usable');
+    my $chi_dec = DBD::ClickHouse::Format::rowbinary_decoder(["DateTime('America/Chicago')"], {});
+    ok($chi_dec, 'non-UTC fallback: America/Chicago builds RowBinary decoder');
+    my $chi_row = pack('L<', 1782885600);
+    my ($chi_rows) = $chi_dec->(\$chi_row, 0, length($chi_row), 10, 1);
+    is($chi_rows->[0][0], '2026-07-01 01:00:00', 'non-UTC fallback: America/Chicago decodes summer time');
+
+    ok(!DBD::ClickHouse::Format::tz_usable('America/Los_Angeles'),
+        'non-UTC fallback: zone matching fallback pair declines safely');
+    ok(DBD::ClickHouse::Format::tz_usable('America/Phoenix'),
+        'non-UTC fallback: zone matching only one seasonal offset remains usable');
+    ok(!DBD::ClickHouse::Format::tz_usable('Africa/Abidjan'),
+        'non-UTC fallback: (0,0) zone still declines');
+
+    ok(DBD::ClickHouse::Format::rowbinary_decoder(["DateTime('UTC')"], {}),
+        'non-UTC fallback: UTC still uses RowBinary');
+    ok(DBD::ClickHouse::Format::rowbinary_decoder(['DateTime'], {}),
+        'non-UTC fallback: undef zone still uses RowBinary');
+    ok(DBD::ClickHouse::Format::rowbinary_decoder(["DateTime('$CHTZ')"], { epoch_dates => 1 }),
+        'non-UTC fallback: epoch_dates still uses RowBinary');
+}
+{
+    # Cache reset check: after leaving non-UTC fallback block, host behavior is restored.
+    no warnings 'once';
+    local %DBD::ClickHouse::Format::TZ_OK;
+    ok(!DBD::ClickHouse::Format::tz_usable('No/Such_Zone'), 'post-fallback: No/Such_Zone still not usable');
+    ok(DBD::ClickHouse::Format::tz_usable('UTC'), 'post-fallback: UTC still usable');
+}
 done_testing;

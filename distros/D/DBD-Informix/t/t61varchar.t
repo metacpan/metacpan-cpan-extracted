@@ -1,11 +1,11 @@
 #!/usr/bin/perl
 #
-#   @(#)$Id: t61varchar.t,v 2014.1 2014/04/21 06:38:37 jleffler Exp $
+# File:        t61varchar.t
+# Description: Test that DBD::Informix handles empty VARCHAR values correctly
 #
-#   Test that DBD::Informix handles empty VARCHAR values correctly
-#
-#   Copyright 2005    Vaclav Ovsik <vaclav.ovsik@i.cz>
-#   Copyright 2005-14 Jonathan Leffler
+# Copyright 2005      Vaclav Ovsik <vaclav.ovsik@i.cz>
+# Copyright 2005-2014 Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 
 use DBI qw(:sql_types);
 use DBD::Informix::TestHarness;

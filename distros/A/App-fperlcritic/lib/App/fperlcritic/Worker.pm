@@ -1,4 +1,4 @@
-package App::fperlcritic::Worker 0.005;
+package App::fperlcritic::Worker 0.006;
 
 # ABSTRACT: Run the policies of one check in parallel, from a queue
 
@@ -15,26 +15,40 @@ use Cpanel::JSON::XS ();
 use IO::Pipe         ();
 use MCE::Util        ();
 use POSIX            ();
+use Readonly         ();
 use Scalar::Util     ();
 use Time::HiRes      ();
 
 use Perl::Critic::Document  ();
 use Perl::Critic::Violation ();
 
+use App::fperlcritic::Cost     ();
 use App::fperlcritic::Index    ();
 use App::fperlcritic::Isolated ();    # loads MCE, and keeps the signal handlers of this process
 
 
+# The cost of a policy that no check measured: more than any measured one.
+Readonly::Scalar my $UNKNOWN => POSIX::DBL_MAX;
+
 # A worker for the policies of one Perl::Critic.
 # @param   critic  Perl::Critic  the policies and the configuration of the check
 # @param   jobs    Int  how many workers, by default the number of CPUs
+# @param   cost    App::fperlcritic::Cost  where the costs of the policies are kept, by default the store in its default file
 # @returns App::fperlcritic::Worker  the worker
 # @throws  dies when no critic is given
 # @example my $worker = App::fperlcritic::Worker->new( critic => $critic, jobs => 4 );
 sub new {
     my ( $class, %opts ) = @_;
     die "A Perl::Critic is required\n" if !Scalar::Util::blessed( $opts{critic} ) || !$opts{critic}->isa('Perl::Critic');
-    return bless { critic => $opts{critic}, jobs => $opts{jobs} // MCE::Util::get_ncpu(), cost => {} }, $class;
+    return bless { critic => $opts{critic}, jobs => $opts{jobs} // MCE::Util::get_ncpu(), cost => $opts{cost} // App::fperlcritic::Cost->new }, $class;
+}
+
+# The store of the costs of the policies.
+# @returns App::fperlcritic::Cost  the store that the worker orders its queue by
+# @example my $per_line = $worker->cost->per_line( ref $policy );
+sub cost {
+    my ($self) = @_;
+    return $self->{cost};
 }
 
 # Check a source once in a child, one policy after another, then keep what
@@ -53,18 +67,16 @@ sub warm {
     if ( !$pid ) {
         $pipe->writer;
         my %cost;
+        my $lines;
         my $ok = eval {
             my $doc = $self->_document($source);
+            $lines = _lines($doc);
             my ( $queue, $last ) = $self->_policies;
-            foreach my $policy ( @$queue, @$last ) {
-                my $started = Time::HiRes::time();
-                _critique( $policy, $doc );
-                $cost{ ref $policy } = Time::HiRes::time() - $started;
-            }
+            foreach my $policy ( @$queue, @$last ) { _timed( $policy, $doc, \%cost ) }
             1;
         };
         my @modules = grep { !exists $before{$_} && m/[.]pm\z/xs } sort keys %INC;
-        print {$pipe} Cpanel::JSON::XS->new->encode( { cost => \%cost, modules => \@modules } ) if $ok;
+        print {$pipe} Cpanel::JSON::XS->new->encode( { cost => \%cost, lines => $lines, modules => \@modules } ) if $ok;
         $pipe->close;
         POSIX::_exit( $ok ? 0 : 1 );
     }
@@ -76,7 +88,8 @@ sub warm {
     die "The check that warms the worker failed\n" if ( $json // q{} ) eq q{};
 
     my $warm = Cpanel::JSON::XS->new->decode($json);
-    @{ $self->{cost} }{ keys %{ $warm->{cost} } } = values %{ $warm->{cost} };
+    $self->{cost}->record( @{$warm}{qw( lines cost )} );
+    $self->{cost}->save;
 
     # A module that does not load here did not load in the child either, and
     # a check loads it again if a policy wants it.
@@ -111,45 +124,92 @@ sub critique {
     my $doc = $self->_document($source);
     my ( $queue, $last ) = $self->_policies;
 
-    my @violations;
+    my ( @violations, %cost );
     if ( $self->{jobs} < 2 ) {
-        foreach my $policy (@$queue) { push @violations, _critique( $policy, $doc ) }
+        foreach my $policy (@$queue) { push @violations, _timed( $policy, $doc, \%cost ) }
     }
     else {
         $self->_refresh_distribution( $doc, $queue );
-
-        # The most expensive first, and in the order of the profile when the
-        # costs are equal or unknown.
-        my %saving;
-        foreach my $at ( 0 .. $#$queue ) { $saving{$at} = -( $self->{cost}{ ref $queue->[$at] } // 0 ) }
-        my @order = sort { $saving{$a} <=> $saving{$b} || $a <=> $b } 0 .. $#$queue;
-        my ( $found, $suppressed ) = App::fperlcritic::Isolated::run(
+        my ( $found, $suppressed, $measured ) = App::fperlcritic::Isolated::run(
             sub {
-                my ( @found, @suppressed );
+                my ( %found, @suppressed, %measured );
                 MCE->new(
                     max_workers => $self->{jobs},
                     chunk_size  => 1,
-                    input_data  => \@order,
+                    input_data  => [ $self->_order($queue) ],
                     posix_exit  => 1,
                     user_func   => sub {
                         my ( undef, $chunk ) = @_;
-                        my @of_policy = _critique( $queue->[ $chunk->[0] ], $doc );
-                        MCE->gather( found => @of_policy ) if @of_policy;
+                        my %took;
+                        my @of_policy = _timed( $queue->[ $chunk->[0] ], $doc, \%took );
+                        MCE->gather( cost  => %took );
+                        MCE->gather( found => $chunk->[0], @of_policy ) if @of_policy;
                     },
                     user_end => sub { MCE->gather( suppressed => $doc->suppressed_violations ) },
                     gather   => sub {
                         my ( $kind, @gathered ) = @_;
-                        push @{ $kind eq 'found' ? \@found : \@suppressed }, @gathered;
+                        if ( $kind eq 'cost' ) {
+                            my %took = @gathered;
+                            @measured{ keys %took } = values %took;
+                            return;
+                        }
+                        if ( $kind eq 'found' ) {
+                            my ( $at, @of_policy ) = @gathered;
+                            $found{$at} = \@of_policy;
+                            return;
+                        }
+                        push @suppressed, @gathered;
                     },
                 )->run;
-                return ( \@found, \@suppressed );
+
+                # In the order of the queue, which is the order of Perl::Critic,
+                # so that violations at one place sort as Perl::Critic sorts them.
+                my @found = map { @{ $found{$_} } } sort { $a <=> $b } keys %found;
+                return ( \@found, \@suppressed, \%measured );
             }
         );
         push @violations, @$found;
+        %cost = %$measured;
         foreach my $violation (@$suppressed) { $doc->add_suppressed_violation($violation) }
     }
-    foreach my $policy (@$last) { push @violations, _critique( $policy, $doc ) }
+    foreach my $policy (@$last) { push @violations, _timed( $policy, $doc, \%cost ) }
+    $self->{cost}->record( _lines($doc), \%cost );
+    $self->{cost}->save;
     return $self->_finish( $doc, \@violations );
+}
+
+# The positions in the queue, the most expensive policy first.  A policy with
+# no cost goes first, since it can be the most expensive, and ties keep the
+# order of the profile.
+sub _order {
+    my ( $self, $queue ) = @_;
+    my $cost = $self->{cost};
+    $cost->load;
+    my %saving;
+    foreach my $at ( 0 .. $#$queue ) {
+        my $per_line = $cost->per_line( ref $queue->[$at] );
+        $saving{$at} = defined $per_line ? -$per_line : -$UNKNOWN;
+    }
+    my @order = sort { $saving{$a} <=> $saving{$b} || $a <=> $b } 0 .. $#$queue;
+    return @order;
+}
+
+# The violations of one policy, and in a hash by its class, the seconds that
+# it took.
+sub _timed {
+    my ( $policy, $doc, $took ) = @_;
+    my $started    = Time::HiRes::time();
+    my @violations = _critique( $policy, $doc );
+    $took->{ ref $policy } = Time::HiRes::time() - $started;
+    return @violations;
+}
+
+# How many lines a document has, which is the line of its last token.  The
+# Perl::Critic::Document indexed the locations already, so this costs nothing.
+sub _lines {
+    my ($doc) = @_;
+    my $token = $doc->ppi_document->last_token or return 1;
+    return $token->location->[0] || 1;
 }
 
 # The violations of one policy, as Perl::Critic finds them.  _critique is the
@@ -230,7 +290,7 @@ App::fperlcritic::Worker - Run the policies of one check in parallel, from a que
 
 =head1 VERSION
 
-version 0.005
+version 0.006
 
 =head1 SYNOPSIS
 
@@ -271,14 +331,22 @@ that parses the source itself must give the document to
 C<< Perl::Critic::Distribution->use_document >> first, as for plain
 Perl::Critic.
 
+=head2 The order of the queue
+
+The cost of each policy decides its place in the queue.  Each check measures
+what each policy took, and saves it in the L<App::fperlcritic::Cost> of the
+worker, so that the next check, in this process or in another one, knows the
+order.  A policy that no check measured yet goes before the ones that have a
+cost, in the order of the profile, because it can be the most expensive.
+C<critique> reads the store again when another process saved it, which
+costs a C<stat> when none did.
+
 =head2 What warm is for
 
-A worker learns nothing that the process that forked it can keep.  Some
-policies load modules the first time that they run, and the cost of each
-policy decides its place in the queue.  So in a program that forks a child
-for each check, call C<warm> once in the parent.  The children then inherit
-the modules and the costs.  Without costs, the queue is in the order of the
-profile.
+A worker learns nothing that the process that forked it can keep, except
+through the store of costs.  Some policies load modules the first time that
+they run.  So in a program that forks a child for each check, call C<warm>
+once in the parent.  The children then inherit the modules.
 
 C<warm> runs its check in a child, and keeps only the costs and the names of
 the modules that the check loaded, which it then loads.  Some policies keep
@@ -287,6 +355,14 @@ index of every sub of a distribution.  A parent that ran them would give each
 child that index, which misses each edit made after it.
 
 =head1 METHODS
+
+=head2 cost
+
+The store of the costs of the policies.
+
+Returns a App::fperlcritic::Cost object, the store that the worker orders its queue by.
+
+    my $per_line = $worker->cost->per_line( ref $policy );
 
 =head2 critique(source)
 
@@ -320,7 +396,7 @@ Returns Bool, true when the cache was read.
 
     $worker->load_cache('lib/Foo.pm');
 
-=head2 new(critic, jobs)
+=head2 new(critic, jobs, cost)
 
 A worker for the policies of one Perl::Critic.
 
@@ -333,6 +409,10 @@ InstanceOf["Perl::Critic"] - the policies and the configuration of the check
 =item jobs
 
 Int - how many workers, by default the number of CPUs
+
+=item cost
+
+InstanceOf["App::fperlcritic::Cost"] - where the costs of the policies are kept, by default the store in its default file
 
 =back
 

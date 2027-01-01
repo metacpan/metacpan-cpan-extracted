@@ -1,9 +1,0 @@
-# @(#)$Id: DBD-Informix.jdc,v 2018.5 2018/10/31 03:15:13 jleffler Exp $
-#
-# JLSS Distribution Configuration File for Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
-
-NAME    = Informix Database Driver for Perl DBI
-CODE    = DBD-Informix
-VERSION = 2018.1031
-LICENCE = "Perl Artistic License or GNU General Public License"
-CMDIRECTORIES = "RCS Notes/RCS examples/RCS lib/Bundle/DBD/RCS lib/DBD/Informix/RCS regression/RCS t/RCS"

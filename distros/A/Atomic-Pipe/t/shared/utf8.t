@@ -57,7 +57,7 @@ sub check_messages {
 }
 
 check_messages('plain');
-check_messages('mixed mode', mixed_data_mode => 1, use_io_select => 0);
+check_messages('mixed mode', mixed_data_mode => 1);
 
 subtest stringified_object => sub {
     my $obj = bless {}, 'My::Text';
@@ -68,7 +68,7 @@ subtest stringified_object => sub {
 };
 
 subtest bursts => sub {
-    my ($r, $w) = Atomic::Pipe->pair(mixed_data_mode => 1, use_io_select => 0);
+    my ($r, $w) = Atomic::Pipe->pair(mixed_data_mode => 1);
 
     $w->write_burst("snow \x{2603} man");
     $w->write_burst($latin1);

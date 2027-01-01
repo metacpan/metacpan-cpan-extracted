@@ -2,7 +2,7 @@ package DBIx::QuickORM::Map;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak confess/;
 use Scalar::Util qw/blessed/;
@@ -22,7 +22,101 @@ DBIx::QuickORM::Map - The database map: tables, fields, and keys.
 
 =head1 DESCRIPTION
 
-Internal to this distribution. A map holds the tables, fields, and keys known to the ORM. Each table is a L<DBIx::QuickORM::Map::Table> object that wraps the table's record.
+This module is internal to this distribution. A map holds the tables, fields, and keys known to the ORM. Each table is a L<DBIx::QuickORM::Map::Table> object that wraps the table's record.
+
+L</TABLE RECORDS> and L</FIELD RECORDS> list the keys of these records. You
+need them if you write a dialect or a field type, or if you pass a C<db_map>
+to the ORM.
+
+=head1 TABLE RECORDS
+
+A table record is a hashref that describes one table or view. It holds plain
+data only: strings, hashes, arrays, and a field's C<format> code reference.
+Names are exact and case-sensitive. Never change a record after the ORM is
+built.
+
+Every record holds these keys:
+
+=over 4
+
+=item * C<name> - The table's name.
+
+=item * C<fields> - A hashref of field names to field records (L</FIELD RECORDS>).
+
+=item * C<pk> - An arrayref of the primary key's fields, in key order, or undef if the table has no primary key.
+
+=item * C<unique> - An arrayref of the unique keys. Each key is a sorted arrayref of field names. The primary key is not repeated here.
+
+=item * C<fk> - A hashref of the foreign keys, by the name of the other table. Each value is an arrayref with one hashref for each foreign key, such as C<< {user_id => 'id'} >>. The hashref maps this table's fields to the other table's fields. The other table may be missing from the map.
+
+=back
+
+Some records hold more:
+
+=over 4
+
+=item * C<view> - 1 for a view.
+
+=item * C<materialized> - 1 for a materialized view, whose record also has C<view>.
+
+=item * C<partition> - 1 for a partition, on PostgreSQL 10 and later.
+
+=item * C<temp> - 1 for a temporary table or view. The record is only in the map of the connection that made it.
+
+=item * C<triggers> - On SQL Server, 1 for a table or view with an enabled trigger. If the deletes or updates of a table run a trigger of another table through a foreign key action, it is C<delete>, C<update>, or C<delete update>. A C<db_map> given in place of a scan must set it for these tables. The scan does not set it for an updatable view over one, so set it for the view yourself (L<DBIx::QuickORM::Dialect::SQLServer/"TABLES WITH TRIGGERS">).
+
+=item * C<unlisted_unique> - 1 for a table with a unique index over an expression or a column prefix, which C<unique> leaves out. A scan sets it on MySQL, MariaDB, and SQLite. On MySQL and MariaDB, a C<db_map> given in place of a scan must set it for such a table. Without it, C<upsert()> can overwrite another row that conflicts in that index.
+
+=item * C<default_fields> - An arrayref of the fields selected by default. The options C<default_fields>, C<omit>, and C<auto_omit> set it.
+
+=item * C<row_class> - The table's row class, or undef if its rows are hashrefs. If the key is missing, the table uses the ORM's C<row_class>.
+
+=item * C<pk_types> - An arrayref of the C<orm_type> of each key field. It is set only if a key field has a type.
+
+=item * C<read_back> - The table's read-back mode. It is set only if the ORM was given a mode for the table.
+
+=back
+
+=head1 FIELD RECORDS
+
+A field record is a hashref that describes one field. A record from a scan
+holds these keys, and a record that you write yourself should hold them too:
+
+=over 4
+
+=item * C<table>, C<name> - The names of the table and the field.
+
+=item * C<db_type> - The column type, as the database reports it.
+
+=item * C<type> - The base name of the column type in lower case, such as C<numeric> for C<NUMERIC(10,2)>.
+
+=item * C<affinity> - The sort of data in the field: C<string>, C<numeric>, C<binary>, or C<boolean>.
+
+=back
+
+Some records hold more:
+
+=over 4
+
+=item * C<size> - The first number of the declared size, such as 255 for C<VARCHAR(255)> or 10 for C<NUMERIC(10,2)>.
+
+=item * C<time> - What a date or time field holds, such as C<date> or C<timestamptz>. The entry C<db_type_map()> in L<DBIx::QuickORM::Dialect> lists the values.
+
+=item * C<orm_type> - The class of the field's type (L<DBIx::QuickORM::Role::Type>).
+
+=item * C<format>, C<generate> - Hints for the type. C<format> is a sub that changes the text sent to the database (L<DBIx::QuickORM::Manual::ScanOverrides/type_options>). C<generate> controls when the type generates a primary key (L<DBIx::QuickORM::Manual::Keys/GENERATED KEYS>).
+
+=item * C<passthrough> - 1 if C<inflate()> on the type changes nothing.
+
+=item * C<db_fills> - 1 if the database fills the field when an insert leaves it out.
+
+=item * C<db_fills_after_insert> - 1 if the database fills the field after the insert, too late for C<RETURNING>.
+
+=item * C<db_refuses_value> - 1 if the database rejects a value for the field.
+
+=item * C<auto_increment> - 1 or 0, only on MySQL and MariaDB. It comes from a scan, or from an identity column in a declared schema.
+
+=back
 
 =head1 ATTRIBUTES AND METHODS
 
@@ -34,46 +128,8 @@ Returns the hashref of table names to L<DBIx::QuickORM::Map::Table> objects that
 
 =item \%records = $map->dump
 
-Returns a hashref of table names to plain table records. Use it to read or
-dump the whole map.
-
-B<NOTES:>
-
-=over 4
-
-=item 1.
-
-Records are read-only once the ORM is built.
-
-=item 2.
-
-Records hold plain data only: strings, hashes, arrays, and a field's C<format> code reference.
-
-=item 3.
-
-A table record holds its C<name>, C<fields> (name to field record), C<pk> (an arrayref, or undef), C<unique> (arrayrefs, each sorted, the primary key not repeated), and C<fk> (table name to a list of C<< {from_field => field} >> links).
-
-=item 4.
-
-A table record may also hold C<default_fields>, C<row_class> (undef when rows are hashrefs), C<pk_types> (the C<orm_type> of each key field, set only when a key field has a type), and C<read_back> (set only when the ORM was given a mode for the table).
-
-=item 5.
-
-A view's record has C<view> set to 1, and a PostgreSQL materialized view's record also has C<materialized>. A temporary table's or view's record has C<temp> set to 1, and lives only in the connection's own map. On SQL Server, a scanned table's or view's record has C<triggers> set to 1 when it has an enabled trigger. A C<db_map> given in place of a scan must set it for such a table, and for an updatable view over one, which the scan does not flag.
-
-=item 6.
-
-A field record holds C<db_type> (as the database reports it), C<type> (its lowercased base name), C<size> (when declared), and C<affinity> (C<string>, C<numeric>, C<binary>, or C<boolean>). A scanned field record also holds its C<table> and C<name>.
-
-=item 7.
-
-A field record may also hold C<time> (for a date or a time, the C<time> fact in L<DBIx::QuickORM::Dialect/db_type_map>), C<orm_type> and its hints C<format> and C<generate> (see L<DBIx::QuickORM::Role::Type>), C<passthrough> (C<inflate()> on its type changes nothing), C<db_fills> (the database fills it when an insert leaves it out), C<db_fills_after_insert> (it is filled after the insert, too late for C<RETURNING>), C<db_refuses_value> (the database rejects a value for it), and C<auto_increment> (1 or 0, MySQL family only, from a scan or from an identity field in a declared schema).
-
-=item 8.
-
-Names are exact and case-sensitive. A foreign key may name a table not in the map.
-
-=back
+Returns a hashref of table names to plain table records (L</TABLE RECORDS>).
+Use it to read or dump the whole map.
 
 =back
 
@@ -329,7 +385,7 @@ If given a blessed object that is not a row, such as a C<DateTime> or a value ma
 
 =item 3.
 
-Croaks if the table has no primary key, or if given one value for a compound key, an arrayref of the wrong length, a missing or undef value, or any other unblessed reference.
+Croaks if the table has no primary key. It also croaks if given one value for a compound key, an arrayref of the wrong length, a missing or undef value, or any other unblessed reference.
 
 =back
 
@@ -343,7 +399,6 @@ sub normalize_pk {
 
     my $fields = $self->pk($table);
     confess "The table '$table' has no primary key" unless $fields && @$fields;
-    my $names = join(', ' => @$fields);
 
     $pk = $pk->row_data if blessed($pk) && $pk->can('row_data');
 
@@ -352,12 +407,13 @@ sub normalize_pk {
         @values = map { $pk->{$_} } @$fields;
     }
     elsif (ref($pk) eq 'ARRAY') {
+        my $names = join(', ' => @$fields);
         confess "The table '$table' has " . @$fields . " primary key field(s) ($names), but the arrayref holds " . @$pk . " value(s)" unless @$pk == @$fields;
         @values = @$pk;
     }
     else {
         confess "Primary key must be a value, an arrayref, a hashref, or a row, but got $pk"                                                      if ref($pk) && !blessed($pk);
-        confess "The table '$table' has a compound primary key ($names). Give a hashref of its fields or an arrayref of its values in that order" if @$fields > 1;
+        confess "The table '$table' has a compound primary key (" . join(', ' => @$fields) . "). Give a hashref of its fields or an arrayref of its values in that order" if @$fields > 1;
         @values = ($pk);
     }
 
@@ -382,11 +438,14 @@ sub _copy {
     my ($data) = @_;
 
     my $type = ref($data) or return $data;
-    # a field's format, which nothing changes
-    return $data                                                 if $type eq 'CODE';
-    return {map { $_ => $self->_copy($data->{$_}) } keys %$data} if $type eq 'HASH';
-    return [map { $self->_copy($_) } @$data]                     if $type eq 'ARRAY';
-    croak "The database map holds only strings, hashes, arrays, and code references, but found a '$type' reference";
+    return $data if $type eq 'CODE';    # a field's format, which nothing changes
+
+    my $copy = $type eq 'HASH' ? {%$data} : $type eq 'ARRAY' ? [@$data] : undef;
+    croak "The database map holds only strings, hashes, arrays, and code references, but found a '$type' reference" unless $copy;
+
+    # Most values are strings, which are copied already.
+    $_ = $self->_copy($_) for grep { ref } $type eq 'HASH' ? values %$copy : @$copy;
+    return $copy;
 }
 
 1;

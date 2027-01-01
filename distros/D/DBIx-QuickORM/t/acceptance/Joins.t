@@ -125,7 +125,18 @@ do_for_all_dbs {
         my $rec = DBIx::QuickORM->new(dbh => $db->connect, lookup => '+My::Recording::Lookup', fks => {employees => {employees => [{manager_id => 'id'}]}});
         @My::Recording::Lookup::SEEN = ();
         $rec->handle('employees')->left_join('employees', as => 'mgr', link => {manager_id => 'id'})->order_by('employees.id')->all;
-        is(\@My::Recording::Lookup::SEEN, ['employees:1', 'employees:2', 'employees:1'], "A table in two components is ingested in row order, and an unmatched left join is skipped");
+        is(\@My::Recording::Lookup::SEEN, ['employees:1', 'employees:1', 'employees:2'], "When a table is in two components, the handle's own rows are ingested last, and an unmatched left join is skipped");
+        @My::Recording::Lookup::SEEN = ();
+        $rec->handle('orders')->left_join('employees', as => 'rep')->left_join('employees', as => 'mgr', from => 'rep', link => {manager_id => 'id'})->order_by('orders.id')->all;
+        is([grep { m/^employees/ } @My::Recording::Lookup::SEEN], [map { "employees:$_" } 1, 1, 2, 2], "Two joined components of the same table are ingested in the same way, the last one first");
+
+        $orm->clear_cache;
+        my $all = $orm->handle('employees')->left_join('employees', as => 'mgr', link => {manager_id => 'id'})->order_by('employees.id');
+        for my $fields (['employees.manager_id', 'mgr.name'], ['employees.name', 'mgr.name', 'mgr.manager_id'], ['employees.name', 'mgr.name']) {
+            $orm->clear_cache;
+            my @own = map { $_->row('employees') } $all->fields($fields)->all;
+            is([map { $orm->is_canon(employees => $_) ? 1 : 0 } @own], [1, 1], "Every row of the handle's own table is canonical with the fields @$fields");
+        }
 
         like(dies { $orders->join('customers')->insert({id => 9}) },         qr/^insert\(\) needs a handle on a table, not a query or join/,         "A join cannot be written through");
         like(dies { $orders->join('customers')->find(1) },                   qr/^find\(\) needs a handle on a table/,                                "nor looked up by primary key");

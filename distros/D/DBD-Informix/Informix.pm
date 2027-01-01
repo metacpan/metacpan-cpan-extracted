@@ -1,12 +1,14 @@
-#   @(#)$Id: Informix.pm,v 2018.1 2018/05/11 08:18:30 jleffler Exp $
+# @(#)DBD::Informix - Informix Database Driver for Perl DBI Version 2026.1231 (2026-12-31 19:09:29)
 #
-#   @(#)Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
+# @(#)Commit Hash: 089235efb6f9a60c645461e64d4897d03d7522fd
+# @(#)Commit Date: 2026-12-31 19:08:50 -0700
 #
-#   Copyright 1994-95 Tim Bunce
-#   Copyright 1996-99 Jonathan Leffler
-#   Copyright 2000    Informix Software Inc
-#   Copyright 2001-03 IBM
-#   Copyright 2004-18 Jonathan Leffler
+# Copyright 1994-1995 Tim Bunce
+# Copyright 1996-1999 Jonathan Leffler
+# Copyright 2000      Informix Software Inc
+# Copyright 2001-2003 IBM
+# Copyright 2004-2018 Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 #
 #   You may distribute under the terms of either the GNU General Public
 #   License or the Artistic License, as specified in the Perl README file.
@@ -49,13 +51,10 @@
                 ) ] );
     Exporter::export_ok_tags('ix_types');
 
-    $VERSION          = "2018.1031";
+    our $VERSION = '2026.1231';
+    $VERSION = '2020.0101' if ($VERSION =~ m%[:]VERSION[:]%);
 
-    my $ATTRIBUTION      = 'Jonathan Leffler <jonathan.leffler@hcl.com>';
-    my $Revision         = '$Id: Informix.pm,v 2018.1 2018/05/11 08:18:30 jleffler Exp $';
-
-    # This is for development only - the code must be recompiled each day!
-    $VERSION = strftime("%Y.%m%d", localtime time) if ($VERSION =~ m%[:]VERSION[:]%);
+    my $ATTRIBUTION   = 'Jonathan Leffler <jonathan.leffler@hcl-software.com>';
 
     bootstrap DBD::Informix $VERSION;
 
@@ -313,7 +312,7 @@ DBD::Informix - Informix Database Driver for Perl DBI
 
 =head1 DESCRIPTION
 
-This document describes Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31).
+This document describes Informix Database Driver for Perl DBI.
 
 You should also read the documentation for DBI C<perldoc DBI> as this
 document qualifies what is stated there.
@@ -1498,7 +1497,7 @@ Jonathan Leffler (jleffler@visa.com) # Obsolete email address
 
 =item *
 
-Jonathan Leffler (j.leffler@acm.org)
+Jonathan Leffler (j.leffler@acm.org) # Obsolete email address
 
 =item *
 
@@ -1514,7 +1513,11 @@ Jonathan Leffler (jleffler@us.ibm.com)  # Obsolete email address
 
 =item *
 
-Jonathan Leffler (jonathan.leffler@hcl.com)
+Jonathan Leffler (jonathan.leffler@hcl.com) # Obsolete email address
+
+=item *
+
+Jonathan Leffler (jonathan.leffler@hcl-software.com)
 
 =back
 

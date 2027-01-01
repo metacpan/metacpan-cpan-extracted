@@ -43,11 +43,11 @@
    "provides" : {
       "Proch::N50" : {
          "file" : "lib/Proch/N50.pm",
-         "version" : "1.7.2"
+         "version" : "1.7.3"
       },
       "Proch::Seqfu" : {
          "file" : "lib/Proch/Seqfu.pm",
-         "version" : "1.7.2"
+         "version" : "1.7.3"
       }
    },
    "release_status" : "stable",
@@ -57,7 +57,7 @@
          "url" : "https://github.com/telatin/proch-n50.git"
       }
    },
-   "version" : "1.7.2",
+   "version" : "1.7.3",
    "x_generated_by_perl" : "v5.40.0",
    "x_serialization_backend" : "JSON::PP version 4.16",
    "x_spdx_expression" : "MIT"

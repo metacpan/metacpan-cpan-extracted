@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Joins;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 =pod
 
@@ -14,8 +14,9 @@ DBIx::QuickORM::Manual::Joins - Joining tables with a handle, by example.
 
 =head1 DESCRIPTION
 
-A join handle returns one L<DBIx::QuickORM::JoinRow> per result row, holding
-a row object for each table in the join.
+A join reads rows of several tables in one query. It returns
+L<DBIx::QuickORM::JoinRow> objects, and each one holds a row object for each
+table.
 
 See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
 documentation uses.
@@ -60,6 +61,24 @@ C<join()> and C<inner_join()> are the same.
 The join condition comes from the foreign key between the tables. If the tables have more than one foreign key between them, give C<link> (L</SELF JOINS>). If there is no foreign key between them, give C<via> (L<DBIx::QuickORM::Manual::ForeignKeys/"UNDECLARED FOREIGN KEYS">).
 
 =back
+
+=head1 USERS WITH THEIR POSTS
+
+A join row holds one user and one post, so a user with two posts is returned
+twice. To collect the posts of each user, group the join rows by user:
+
+    my (@users, %posts_of);
+    for my $pair ($orm->handle('users')->left_join('posts')->order_by(['users.id', 'posts.id'])->all) {
+        my $user = $pair->row('users');
+        my $post = $pair->row('posts');    # undef for a user without posts
+        my $id   = $user->field('id');
+
+        push @users => $user unless $posts_of{$id};
+        $posts_of{$id} //= [];
+        push @{$posts_of{$id}} => $post if $post;
+    }
+
+    my $count = @{$posts_of{$users[0]->field('id')}};    # the number of posts of the first user
 
 =head1 FILTERING, ORDERING, AND FIELDS
 
@@ -128,6 +147,10 @@ C<link> takes a hashref of the form C<< {from_field => joined_field} >>.
 
 A table that references itself can be joined in either direction, so you must pass C<link> to say which.
 
+=item 3.
+
+A row can appear on both sides of such a join, with different fields. Then only the row of the handle's own table can be updated. The row of the joined side needs a C<refresh()> first.
+
 =back
 
 =head1 JOINING FROM A JOINED TABLE
@@ -157,6 +180,33 @@ The C<from> option takes the alias of a table already in the join. The default i
 
 =back
 
+=head1 JOINING THROUGH A THIRD TABLE
+
+To find the users who commented on a post, start with the table that has the
+keys of both.
+
+This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
+
+    my @commenters = map { $_->row('users') } $orm->handle('comments')
+        ->join('users', via => {user_id => 'id'})
+        ->where({'comments.post_id' => $post_id})
+        ->order_by('users.name')
+        ->all;    # one user for each comment on the post
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+A user with two comments on the post is returned twice.
+
+=item 2.
+
+This join needs C<via>, because the database declares no foreign key for C<comments.user_id>.
+
+=back
+
 =head1 JOIN ROWS
 
     my @pairs = $orm->handle('users')->join('posts')->order_by('posts.id')->all;    # one per post
@@ -173,7 +223,7 @@ B<NOTES:>
 
 =item 1.
 
-Results are flat. A user with two posts appears in two join rows, which share one user row.
+A user with two posts is in two join rows, and both hold the same user row object. To collect the posts of each user, see L</"USERS WITH THEIR POSTS">.
 
 =item 2.
 

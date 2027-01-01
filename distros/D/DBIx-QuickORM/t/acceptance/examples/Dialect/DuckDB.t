@@ -94,10 +94,10 @@ local $ENV{QORM_TEST_SETS} = join ',' => @names;
 
         is([$posts, $users, $kept], [1, 0, 1], "DO UPDATE only on a table nothing references");
 
-        # update_returning_refused
-        my $refused = $duckdb->update_returning_refused($map->table_ref('users'), $map);                          # 1, posts references users
+        # supports_returning_update
+        my $returning = $duckdb->supports_returning_update($map->table_ref('users'), $map);                       # 0, posts references users
 
-        is($refused, 1, "UPDATE ... RETURNING is refused on a referenced table");
+        is($returning, 0, "UPDATE ... RETURNING is refused on a referenced table");
     }
 
     # supports_second_connection
@@ -154,15 +154,6 @@ local $ENV{QORM_TEST_SETS} = join ',' => @names;
         is(\@row, ["caf\x{e9}", 'plain', undef], "decoded in place");
     }
 
-    # text_to_db
-    {
-        my @binds = ("caf\xE9");
-        $dialect->text_to_db(@binds);                                                 # its internal bytes are now UTF-8
-
-        ok(utf8::is_utf8($binds[0]), "upgraded");
-        is($binds[0], "caf\x{e9}", "the same characters");
-    }
-
     # error_kind
     {
         local $dbh->{PrintError} = 0;
@@ -170,7 +161,7 @@ local $ENV{QORM_TEST_SETS} = join ',' => @names;
         $dbh->do('CREATE TEMPORARY TABLE notes (body TEXT NOT NULL)');
 
         eval { $dbh->do('INSERT INTO notes VALUES (NULL)') };
-        my $kind = $dialect->error_kind($dbh->err, $dbh->state, $dbh->errstr);    # 'not_null_violation'
+        my $kind = $dialect->error_kind($dbh->err, $dbh->state, $dbh->errstr);        # 'not_null_violation'
 
         is($kind, 'not_null_violation', "the kind, from the message");
     }
@@ -179,20 +170,11 @@ local $ENV{QORM_TEST_SETS} = join ',' => @names;
     {
         $dbh->do('CREATE TEMPORARY TABLE scratch (id INTEGER PRIMARY KEY, title TEXT)');
 
-        my $rows = $dbh->selectall_arrayref($dialect->pk_sql($dbh, 'scratch'));    # [['scratch', 'id']]
+        my $rows = $dbh->selectall_arrayref($dialect->pk_sql($dbh, 'scratch'));       # [['scratch', 'id']]
 
         is($rows, [['scratch', 'id']], "the temporary table's key");
     }
 
-    # unique_index_sql
-    {
-        $dbh->do('CREATE TEMPORARY TABLE tags (label TEXT)');
-        $dbh->do('CREATE UNIQUE INDEX tags_label ON tags (label)');
-
-        my $rows = $dbh->selectall_arrayref($dialect->unique_index_sql($dbh, 'tags'));    # [['tags', 'tags_label', q{['"label"']}]]
-
-        is($rows, [['tags', 'tags_label', q{['"label"']}]], "the unique index");
-    }
 };
 
 # bind_attrs

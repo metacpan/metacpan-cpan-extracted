@@ -85,8 +85,8 @@ subtest autotype => sub {
 
     croaks_like([autotype        => ['Nope']],        qr{^'autotype' names the type 'Nope', which could not be loaded: Can't locate DBIx/QuickORM/Type/Nope\.pm},                             "A bare name gets the type namespace, and must load");
     croaks_like([append_autotype => [$NEITHER]],      qr/^'append_autotype' names the type 'DBIx::QuickORM::Test::Type::Neither', whose db_type_map\(\) has neither 'claims' nor 'patterns'/, "A type must be able to claim fields");
-    croaks_like([append_autotype => ['+My::NoRole']], qr/^'append_autotype' names the type 'My::NoRole', which does not use the role DBIx::QuickORM::Role::Type/,                             "and use the role");
-    croaks_like([autotype        => ['+Bad Name']],   qr/^'\+Bad Name' is not a valid type name/,                                                                                             "A type name must be a class name");
+    croaks_like([append_autotype => ['+My::NoRole']], qr/^'append_autotype' names the type 'My::NoRole', which does not compose DBIx::QuickORM::Role::Type/,                                  "and compose the role");
+    croaks_like([autotype        => ['+Bad Name']],   qr/^'autotype' names the type '\+Bad Name', which is not a valid type name/,                                                            "A type name must be a class name");
     croaks_like([autotype        => 'UUID'],          qr/^'autotype' must be undef or an arrayref of type names/,                                                                             "Bad 'autotype' croaks");
     croaks_like([autotype        => [undef]],         qr/^'autotype' must be undef or an arrayref of type names/,                                                                             "even inside the list");
     croaks_like([append_autotype => undef],           qr/^'append_autotype' must be an arrayref of type names/,                                                                               "Bad 'append_autotype' croaks");
@@ -103,7 +103,7 @@ subtest types => sub {
     croaks_like([types => {nope => {id => 'JSON'}}],    qr/^'types' names the table 'nope', which is not in the database map/,                                                       "An unknown table croaks");
     croaks_like([types => {users => {nope => 'JSON'}}], qr/^'types' names the field 'nope' of the table 'users', which is not in the database map/,                                  "An unknown field croaks");
     croaks_like([types => {users => 'JSON'}],           qr/^'types' must be a hashref of table => \{field => type, undef, or \{class => type, format => code, generate => mode\}\}/, "Bad 'types' croaks");
-    croaks_like([types => {users => {bio => 'a-b'}}],   qr/^'a-b' is not a valid type name/,                                                                                         "A type name must be a class name");
+    croaks_like([types => {users => {bio => 'a-b'}}],   qr/^The field 'bio' of the table 'users' in 'types' has the type 'a-b', which is not a valid type name/,                     "A type name must be a class name");
 };
 
 subtest field_hints => sub {
@@ -122,14 +122,18 @@ subtest field_hints => sub {
     ref_is($f->(orgs  => 'id')->{format},     $global_fmt, "type_options gives its format to every field of the type");
     ok(!exists $f->(users => 'bio')->{format}, "but not to fields of other types");
 
-    croaks_like([types        => {users => {name => {class => 'JSON', fmt => 1}}}],         qr/^'types' gives the field 'name' of the table 'users' the unknown key\(s\): fmt/,    "An unknown key in the hashref form croaks");
-    croaks_like([types        => {users => {name => {format => 'uc'}}}],                    qr/^'types' needs a code reference for 'format'/,                                      "format must be a code reference");
-    croaks_like([type_options => {JSON => {fmt => sub { }}}],                               qr/^'type_options' gives the type 'JSON' the unknown key\(s\): fmt/,                   "An unknown type option croaks");
-    croaks_like([type_options => {JSON => {format => 'lc'}}],                               qr/^'type_options' needs a code reference for 'format'/,                               "type_options needs a code reference too");
-    croaks_like([type_options => {JSON => 'lc'}],                                           qr/^'type_options' must be a hashref of type => \{format => code, generate => mode\}/, "Bad 'type_options' croaks");
-    croaks_like([type_options => {NoSuchType => {format => sub { }}}],                      qr/^'type_options' names the type 'NoSuchType', which could not be loaded/,            "A type_options type that cannot be loaded croaks");
-    croaks_like([types        => {users => {bio => {format => sub { }}}}],                  qr/^The field 'bio' of the table 'users' has a format but no type/,                    "A format on a field without a type croaks");
-    croaks_like([types        => {users => {name => {class => undef, format => sub { }}}}], qr/^The field 'name' of the table 'users' has a format but no type/,                   "and so does one on a field whose type is removed");
+    croaks_like([types        => {users => {name => {class => 'JSON', fmt => 1}}}],         qr/ for the field 'name' of the table 'users' in 'types': fmt\. The keys are: class, format, generate at/,              "An unknown key in the hashref form croaks");
+    croaks_like([types        => {users => {name => {format => 'uc'}}}],                    qr/^The field 'name' of the table 'users' needs a code reference for 'format' in 'types' at/,                           "format must be a code reference");
+    croaks_like([type_options => {JSON => {fmt => sub { }}}],                               qr/^Unknown key\(s\) for the type 'JSON' in 'type_options': fmt\. The keys are: format, generate at/,                   "An unknown type option croaks");
+    croaks_like([type_options => {JSON => {format => 'lc'}}],                               qr/^The type 'JSON' needs a code reference for 'format' in 'type_options' at/,                                          "type_options needs a code reference too");
+    croaks_like([type_options => {JSON => 'lc'}],                                           qr/^'type_options' must be a hashref of type => \{format => code, generate => mode\}/,                                  "Bad 'type_options' croaks");
+    croaks_like([type_options => {NoSuchType => {format => sub { }}}],                      qr/^'type_options' names the type 'NoSuchType', which could not be loaded/,                                             "A type_options type that cannot be loaded croaks");
+    croaks_like([types        => {users => {bio => {format => sub { }}}}],                  qr/^The field 'bio' of the table 'users' has 'format' but no type, and 'format' applies only to a field with a type\./, "A format on a field without a type croaks");
+    croaks_like([types        => {users => {name => {class => undef, format => sub { }}}}], qr/^The field 'name' of the table 'users' has 'format' but no type/,                                                    "and so does one on a field whose type is removed");
+
+    my $given = map_of();
+    $given->field(users => 'bio')->{format} = $field_fmt;
+    croaks_like([db_map => $given], qr/^The field 'bio' of the table 'users' has 'format' but no type/, "or in a map given as db_map");
 
     my $gen = map_of(
         autotype     => [$BY_BASE],
@@ -141,9 +145,9 @@ subtest field_hints => sub {
     is($gen->field(orgs  => 'id')->{generate},     'none',       "type_options gives it to every field of the type");
     ok(!exists $gen->field(users => 'bio')->{generate}, "and no hint means none is stored");
 
-    croaks_like([types        => {users => {name     => {class => 'JSON', generate => 'always'}}}], qr/^'types' needs 'none', 'prefer_db', or 'prefer_orm' for 'generate'/,        "generate must be one of the three modes");
-    croaks_like([type_options => {JSON  => {generate => undef}}],                                   qr/^'type_options' needs 'none', 'prefer_db', or 'prefer_orm' for 'generate'/, "in type_options too");
-    croaks_like([types        => {users => {bio      => {generate => 'none'}}}],                    qr/^The field 'bio' of the table 'users' has a generate but no type/,          "A generate on a field without a type croaks");
+    croaks_like([types        => {users => {name     => {class => 'JSON', generate => 'always'}}}], qr/ needs 'none', 'prefer_db', or 'prefer_orm' for 'generate' in 'types' at/, "generate must be one of the three modes");
+    croaks_like([type_options => {JSON  => {generate => undef}}],                                   qr/ needs 'none', 'prefer_db', or 'prefer_orm' for 'generate' in 'type_opt/,  "in type_options too");
+    croaks_like([types        => {users => {bio      => {generate => 'none'}}}],                    qr/^The field 'bio' of the table 'users' has 'generate' but no type/,         "A generate on a field without a type croaks");
 };
 
 subtest key_types => sub {
@@ -172,13 +176,13 @@ subtest fks => sub {
     is($map->table_ref('users')->{fk}, {orgs  => [{org_id => 'id'}, {parent_ref => 'name'}], users => [{parent_ref => 'name'}]}, "Virtual foreign keys are added; one identical to a scanned key is ignored");
     is($map->table_ref('pairs')->{fk}, {pairs => [{a      => 'b'}]},                                                             "A table that had none gets them");
 
-    croaks_like([fks => {users => {orgs => [{org_id => 'name'}]}}], qr/^'fks' gives the table 'users' a foreign key to 'orgs' on \(org_id\) that differs from the one it has/, "A conflicting key croaks");
-    croaks_like([fks => {nope => {orgs => [{id => 'id'}]}}],        qr/^'fks' names the table 'nope', which is not in the database map/,                                       "An unknown table croaks");
-    croaks_like([fks => {users => {nope => [{id => 'id'}]}}],       qr/^'fks' names the table 'nope', which is not in the database map/,                                       "An unknown other table croaks");
-    croaks_like([fks => {users => {orgs => [{nope => 'id'}]}}],     qr/^'fks' names the field 'nope' of the table 'users', which is not in the database map/,                  "An unknown field croaks");
-    croaks_like([fks => {users => {orgs => [{org_id => 'nope'}]}}], qr/^'fks' names the field 'nope' of the table 'orgs', which is not in the database map/,                   "An unknown other field croaks");
-    croaks_like([fks => {users => {orgs => {org_id => 'id'}}}],     qr/^'fks' must be a hashref of table => \{table => \[\{field => field\}\]\}/,                              "Bad 'fks' croaks");
-    croaks_like([fks => {users => {orgs => [{}]}}],                 qr/^'fks' must be/,                                                                                        "An empty link croaks");
+    croaks_like([fks => {users => {orgs => [{org_id => 'name'}]}}], qr/^'fks' defines a foreign key from 'users' to 'orgs' on \(org_id\), but the table already has a different one on/, "A conflicting key croaks");
+    croaks_like([fks => {nope => {orgs => [{id => 'id'}]}}],        qr/^'fks' names the table 'nope', which is not in the database map/,                                                 "An unknown table croaks");
+    croaks_like([fks => {users => {nope => [{id => 'id'}]}}],       qr/^'fks' names the table 'nope', which is not in the database map/,                                                 "An unknown other table croaks");
+    croaks_like([fks => {users => {orgs => [{nope => 'id'}]}}],     qr/^'fks' names the field 'nope' of the table 'users', which is not in the database map/,                            "An unknown field croaks");
+    croaks_like([fks => {users => {orgs => [{org_id => 'nope'}]}}], qr/^'fks' names the field 'nope' of the table 'orgs', which is not in the database map/,                             "An unknown other field croaks");
+    croaks_like([fks => {users => {orgs => {org_id => 'id'}}}],     qr/^'fks' must be a hashref of table => \{table => \[\{field => field\}\]\}/,                                        "Bad 'fks' croaks");
+    croaks_like([fks => {users => {orgs => [{}]}}],                 qr/^'fks' must be/,                                                                                                  "An empty link croaks");
 };
 
 subtest default_fields => sub {
@@ -235,7 +239,7 @@ subtest row_namespace => sub {
 
     croaks_like([row_namespace => 'DBIx::QuickORM::Test::RowNSBroken'], qr/^'row_namespace' gives the table 'users' the row class 'DBIx::QuickORM::Test::RowNSBroken::Users', which could not be loaded: This row class fails to load on purpose/,                 "A module that fails to load croaks with its error");
     croaks_like([row_namespace => 'DBIx::QuickORM::Test::RowNSNested'], qr/^'row_namespace' gives the table 'users' the row class 'DBIx::QuickORM::Test::RowNSNested::Users', which could not be loaded: Can't locate DBIx\/QuickORM\/Test\/NoSuchDependency\.pm/, "A module that uses a missing module croaks; only its own file missing means no class");
-    croaks_like([row_namespace => 'DBIx::QuickORM::Test::RowNSPlain'],  qr/^'row_namespace' gives the table 'users' the row class 'DBIx::QuickORM::Test::RowNSPlain::Users', which does not do DBIx::QuickORM::Role::Row/,                                         "A module that is not a row class croaks, naming the table and class");
+    croaks_like([row_namespace => 'DBIx::QuickORM::Test::RowNSPlain'],  qr/^'row_namespace' gives the table 'users' the row class 'DBIx::QuickORM::Test::RowNSPlain::Users', which does not compose DBIx::QuickORM::Role::Row/,                                    "A module that is not a row class croaks, naming the table and class");
     croaks_like([row_namespace => 'Bad::'],                             qr/^'row_namespace' must be a package name/,                                                                                                                                               "A namespace that is not a package name croaks");
 
     is(DBIx::QuickORM::Util::load_class(x => 'No::Such::Module', 1), 0, "load_class with missing_ok returns false for a missing module");
@@ -317,11 +321,34 @@ subtest elective => sub {
         types       => {gone => {a => 'JSON'}},
         omit        => {gone => ['a']},
         row_classes => {gone => undef},
-        fks         => {gone => {users => {a => 'id'}}, users => {gone => {id => 'a'}}},
+        fks         => {gone => {users => [{a => 'id'}]}, users => {gone => [{id => 'a'}]}},
     );
     ok($orm,                                            "Arguments naming an absent elective table are dropped instead of croaking");
     ok(!$orm->db_map->table_ref('users')->{fk}->{gone}, "as are foreign keys to it");
-    like(dies { $orm->handle('gone') }, qr/The table 'gone' is not in the database map \(it is elective, and this database does not have it\)/, "A handle on it says it is elective and absent");
+    my $absent = qr/table 'gone'(?:, which)? is not in the database map \(it is elective, and this database does not have it\)/;
+    like(dies { $orm->handle('gone') },                                                                           $absent, "A handle on it says it is elective and absent");
+    like(dies { $orm->clear_cache('gone') },                                                                      $absent, "and so does clear_cache()");
+    like(dies { $orm->follow_fk(users => {id => 1}, 'gone', via => {id => 'a'}) },                                $absent, "follow_fk() with via");
+    like(dies { $orm->follow_fk(gone => {id => 1}, 'users') },                                                    $absent, "for either table");
+    like(dies { $orm->insert_fk(gone => {id => 1}, 'users', {id => 2}) },                                         $absent, "insert_fk() too");
+    like(dies { $orm->temp_table({id => {db_type => 'integer', references => ['gone', 'id']}}) },                 $absent, "a temporary table that references it");
+    like(dies { $orm->handle('users')->fields({n => {agg => [max => 'id'], fk => {gone => 'a'}}})->all },         $absent, "a computed field that links to it");
+    like(dies { $orm->handle('users')->fields({n => [max => 'id']})->one->follow_fk('gone', via => {n => 'a'}) }, $absent, "and follow_fk() on an aggregate row");
+    like(dies { $orm->handle('users')->fields({n => [max => 'id']})->one->follow_fk('gone') },                    $absent, "also without via");
+    my %calls = (
+        insert       => [{a => 1}],
+        insert_many  => [[{a => 1}]],
+        find         => [1],
+        vivify       => [{a  => 1}],
+        update_row   => [{id => 1}, {a => 2}],
+        refresh_row  => [{id => 1}],
+        delete_row   => [{id => 1}],
+        upsert       => [{id => 1}],
+        upsert_many  => [[{id => 1}]],
+        is_canon     => [{id => 1}],
+        canon_status => [{id => 1}],
+    );
+    like(dies { $orm->$_(gone => @{$calls{$_}}) }, $absent, "So does $_()") for sort keys %calls;
 
     like(dies { orm(types    => {gone => {a => 'JSON'}}) }, qr/'types' names the table 'gone', which is not in the database map/, "Without elective it still croaks");
     like(dies { orm(elective => 'gone') },                  qr/'elective' must be an arrayref of table names/,                    "elective is a list of names");

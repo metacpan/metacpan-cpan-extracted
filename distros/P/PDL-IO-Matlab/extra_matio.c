@@ -1,3 +1,5 @@
+#include "matlab_pdl.h"
+
 /* This code copied from docs. It was broken.
    I fixed it a bit.
 */

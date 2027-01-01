@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::ForeignKeys;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 =pod
 
@@ -45,7 +45,7 @@ B<NOTES:>
 
 =item 1.
 
-A handle is single when the fields it reaches are the other table's primary key or a unique key. The schema decides, not the data.
+A handle is single when the fields it reaches are the other table's primary key or a unique key. How many rows match at the moment makes no difference.
 
 =item 2.
 
@@ -69,7 +69,7 @@ C<and()> keeps the key condition. C<where()> replaces it.
 
 =item 2.
 
-Calling C<and()> or C<where()> drops the single or multi state.
+After C<and()> or C<where()>, the handle is neither single nor multi. C<only()> then works on it, and croaks only if more than one row matches.
 
 =item 3.
 
@@ -77,7 +77,7 @@ Joins are in L<DBIx::QuickORM::Manual::Joins>.
 
 =back
 
-=head1 DIRECTION WITH LINK
+=head1 THE link OPTION
 
 This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
 
@@ -97,11 +97,11 @@ C<link> takes a hashref of the form C<< {my_field => their_field} >>.
 
 =item 2.
 
-Leave C<link> out when exactly one field mapping links the two tables, counting both directions. Otherwise C<follow_fk()> croaks.
+If more than one foreign key connects the two tables, C<follow_fk()> croaks without C<link>. It also croaks without C<link> if the foreign key is from a table to itself, because you can follow that key in both directions.
 
 =item 3.
 
-If the key is NULL, the handle finds no rows, not even rows holding NULL.
+If the key is NULL, the handle finds no rows, not even rows holding NULL. Reading rows from it sends no query, as long as the handle has no modifier other than C<row_class()> or C<data_only()>.
 
 =back
 
@@ -148,7 +148,7 @@ To declare the key once, for every call, give C<fks> to C<new()> (L<DBIx::QuickO
 =head1 INSERTING LINKED ROWS
 
     my $post  = $ann->insert_fk('posts', {title => 'Hi'});                                  # user_id is Ann's id
-    my $posts = $ann->insert_many_fk('posts', {title => 'A'}, {title => 'B'});               # an arrayref of rows
+    my $posts = $ann->insert_many_fk('posts', {title => 'A'}, {title => 'B'});               # an arrayref of rows, see note 5
     my $count = $ann->insert_many_fk('posts', count => 1, {title => 'C'}, {title => 'D'});    # 2
 
     my $note = $orm->insert_fk(users => {id => $ann_id}, 'posts', {title => 'Note'});    # without a row object
@@ -175,7 +175,11 @@ C<insert_fk()> and C<insert_many_fk()> croak if a linked value is NULL, or if th
 
 =item 5.
 
-C<insert_many_fk()> returns an arrayref of the new rows, or the number of rows inserted when you pass C<< count => 1 >> (L<DBIx::QuickORM::Manual::BulkInsert>).
+C<insert_many_fk()> returns an arrayref of the new rows. For that, give every row its whole primary key, or use a database with C<RETURNING>. By default, if you leave out the keys, the call warns on a database with C<RETURNING> and croaks on the others, such as MySQL (L<DBIx::QuickORM::Manual::ReadBack/WRITES THAT NEED RETURNING>).
+
+=item 6.
+
+If you do not need the rows, call C<insert_many_fk()> in void context, or pass C<< count => 1 >> to get the number of rows. Both work on every database.
 
 =back
 

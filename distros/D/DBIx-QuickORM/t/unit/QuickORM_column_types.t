@@ -130,6 +130,13 @@ subtest declared_types => sub {
     is(QTM::Declared->new(dbh => $dbh, db_map => $given, autotype => ['UUID'])->db_map->field(docs => 'ok')->{orm_type}, $B, "unless new() asks for autotyping");
 
     ok(lives { QTM::Declared->new(dbh => $memo->(), elective => ['docs']) }, "An absent elective table is skipped");
+
+    eval "package QTM::DbType; use DBIx::QuickORM::DSL qw/:orm/; orm { table docs => schema { column n => sub { type 'integer' } } }; 1" or die $@;
+    like(
+        dies { QTM::DbType->new(dbh => $dbh) },
+        qr/^'type' takes a class .* The column 'n' of the table 'docs' has the type 'integer', which could not be loaded/,
+        "The error for a type of the database in 'type' names the column and the table, although the database has the table already",
+    );
 };
 
 subtest temp_tables => sub {
@@ -143,9 +150,9 @@ subtest temp_tables => sub {
         $table->add_column(raw  => {type    => '+QTM::Plain', db_type => 'uuid'});
     });
     my ($name, $sql) = $orm->connection->dbh->selectrow_array(q{SELECT name, sql FROM sqlite_temp_master WHERE type = 'table'});
-    like($sql, qr/"ip" inet/,           "A temporary table column gets the column type that its type names");
-    like($sql, qr/"note" varchar\(9\)/, "A db_type of its own wins");
-    like($sql, qr/"doc" arg_text/,      "column_types skips json, and changes text");
+    like($sql, qr/`ip` inet/,           "A temporary table column gets the column type that its type names");
+    like($sql, qr/`note` varchar\(9\)/, "A db_type of its own wins");
+    like($sql, qr/`doc` arg_text/,      "column_types skips json, and changes text");
 
     my %got = map { $_ => $orm->db_map->field($name => $_)->{orm_type} } qw/ip doc uuid raw/;
     is(\%got, {ip => 'QTM::Type', doc => 'DBIx::QuickORM::Type::JSON', uuid => 'DBIx::QuickORM::Type::UUID', raw => 'QTM::Plain'}, "A declared type is the field's type, and autotype gives the others one");
@@ -153,7 +160,7 @@ subtest temp_tables => sub {
     my $no_map = dies {
         $orm->temp_table(sub { $_[0]->add_column(x => {type => '+QTM::Plain'}) })
     };
-    like($no_map, qr/The column 'x' has no type for SQLite, and QTM::Plain does not use the role DBIx::QuickORM::Role::Type/, "A type without the role needs a db_type");
+    like($no_map, qr/^The column 'x' of the temporary table '\w+' has no type for SQLite, and QTM::Plain does not compose DBIx::QuickORM::Role::Type/, "A type without the role needs a db_type");
 };
 
 subtest absent_elective => sub {
@@ -197,7 +204,7 @@ subtest dsl => sub {
         $_[0]->add_column(id  => {type => 'UUID'});
     });
     my ($sql) = $copy->connection->dbh->selectrow_array(q{SELECT sql FROM sqlite_temp_master WHERE type = 'table'});
-    like($sql, qr/"doc" citext, "id" char\(36\)/, "A clone writes the merged column types");
+    like($sql, qr/`doc` citext, `id` char\(36\)/, "A clone writes the merged column types");
 
     my $err = dies { eval "package QTM::Table2; use DBIx::QuickORM::DSL qw/:orm/; orm { table t => sub { column_types text => 'x' } }; 1" or die $@ };
     like($err, qr/'column_types' can only be used inside 'orm'/, "column_types croaks in a table sub");
@@ -237,11 +244,11 @@ subtest schema_building => sub {
 
     my $created = sub { ($_[0]->selectrow_array(q{SELECT sql FROM sqlite_master WHERE name = 'hosts'}))[0] };
     my $orm     = QTM::Build->new(connect => \&memory, build_schema => 1, column_types => {json => 'new_json'});
-    like($created->($orm->connection->dbh), qr/"cost" numeric\(20,6\).*"note" new_json/s, "build_schema uses the block's column types, and those given to new()");
+    like($created->($orm->connection->dbh), qr/`cost` numeric\(20,6\).*`note` new_json/s, "build_schema uses the block's column types, and those given to new()");
 
     my $dbh = memory();
     QTM::Build->build_schema(dbh => $dbh);
-    like($created->($dbh), qr/"cost" numeric\(20,6\)/, "and the class method build_schema() uses the block's");
+    like($created->($dbh), qr/`cost` numeric\(20,6\)/, "and the class method build_schema() uses the block's");
 
     my $build      = DBIx::QuickORM::Process::BuildSchema->new(dialect => DBIx::QuickORM::Dialect->for_name('mysql'), tables => [DBIx::QuickORM::DSL->table_schema('QTM::Build/hosts')]);
     my $statements = join "\n" => $build->statements;
@@ -276,7 +283,7 @@ subtest schema_building_dialect => sub {
 
     my $orm = QTM::FastBuild->new(connect => \&memory, dialect => 'QTM::FastDialect', build_schema => 1);
     my ($create) = $orm->connection->dbh->selectrow_array(q{SELECT sql FROM sqlite_master WHERE name = 'docs'});
-    like($create, qr/"body" fast_json/, "build_schema gets the column type from the dialect given to the ORM");
+    like($create, qr/`body` fast_json/, "build_schema gets the column type from the dialect given to the ORM");
 };
 
 done_testing;

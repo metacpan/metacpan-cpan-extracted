@@ -187,12 +187,12 @@ PERL
 
         row {
             parent;
-            accessors;
-            field_accessors {title  => 'headline'};
-            fk_accessors    {author => ['users', link => {user_id => 'id'}]};
+            accessors;                                                           # one for every field and foreign key
+            field_accessors {title => 'headline'};                               # headline() in place of title()
+            fk_accessors    {author => ['users', link => {user_id => 'id'}]};    # author() in place of user()
         };
 
-        sub qorm_single_table { 'posts' }
+        sub qorm_single_table { 'posts' }    # the table that this class is for
 
         package main;
 
@@ -206,8 +206,8 @@ PERL
         );
 
         my $hi       = $mine->insert(posts => {user_id => $amy->id, title => 'Hi'});
-        my $headline = $hi->headline;                                                  # 'Hi'. A renamed field has no title()
-        my $author   = $hi->author;                                                    # the users row. A listed link has no user()
+        my $headline = $hi->headline;                                                  # 'Hi'
+        my $author   = $hi->author;                                                    # the users row
 
         is($headline, 'Hi', "field_accessors renames");
         ok(!My::Post->can('title') && !My::Post->can('user'), "renamed and listed names replace the generated ones");

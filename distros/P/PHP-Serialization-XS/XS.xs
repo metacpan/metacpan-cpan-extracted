@@ -35,8 +35,9 @@ _c_decode(SV *input, SV *preference, ...)
         if (ps_init(&ps_state))
             _croak("ERROR: Failed to init ps_parser");
 
-        const char *str = SvPV_nolen_const(input);
-        ps_read_string_init(ps_state, (void*)str);
+        STRLEN input_len;
+        const char *str = SvPV_const(input, input_len);
+        ps_read_string_init(ps_state, (void*)str, input_len);
         struct ps_node *node = ps_parse(ps_state);
         if (node == PS_PARSE_FAILURE)
             _croak(_error_msg);

@@ -55,7 +55,7 @@ for my $mixed (1, 0) {
         if ($mixed) {
             while (1) {
                 my %m = $r->get_line_burst_or_data;
-                $max = $r->{in_buffer_size} if ($r->{in_buffer_size} // 0) > $max;
+                $max = length($r->{in_buffer}) if (length($r->{in_buffer}) // 0) > $max;
                 last if !%m && $r->eof;
                 my ($k) = keys %m;
                 push @got => [$k => $m{$k}];
@@ -63,7 +63,7 @@ for my $mixed (1, 0) {
         }
         else {
             while (defined(my $m = $r->read_message)) {
-                $max = $r->{in_buffer_size} if ($r->{in_buffer_size} // 0) > $max;
+                $max = length($r->{in_buffer}) if (length($r->{in_buffer}) // 0) > $max;
                 push @got => [message => $m];
             }
         }

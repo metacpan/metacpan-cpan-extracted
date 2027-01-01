@@ -1,24 +1,20 @@
 /*
-@(#)Purpose:         ESQL/C Utility Functions for DBD::Informix
-@(#)Author:          J Leffler
-@(#)Copyright:       1996-98 Jonathan Leffler
-@(#)Copyright:       2002    IBM
-@(#)Copyright:       2004-07 Jonathan Leffler
-@(#)Product:         Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
-*/
-
-/*TABSTOP=4*/
+ * vim: set ts=4 sw=4 et:
+ *
+ * File:        esqlperl.h
+ * Description: ESQL/C Utility Functions for DBD::Informix
+ *
+ * Copyright 1996-1998 Jonathan Leffler
+ * Copyright 2002      IBM
+ * Copyright 2004-2007 Jonathan Leffler
+ * Copyright 2026      HCL Technologies Ltd.  All rights reserved.
+ *
+ * You may distribute under the terms of either the GNU General Public
+ * License or the Artistic License, as specified in the Perl README file.
+ */
 
 #ifndef ESQLPERL_H
 #define ESQLPERL_H
-
-#ifdef MAIN_PROGRAM
-#ifndef lint
-/* Prevent over-aggressive optimizers from eliminating ID string */
-extern const char jlss_id_esqlperl_h[];
-const char jlss_id_esqlperl_h[] = "@(#)$Id: esqlperl.h,v 2007.2 2007/09/03 23:37:25 jleffler Exp $";
-#endif /* lint */
-#endif /* MAIN_PROGRAM */
 
 #include <stdio.h>
 #include "esqlc.h"
@@ -46,13 +42,8 @@ typedef enum Boolean Boolean;
 extern void dbd_ix_debug(int n, const char *fmt, ...);
 extern void dbd_ix_setconnection(char *conn);
 
-#if ESQLC_EFFVERSION >= 600
 extern void dbd_ix_disconnect(char *connection);
 extern Boolean dbd_ix_connect(char *conn, char *dbase, char *user, char *pass);
-#else
-extern void dbd_ix_closedatabase(char *dbase);
-extern Boolean dbd_ix_opendatabase(char *dbase);
-#endif /* ESQLC_EFFVERSION >= 600 */
 
 /* Informix to ODBC mapping for type, precision and scale */
 extern int map_type_ifmx_to_odbc(int coltype, int collen);

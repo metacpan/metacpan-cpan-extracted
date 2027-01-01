@@ -152,7 +152,7 @@ subtest table_pk => sub {
 
     load('package DSLT::UsersPK; use DBIx::QuickORM::DSL qw/:table/; table users => sub { pk "name" };');
     load('package DSLT::UsersPKORM; use DBIx::QuickORM::DSL qw/:orm/; orm { tables ["DSLT::UsersPK"] };');
-    like(dies { DSLT::UsersPKORM->new(dbh => dbh()) }, qr/'pks' names the table 'users', which has a primary key \(id\), so 'pk' cannot declare one/, "A table with a primary key takes no pk");
+    like(dies { DSLT::UsersPKORM->new(dbh => dbh()) }, qr/^The table 'users' already has a primary key \(id\), so neither 'pks' nor the 'pk' of a table sub can set another at/, "A table with a primary key takes no pk");
 };
 
 subtest override_where_builders => sub {
@@ -270,19 +270,19 @@ subtest schema_building => sub {
     EOT
 
     my @sql = SBU::ORM->build_sql(dialect => 'sqlite');
-    is(\@sql,                                            [q{CREATE TABLE "orgs" ("id" integer, "name" varchar(20) NOT NULL, PRIMARY KEY ("id"))}, q{CREATE TABLE "users" ("id" integer, "org" integer, PRIMARY KEY ("id"), FOREIGN KEY ("org") REFERENCES "orgs" ("id"))}], "build_sql() gives the statements in list context, referenced tables first, tables with no schema left out");
+    is(\@sql,                                            [q{CREATE TABLE `orgs` (`id` integer, `name` varchar(20) NOT NULL, PRIMARY KEY (`id`))}, q{CREATE TABLE `users` (`id` integer, `org` integer, PRIMARY KEY (`id`), FOREIGN KEY (`org`) REFERENCES `orgs` (`id`))}], "build_sql() gives the statements in list context, referenced tables first, tables with no schema left out");
     is(scalar(SBU::ORM->build_sql(dialect => 'sqlite')), join('' => map { "$_;\n" } @sql),                                                                                                                                                                                  "and one string in scalar context");
     is(
         scalar(SBU::ORM->build_sql(dialect => 'sqlite', pretty => 1)),
-        qq{CREATE TABLE "orgs" (\n    "id"      integer,\n\n    "name"    varchar(20)    NOT NULL,\n\n    PRIMARY KEY ("id")\n);\n\nCREATE TABLE "users" (\n    "id"     integer,\n\n    "org"    integer,\n\n    PRIMARY KEY ("id"),\n    FOREIGN KEY ("org") REFERENCES "orgs" ("id")\n);\n},
+        qq{CREATE TABLE `orgs` (\n    `id`      integer,\n\n    `name`    varchar(20)    NOT NULL,\n\n    PRIMARY KEY (`id`)\n);\n\nCREATE TABLE `users` (\n    `id`     integer,\n\n    `org`    integer,\n\n    PRIMARY KEY (`id`),\n    FOREIGN KEY (`org`) REFERENCES `orgs` (`id`)\n);\n},
         "pretty lays tables out a line per column, a blank line between them"
     );
     is([SBU::ORM->build_sql(dialect => 'mysql', version => '8.0', tables => ['orgs'])], ['CREATE TABLE `orgs` (`id` integer, `name` varchar(20) NOT NULL, PRIMARY KEY (`id`))'], "'tables' limits it");
 
     my ($file, $line) = (__FILE__, __LINE__ + 1);
     like(dies { SBU::ORM->build_sql() }, qr/^build_sql\(\) needs the 'dialect' to write for at \Q$file\E line $line\.\n\z/, "The dialect is required, and errors name the caller");
-    like(dies { SBU::ORM->build_sql(dialect => 'sqlite', bogus  => 1) },        qr/build_sql\(\) got unknown argument\(s\): bogus/,               "Unknown arguments croak");
-    like(dies { SBU::ORM->build_sql(dialect => 'sqlite', tables => ['nope']) }, qr/lists the table 'nope', which SBU::ORM defines no schema for/, "as do unknown tables");
+    like(dies { SBU::ORM->build_sql(dialect => 'sqlite', bogus  => 1) },        qr/build_sql\(\) got unknown argument\(s\): bogus\. It takes: dialect, pretty, tables, version at/, "Unknown arguments croak");
+    like(dies { SBU::ORM->build_sql(dialect => 'sqlite', tables => ['nope']) }, qr/^SBU::ORM defines no schema for the table 'nope'\. It defines a schema for: \w+(?:, \w+)* at/,   "as do unknown tables");
     ($file, $line) = (__FILE__, __LINE__ + 1);
     like(dies { SBU::None->build_sql(dialect => 'sqlite') }, qr/SBU::None has no schema\. Its orm block has no 'schema' block, and no table or view has a 'schema' block or 'schema_sql' at \Q$file\E line $line\.\n\z/, "An ORM with no schema croaks, naming the caller");
 
@@ -297,10 +297,10 @@ subtest schema_building => sub {
     is([sort keys %{$off->db_map->tables}],       [qw/orgs users/], "over the map the definitions describe");
     is($off->connection->dialect->server_version, 8_000_000,        "for the dialect and version given");
     isa_ok(SBU::ORM->db_map_from_schema(dialect => 'sqlite'), ['DBIx::QuickORM::Map'], "db_map_from_schema() gives that map");
-    like(dies { SBU::ORM->offline() },                            qr/offline\(\) needs the 'dialect'/,            "offline() needs the dialect");
-    like(dies { SBU::ORM->offline(dialect => 'sqlite', x => 1) }, qr/got unknown argument\(s\): x/,               "and takes only dialect and version");
-    like(dies { $off->handle('plain') },                          qr/its table class has no schema/,              "A table class without a schema is not in the offline map");
-    like(dies { SBU::ORM->db_map_from_schema() },                 qr/db_map_from_schema\(\) needs the 'dialect'/, "as does db_map_from_schema()");
+    like(dies { SBU::ORM->offline() },                            qr/offline\(\) needs the 'dialect'/,                              "offline() needs the dialect");
+    like(dies { SBU::ORM->offline(dialect => 'sqlite', x => 1) }, qr/got unknown argument\(s\): x\. It takes: dialect, version at/, "and takes only dialect and version");
+    like(dies { $off->handle('plain') },                          qr/its table class has no schema/,                                "A table class without a schema is not in the offline map");
+    like(dies { SBU::ORM->db_map_from_schema() },                 qr/db_map_from_schema\(\) needs the 'dialect'/,                   "as does db_map_from_schema()");
 
     my $fresh = DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1});
     $fresh->do('CREATE TABLE plain (id integer primary key)');
@@ -377,10 +377,10 @@ subtest inline => sub {
     is(
         [INL->build_sql(dialect => 'sqlite')],
         [
-            q{CREATE TABLE "tags" ("name" text)},
-            q{CREATE TABLE "users" ("id" integer, "bio" text, PRIMARY KEY ("id"))},
-            q{CREATE TABLE "posts" ("id" integer, "user_id" integer, "body" text, PRIMARY KEY ("id"), FOREIGN KEY ("user_id") REFERENCES "users" ("id"))},
-            q{CREATE VIEW "active" AS SELECT id FROM users},
+            q{CREATE TABLE `tags` (`name` text)},
+            q{CREATE TABLE `users` (`id` integer, `bio` text, PRIMARY KEY (`id`))},
+            q{CREATE TABLE `posts` (`id` integer, `user_id` integer, `body` text, PRIMARY KEY (`id`), FOREIGN KEY (`user_id`) REFERENCES `users` (`id`))},
+            q{CREATE VIEW `active` AS SELECT id FROM users},
         ],
         "Tables and views in the orm block build beside those of table classes"
     );
@@ -447,7 +447,7 @@ subtest enums => sub {
     );
     is(
         [SBN::ORM->build_sql(dialect => 'sqlite', tables => ['people'])],
-        [q{CREATE TABLE "people" ("id" integer, "mood" text DEFAULT 'happy' NOT NULL, "lvl" text, "kind" text, PRIMARY KEY ("id"), CHECK ("mood" IN ('happy', 'sad')), CHECK ("lvl" IN ('low', 'high')), CHECK ("kind" IN ('a', 'b')))}],
+        [q{CREATE TABLE `people` (`id` integer, `mood` text DEFAULT 'happy' NOT NULL, `lvl` text, `kind` text, PRIMARY KEY (`id`), CHECK (`mood` IN ('happy', 'sad')), CHECK (`lvl` IN ('low', 'high')), CHECK (`kind` IN ('a', 'b')))}],
         "SQLite writes enums as text with a check"
     );
     is(
@@ -461,8 +461,8 @@ subtest enums => sub {
     is([SBN::ORM->enum_sql(dialect => 'duckdb')],           \@named,                            "on DuckDB too");
     is([SBN::ORM->enum_sql(dialect => $_)],                 [],                                 "and none on $_") for qw/sqlite mysql mariadb/;
     is(scalar(SBN::ORM->enum_sql(dialect => 'sqlite')),     '',                                 "an empty string in scalar context");
-    like(dies { SBN::ORM->enum_sql() },                                     qr/^enum_sql\(\) needs the 'dialect' to write for/,  "enum_sql() needs the dialect");
-    like(dies { SBN::ORM->enum_sql(dialect => 'sqlite', tables => ['x']) }, qr/^enum_sql\(\) got unknown argument\(s\): tables/, "and takes only dialect and version");
+    like(dies { SBN::ORM->enum_sql() },                                     qr/^enum_sql\(\) needs the 'dialect' to write for/,                                  "enum_sql() needs the dialect");
+    like(dies { SBN::ORM->enum_sql(dialect => 'sqlite', tables => ['x']) }, qr/^enum_sql\(\) got unknown argument\(s\): tables\. It takes: dialect, version at/, "and takes only dialect and version");
 
     load(<<'    EOT');
         package SBN::Unknown::T;
@@ -472,7 +472,7 @@ subtest enums => sub {
         use DBIx::QuickORM::DSL qw/:orm/;
         orm { tables ['SBN::Unknown::T'] };
     EOT
-    like(dies { SBN::Unknown->build_sql(dialect => 'postgresql') }, qr/^The column 'c' of the table 'unk' uses the enum 'nope', which nothing defines for SBN::Unknown/, "An enum nothing defines croaks at build");
+    like(dies { SBN::Unknown->build_sql(dialect => 'postgresql') }, qr/^The column 'c' of the table 'unk' uses the enum 'nope', but SBN::Unknown has no enum of that name\. Define it in the orm block of SBN::Unknown/, "An enum nothing defines croaks at build");
 
     load(<<'    EOT');
         package SBN::Other::T;
@@ -499,7 +499,7 @@ subtest enums => sub {
         enum gone => [qw/a/];
     EOT
     load('package SBN::Late; use DBIx::QuickORM::DSL qw/:orm/; orm { tables ["SBN::Late::T"] };');
-    like(dies { SBN::Late->build_sql(dialect => 'postgresql') }, qr/^The enum 'gone' at \(eval \d+\) line \d+ belongs to no ORM class, because no package in SBN::Lost::Enums's name is one/, "A waiting enum with no ORM class croaks at build");
+    like(dies { SBN::Late->build_sql(dialect => 'postgresql') }, qr/^The enum 'gone' at \(eval \d+\)\S* line \d+ belongs to no ORM class, because neither SBN::Lost::Enums nor a package above it in its name is an ORM class/, "A waiting enum with no ORM class croaks at build");
     load('package SBN::Lost; use DBIx::QuickORM::DSL qw/:orm/; orm { };');
     is([SBN::Late->build_sql(dialect => 'postgresql')], [q{CREATE TYPE "phase" AS ENUM ('new', 'old')}, q{CREATE TABLE "late" ("p" "phase")}], "Waiting enums are placed with their ORM class at build");
 };
@@ -547,6 +547,9 @@ subtest elective => sub {
         package SBE::Strict;
         use DBIx::QuickORM::DSL qw/:orm/;
         orm { tables ['SBE::Other'] };
+        package SBE::NotAList;
+        use DBIx::QuickORM::DSL qw/:orm/;
+        orm { tables ['SBE::Other']; override(elective => 'other') };
         package SBE::Skip;
         use DBIx::QuickORM::DSL ':table';
         table skip => sub { schema_sql postgresql => 'CREATE TABLE skip (a int)', sqlite => undef; };
@@ -568,11 +571,13 @@ subtest elective => sub {
     ok($orm, "Elective tables the database lacks are left out, from the table block and override alike");
     like(dies { $orm->handle('gone') }, qr/it is elective, and this database does not have it/, "A handle on one says so");
     ok(SBE::ORM->new(dbh => dbh()), "The override's elective list is not used up by the first new()");
-    like(dies { SBE::Strict->new(dbh => dbh()) }, qr/SBE::Other names the table 'other', which is not in the database map/, "Without elective the claim croaks");
+    like(dies { SBE::Strict->new(dbh => dbh()) }, qr/SBE::Other names the table 'other', which is not in the database map\. Create it in the database, or mark it 'elective'/, "Without elective the claim croaks");
     ok(SBE::Strict->new(dbh => dbh(), elective => ['other']), "and elective in new() allows it");
+    like(dies { SBE::Strict->new(dbh => dbh(), elective => $_) }, qr/^'elective' must be an arrayref of table names at \Q$0\E line /, "new() refuses an elective value that is not an arrayref") for 'other', {other => 1};
+    like(dies { SBE::NotAList->new(dbh => dbh()) },               qr/^'elective' must be an arrayref of table names/,                 "and so it does for one in the override");
 
-    like(dies { SBE::SkipORM->build_sql(dialect => 'sqlite') },     qr/SBE::Skip gives sqlite => undef, which builds without its table there, so it must say 'elective'/,  "An undef entry needs elective");
-    like(dies { SBE::SkipViewORM->build_sql(dialect => 'sqlite') }, qr/SBE::SkipView gives any => undef, which builds without its table there, so it must say 'elective'/, "and so does a view's undef query");
+    like(dies { SBE::SkipORM->build_sql(dialect => 'sqlite') },     qr/SBE::Skip has no SQL for a database \(sqlite => undef\), so its table or view is not created there\. Mark it 'elective'/,  "An undef entry needs elective");
+    like(dies { SBE::SkipViewORM->build_sql(dialect => 'sqlite') }, qr/SBE::SkipView has no SQL for a database \(any => undef\), so its table or view is not created there\. Mark it 'elective'/, "and so does a view's undef query");
 };
 
 subtest connect_later => sub {
@@ -649,6 +654,7 @@ subtest croaks => sub {
     like(dies { DSLT::BadTbl->new(dbh => dbh()) },  qr/^'tables' must be a namespace or an arrayref of class names/,                "'tables' of another shape croaks");
     like(dies { DSLT::NoFile->new(dbh => dbh()) },  qr/^'tables' lists No::Such::TableClass, which could not be loaded/,            "A listed class that cannot be loaded croaks");
     like(dies { DSLT::Unknown->new(dbh => dbh()) }, qr/^Unknown argument\(s\) to new\(\): bogus/,                                   "new() checks what override() gave");
+    like(dies { DSLT::Unknown->new(dbh()) },        qr/^new\(\) takes name => value pairs or one hashref/,                          "An odd list of arguments croaks");
     my $quiet = dbh();
     $quiet->{RaiseError} = 0;
     my ($file, $line) = (__FILE__, __LINE__ + 1);
@@ -657,7 +663,7 @@ subtest croaks => sub {
     like(dies { DSLT::Missing->new(dbh => dbh(), connect_to => undef)->connect }, qr/^DSLT::Nope names the table 'nope', which is not in the database map/, "The table check waits for connect()");
 
     load('package DSLT::Sub; our @ISA = ("DBIx::QuickORM::Test::ORM");');
-    like(dies { DSLT::Sub->new(dbh => dbh()) }, qr/^DSLT::Sub has no orm block\. DBIx::QuickORM::ORM specs are not inherited/, "A subclass without its own orm block croaks");
+    like(dies { DSLT::Sub->new(dbh => dbh()) }, qr/^DSLT::Sub has no orm block of its own\. A class does not inherit the orm block of its parent class/, "A subclass without its own orm block croaks");
 };
 
 done_testing;

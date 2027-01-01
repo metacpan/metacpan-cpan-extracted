@@ -5,11 +5,12 @@ use warnings;
 use base 'Module::Info';
 use Carp;
 use File::Basename; # fileparse
+use File::Spec;
 use vars qw($VERSION);
 use Module::Metadata;
 use Try::Tiny; # try catch
 
-$VERSION = '1.01';
+$VERSION = '1.02';
 
 sub new_from_file {
     my ( $proto, $filepath ) = @_;
@@ -21,6 +22,7 @@ sub new_from_file {
         name    => $info->name,
         dir     => $dir,
         file    => $filename,
+        path    => File::Spec->rel2abs($filepath),
         version => $info->version,
     );
 }
@@ -31,10 +33,10 @@ sub new_from_data {
     my $self = bless {}, $class || ref $class;
 
     foreach ( keys %params ) {
-        $self->{$_} = $params{$_} || undef;
+        $self->{$_} = $params{$_};
     }
 
-    if ( !$self->{'version'} ) {
+    if ( !defined $self->{'version'} ) {
         $self->{'version'} = $self->version();
     }
 
@@ -44,15 +46,22 @@ sub new_from_data {
 sub version {
     my ( $self, $version ) = @_;
 
-    if ($version) {
+    if ( defined $version ) {
         $self->{version} = $version;
         return 1;
     }
 
-    if ( $self->{version} ) {
+    if ( defined $self->{version} ) {
         return $self->{version};
     }
     else {
+        # Module::Info reads 'file', which here is only the basename, so
+        # point it at the full path for the duration of the lookup. It uses a
+        # two-argument open, so state the read mode, or a name like "x|" would
+        # be run as a command
+        my $file = $self->{path} || $self->{file};
+        local $self->{file} = defined $file ? "<$file" : $file;
+
         try {
             return $self->SUPER::version();
 
@@ -82,7 +91,7 @@ Module::Info::File - retrieve module information from a file
 
 =head1 VERSION
 
-This POD describes version 1.00 of Module::Info::File
+This POD describes version 1.02 of Module::Info::File
 
 =head1 SYNOPSIS
 
@@ -198,6 +207,13 @@ The method currently only support the following version number lines:
 
 	$VERSION = 0.01;
 
+=head1 BUG REPORTING
+
+Please report bugs and feature requests as GitHub issues:
+L<https://github.com/jonasbn/Module-Info-File/issues>
+
+The queue on rt.cpan.org is no longer used.
+
 =head1 INCOMPATIBILITIES
 
 Eric D. Paterson scanned his complete CPAN installation and got and came across
@@ -264,6 +280,10 @@ require this I would be willing to invest the time and effort.
 In no particular order
 
 =over 4
+
+=item *
+
+xzsxhcs, for reporting issue #9
 
 =item *
 

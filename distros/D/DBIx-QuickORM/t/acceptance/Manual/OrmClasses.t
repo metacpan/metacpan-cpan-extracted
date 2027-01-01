@@ -131,7 +131,7 @@ do_for_pg {
     # PRECEDENCE
     my $other = My::App->new(
         credentials => \%credentials,
-        omit        => {users => ['prefs', 'email']},    # replaces My::App::Users' omit, for this ORM only
+        omit        => {users => ['prefs', 'email']},    # for this ORM only, in place of the omit in My::App::Users
     );
 
     is($other->db_map->table_ref('users')->{default_fields}, [qw/created id name uuid/], "new's omit replaces the table class's");

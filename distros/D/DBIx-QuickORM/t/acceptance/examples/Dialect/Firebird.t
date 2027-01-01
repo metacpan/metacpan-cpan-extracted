@@ -25,13 +25,30 @@ my $db = docker_db('firebird');    # skips the whole test unless the server can 
         is($why, 'QuickORM needs Firebird 5.0 or later for RETURNING, found 4.0.5', "too old");
     }
 
-    # insert_rows_limit, bind_limit, supports_temp_views
+    # insert_rows_limit, bind_limit
     {
-        my $rows  = $firebird->insert_rows_limit;                           # 1
-        my $max   = $firebird->bind_limit;                                  # 32767
-        my $views = $firebird->supports_temp_views;                         # 0
+        my $rows = $firebird->insert_rows_limit;                            # 1
+        my $max  = $firebird->bind_limit;                                   # 32767
 
-        is([$rows, $max, $views], [1, 32767, 0], "the capabilities");
+        is([$rows, $max], [1, 32767], "the capabilities");
+    }
+
+    # reruns_failed_statements
+    {
+        my $reruns = $firebird->reruns_failed_statements;                   # 0
+
+        is($reruns, 0, "a statement is prepared again after an error");
+    }
+
+    # supports_returning_update
+    {
+        my $notes = {
+            name   => 'notes',
+            fields => {body => $firebird->field_facts('BLOB SUB_TYPE TEXT')},
+        };
+        my $returning = $firebird->supports_returning_update($notes);       # 0
+
+        is($returning, 0, "no RETURNING for an update of a table with a BLOB");
     }
 
     # supports_isolation, isolation_levels, session_isolation_level, session_isolation_sql
@@ -52,19 +69,13 @@ my $db = docker_db('firebird');    # skips the whole test unless the server can 
         is([$page, $first], ['OFFSET 20 ROWS FETCH NEXT 10 ROWS ONLY', 'FETCH NEXT 5 ROWS ONLY'], "the row limits");
     }
 
-    # text_to_db
-    {
-        my @binds = ("caf\xE9");
-        $firebird->text_to_db(@binds);                                      # its internal bytes are now UTF-8
-
-        ok(utf8::is_utf8($binds[0]), "upgraded");
-    }
-
     # datetime_format, format_date, format_timestamptz
     {
         my ($parser, $formatter) = $firebird->datetime_format;              # ('DateTime::Format::Pg', 'DBIx::QuickORM::Dialect::Firebird')
 
         is([$parser, $formatter], ['DateTime::Format::Pg', 'DBIx::QuickORM::Dialect::Firebird'], "the classes");
+
+        use DateTime;
 
         my $dt = DateTime->new(year => 2026, month => 6, day => 1, hour => 12, nanosecond => 123_456_789, time_zone => '+02:00');
 
@@ -121,9 +132,9 @@ my $db = docker_db('firebird');    # skips the whole test unless the server can 
         is($sql, 'NO ACTION', "restrict");
     }
 
-    # create_table_as_sql
+    # temp_refused
     {
-        my $ok = eval { $firebird->create_table_as_sql(busy => 'SELECT 1 FROM rdb$database', temp => 1); 1 };    # croaks
+        my $ok = eval { $firebird->create_table_as_sql(busy => 'SELECT 1 FROM rdb$database', temp => 1); 1 };    # croaks with the reason
 
         ok(!$ok, "no temporary tables");
     }
@@ -195,6 +206,31 @@ my $db = docker_db('firebird');    # skips the whole test unless the server can 
 
         is($rows, [['posts', 'id'], ['users', 'id']], "the keys");
     }
+}
+
+# LOCK TIMEOUT AND OTHER TRANSACTION PARAMETERS
+{
+    require DBIx::QuickORM;
+    my ($dsn, $user, $pass) = $db->{spec}->{dsn}->($db->{port});
+
+    my $orm = DBIx::QuickORM->new(
+        isolation => 'server',                                                                                            # the ORM sets no parameters
+        connect   => sub {
+            my $dbh = DBI->connect($dsn, $user, $pass, {RaiseError => 1, AutoCommit => 1});
+            $dbh->func(
+                -isolation_level => ['read_committed', 'record_version'],
+                -lock_resolution => {wait => 7},                            # wait up to 7 seconds for a lock
+                'fb_set_tx_param',
+            ) or die $dbh->errstr;
+            return $dbh;
+        },
+    );
+
+    my $wait = sub { $orm->connection->dbh->selectrow_array('SELECT MON$LOCK_TIMEOUT FROM MON$TRANSACTIONS WHERE MON$TRANSACTION_ID = CURRENT_TRANSACTION') };
+    is($orm->txn($wait),                                  7, "a transaction waits 7 seconds for a lock");
+    is($orm->txn(isolation => 'repeatable read', $wait),  7, "one at 'repeatable read' does too");
+    is($orm->txn(isolation => 'serializable', $wait),    -1, "a level that the ORM sets replaces the parameters");
+    is($wait->(),                                        -1, "and they stay lost after that transaction");
 }
 
 done_testing;

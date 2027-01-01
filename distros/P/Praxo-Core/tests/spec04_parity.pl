@@ -32,9 +32,9 @@ for my $line (split /\n/, $go) {
         $symbols{$owner ? "$package.$owner.$1" : "$package.$1"} = 1;
     }
 }
-like($parity, qr/^- SPEC_VERSION: 0\.4\.0\r?$/m, 'parity contract matches current release');
-like($parity, qr/`perl\/v0\.22\.0`/, 'parity staged source tag');
-like($snapshot, qr/^# SPEC_VERSION 0\.4\.0\r?$/m, 'snapshot contract matches current release');
+like($parity, qr/^- SPEC_VERSION: 0\.5\.0\r?$/m, 'parity contract matches current release');
+like($parity, qr/`perl\/v0\.23\.1`/, 'parity staged source tag');
+like($snapshot, qr/^# SPEC_VERSION 0\.5\.0\r?$/m, 'snapshot contract matches current release');
 my %seen;
 my $rows = 0;
 for my $line (split /\n/, $parity) {

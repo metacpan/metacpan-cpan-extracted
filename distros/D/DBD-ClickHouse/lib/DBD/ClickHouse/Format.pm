@@ -22,7 +22,7 @@ use DBD::ClickHouse::Types ();
 our $HAS_QUAD  = do { my $ok = eval { my $a = pack(q{q<}, 0); my $b = unpack(q{Q<}, pack(q{Q<}, 0)); 1 }; $ok ? 1 : 0 };
 our $HAS_TZSET = ($^O ne 'MSWin32') && eval { POSIX::tzset(); 1 } ? 1 : 0;
 
-our $VERSION = '0.14';
+our $VERSION = '0.15';
 
 # -------------------------------------------------------------------------
 # TSV
@@ -411,9 +411,12 @@ sub rowbinary_column {
 
 # --- date and time formatting (same strings as ClickHouse text output) ---
 
-our %OFFSET;  # "$tz\0$bucket" => seconds east of UTC
-our %TZ_OK;   # zone name => 1 usable / 0 not usable on this host
+our %OFFSET;          # "$tz\0$bucket" => seconds east of UTC
+our %TZ_OK;           # zone name => 1 usable / 0 not usable on this host
 our $IGNORE_ZONES = 0;        # test hook: pretend libc ignores TZ (every zone acts as UTC)
+our $TZ_FALLBACK;             # cached [winter, summer] offsets for sentinel zone No/Such_Zone
+our $TZ_FALLBACK_KEY;         # hook state under which $TZ_FALLBACK was computed
+our $TZ_TEST_FALLBACK;        # test hook: { fallback => [w, s], zones => { name => [w, s] } }
 
 # Zone names that mean UTC and need no zone data.
 sub _tz_is_utc {
@@ -424,28 +427,59 @@ sub _tz_is_utc {
 
 # POSIX TZ rule strings (for example "CST6CDT,M3.2.0,M11.1.0") carry their
 # own rules and need no zoneinfo file, but not every C library honours them
-# (Windows and Haiku do not), so tz_usable() checks the clock for every zone.
+# (Windows, Haiku, and Android Bionic do not), so tz_usable() checks the
+# clock for every zone.
 
 # 1 when this host can turn $tz into the right UTC offset, 0 when it cannot.
-# A zone is usable only when the clock really moves: a winter and a summer
-# instant are converted under the zone, and at least one of them must come
-# back with a non-zero offset. A host without tzset, a named zone whose
-# zoneinfo data is missing, and a libc that ignores a POSIX TZ rule string
-# all leave both offsets at zero (the C library silently falls back to UTC),
-# so they are not usable and RowBinary declines. A named zone that really is
-# UTC+0 all year (for example Africa/Abidjan) also reads as not usable; the
-# statement is then re-run as TSV, which is correct, just one more request.
+# A zone is usable only when the clock really moves to offsets that differ
+# from both UTC (0, 0) and the host's fallback pair for an unrecognized zone
+# (probed once via No/Such_Zone). On UTC-fallback libcs (Linux/glibc, musl,
+# macOS, BSD, Windows, Haiku) the fallback pair is (0, 0). On Android Bionic,
+# unrecognized TZ values fall back to the device's system timezone instead
+# of UTC; comparing against the sentinel fallback pair detects those too so
+# RowBinary declines and falls back to TSV. A valid zone whose winter and
+# summer offsets match either (0, 0) (for example Africa/Abidjan) or a
+# non-UTC host fallback pair also declines to TSV, which is still correct.
+# Tests that change $IGNORE_ZONES or $TZ_TEST_FALLBACK should localize
+# %TZ_OK and %OFFSET.
 sub tz_usable {
     my ($tz) = @_;
-    return 1 if _tz_is_utc($tz);
-    return 0 if !$HAS_TZSET;
-    my $c = $TZ_OK{$tz};
-    return $c if defined $c;
-    my $moves = 0;
-    for my $e (1768478400, 1782885600) {    # 2026-01-15, 2026-07-01
-        $moves = 1 if _tz_offset($tz, $e) != 0;
+    if (_tz_is_utc($tz)) {
+        return 1;
     }
-    return $TZ_OK{$tz} = $moves;
+    if (!$HAS_TZSET) {
+        return 0;
+    }
+    my $c = $TZ_OK{$tz};
+    if (defined $c) {
+        return $c;
+    }
+
+    my $hook_key = join("\0",
+        ($IGNORE_ZONES ? 1 : 0),
+        (ref($TZ_TEST_FALLBACK) ? "$TZ_TEST_FALLBACK" : ''),
+    );
+    if (!keys(%TZ_OK) || !defined $TZ_FALLBACK || !defined $TZ_FALLBACK_KEY || $TZ_FALLBACK_KEY ne $hook_key) {
+        $TZ_FALLBACK = [
+            _tz_offset('No/Such_Zone', 1768478400),
+            _tz_offset('No/Such_Zone', 1782885600),
+        ];
+        $TZ_FALLBACK_KEY = $hook_key;
+    }
+
+    my $w = _tz_offset($tz, 1768478400);    # 2026-01-15
+    my $s = _tz_offset($tz, 1782885600);    # 2026-07-01
+    my $usable;
+    if ($w == 0 && $s == 0) {
+        $usable = 0;
+    }
+    elsif ($w == $TZ_FALLBACK->[0] && $s == $TZ_FALLBACK->[1]) {
+        $usable = 0;
+    }
+    else {
+        $usable = 1;
+    }
+    return $TZ_OK{$tz} = $usable;
 }
 
 sub _tz_offset {
@@ -458,16 +492,30 @@ sub _tz_offset {
     my $off = $OFFSET{$key};
     return $off if defined $off;
     %OFFSET = () if keys(%OFFSET) > 200_000;
+    if (ref($TZ_TEST_FALLBACK) eq 'HASH') {
+        my $zones = $TZ_TEST_FALLBACK->{zones} || {};
+        my $pair  = exists $zones->{$tz} ? $zones->{$tz} : $TZ_TEST_FALLBACK->{fallback};
+        my $month = (gmtime($epoch))[4];
+        my $idx   = ($month >= 3 && $month <= 9) ? 1 : 0;
+        $off = $pair->[$idx] || 0;
+        return $OFFSET{$key} = $off;
+    }
     my $had = exists $ENV{TZ};
     my $saved = $ENV{TZ};
     $ENV{TZ} = $tz;
     POSIX::tzset();
     my @l = $IGNORE_ZONES ? gmtime($epoch) : localtime($epoch);
-    if ($had) { $ENV{TZ} = $saved } else { delete $ENV{TZ} }
+    if ($had) {
+        $ENV{TZ} = $saved;
+    }
+    else {
+        delete $ENV{TZ};
+    }
     POSIX::tzset();
     $off = Time::Local::timegm($l[0], $l[1], $l[2], $l[3], $l[4], $l[5] + 1900) - $epoch;
     return $OFFSET{$key} = $off;
 }
+
 
 # Civil date from a Unix epoch (UTC). Avoids gmtime() on the per-row path.
 sub _civil_ymd_hms {
@@ -698,7 +746,7 @@ DBD::ClickHouse::Format - TabSeparated and RowBinary codecs for DBD::ClickHouse
 
 =head1 DESCRIPTION
 
-Internal helpers for L<DBD::ClickHouse> 0.11.
+Internal helpers for L<DBD::ClickHouse>.
 
 =over 4
 
@@ -726,6 +774,14 @@ driver falls back to TabSeparated or JSON.
 DateTime values are formatted in the column's zone, or the server zone, to
 the same C<YYYY-MM-DD hh:mm:ss> strings the text formats return, unless
 C<epoch_dates> is set.
+
+=item tz_usable
+
+Probes whether the host C library can convert timestamps in a given time
+zone by comparing winter and summer offsets against both UTC C<(0, 0)> and
+the host's fallback offsets for an unrecognized zone (C<No/Such_Zone>).
+Handles both UTC-fallback libcs and non-UTC fallback libcs such as Android
+Bionic.
 
 =back
 

@@ -9,7 +9,7 @@ Put PETSGI-X16.PRG and x16net.bin together in a dedicated writable device 8 fold
 
 Press Return on the application welcome screen to Enter:
 
-    http://89.40.31.51/cgi-bin/x16/serialcard/hello-world.cgi
+    http://petsgi.org/x16/hello
 
 Press U to enter another HTTP URL; blank Return or Escape cancels the edit.
 The next welcome screen shows the selected URL before you connect. At the greeting menu, press 1 to
@@ -43,7 +43,7 @@ Dispatch::Fu and Util::H2O::More.
 
 ## Catalog pilot
 
-Press Enter in the catalog build to open http://89.40.31.51/cgi-bin/x16/serialcard/catalog.cgi.
+Press Enter in the catalog build to open http://petsgi.org/x16/catalog.
 With the hello-world build, use U to edit the URL. Build the catalog variant
 with the same prerequisites by running `make catalog`. Its PRG is in
 `.catalog/PETSGI-X16.PRG`. Choose the Systems category for Matrix Digital Rain or the SD card
@@ -57,7 +57,7 @@ it. Relaunch PETSGI to browse again.
 
 Run `make -B x16files` and package
 `.x16files/PETSGI-X16FILES.PRG` together with the matching `x16net.bin`.
-The default URL is http://89.40.31.51/cgi-bin/x16/serialcard/x16files.cgi.
+The default URL is http://petsgi.org/x16/files.
 Use a fresh writable directory, particularly when updating from loader 3.
 The standalone PRG replaces the resident PETSGI loader after a successful
 complete download. Reset or start a new emulator to browse again.

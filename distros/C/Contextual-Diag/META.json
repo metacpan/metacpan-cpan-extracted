@@ -28,7 +28,7 @@
    "prereqs" : {
       "configure" : {
          "requires" : {
-            "Module::Build::Tiny" : "0.035"
+            "ExtUtils::MakeMaker" : "6.64"
          }
       },
       "develop" : {
@@ -56,15 +56,15 @@
    "provides" : {
       "CDD" : {
          "file" : "lib/CDD.pm",
-         "version" : "v0.41.1"
+         "version" : "v0.41.2"
       },
       "Contextual::Diag" : {
          "file" : "lib/Contextual/Diag.pm",
-         "version" : "v0.41.1"
+         "version" : "v0.41.2"
       },
       "Contextual::Diag::Value" : {
          "file" : "lib/Contextual/Diag/Value.pm",
-         "version" : "v0.41.1"
+         "version" : "v0.41.2"
       }
    },
    "release_status" : "stable",
@@ -79,7 +79,7 @@
          "web" : "https://github.com/kfly8/p5-Contextual-Diag"
       }
    },
-   "version" : "v0.41.1",
+   "version" : "v0.41.2",
    "x_authority" : "cpan:KFLY",
    "x_contributors" : [
       "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>",

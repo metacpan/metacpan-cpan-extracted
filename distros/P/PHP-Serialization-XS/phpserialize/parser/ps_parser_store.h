@@ -13,7 +13,12 @@
  */
 typedef const char* (*chunker_t)(void *userdata, unsigned long offset, size_t count);
 
-typedef int (*ps_store_init)(struct ps_parser_state *state, void *data);
+/*
+ * Initialize a store. The third argument bounds what the store exposes: for
+ * buffer-backed stores it is the input length, and for file-backed stores it
+ * is a maximum readable length, with SIZE_MAX meaning unlimited.
+ */
+typedef int (*ps_store_init)(struct ps_parser_state *state, void *data, size_t len);
 typedef int (*ps_store_fini)(struct ps_parser_state *state);
 
 extern chunker_t ps_get_chunker(struct ps_parser_state *state);

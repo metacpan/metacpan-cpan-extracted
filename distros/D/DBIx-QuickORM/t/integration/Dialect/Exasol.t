@@ -3,10 +3,12 @@ use Test2::V0;
 use lib 't/lib';
 
 use DBIx::QuickORM;
+use DBIx::QuickORM::Value qw/sql/;
 use DBIx::QuickORM::RowState;
 use DBIx::QuickORM::Test::Docker;
 use DBIx::QuickORM::Test::Upsert;
 use DBIx::QuickORM::Test::FindMany;
+use DBIx::QuickORM::Test::Fork;
 use DBIx::QuickORM::Test::ColumnTypes;
 use DBIx::QuickORM::Test::Numbers;
 use DateTime;
@@ -141,6 +143,34 @@ subtest crud => sub {
     like(dies { my $rows = $orm->insert_many(authors => [{name => 'nokey'}]) }, qr/can return its rows only through RETURNING/, "Rows without their keys cannot come back");
 };
 
+# Exasol prepares a DELETE only when every placeholder is in a "column = ?" condition.
+subtest deletes => sub {
+    $db->connect->do('CREATE TABLE "logs" ("id" DECIMAL(18,0) IDENTITY PRIMARY KEY, "age" DECIMAL(9,0), "live" BOOLEAN, "note" VARCHAR(20) UTF8)');
+    my $logs = DBIx::QuickORM->new(connect => sub { $db->connect }, rescan => 1)->handle('logs');
+    my @rows = map { {age => $_, live => $_ % 2, note => "note $_?"} } 1 .. 4;
+
+    my @cases = (
+        [[1, 3, 4], {age => 2},                                 "an equal value"],
+        [[1, 2, 3], {age => 4, live => 0},                      "two equal values, one of them a BOOLEAN"],
+        [[1, 3],    {live => 0},                                "a BOOLEAN"],
+        [[3, 4],    {age => {'<' => 3}},                        "a lower value"],
+        [[2, 3],    {age => [1, 4]},                            "a list of values"],
+        [[2, 3, 4], {note => {-like => '%1?'}},                 "a pattern"],
+        [[1, 2],    {-or => [{age => 3}, {note => "note 4?"}]}, "either of two conditions"],
+        [[1, 2, 4], \q{"note" = 'note 3?'},                     "a question mark inside a quoted text"],
+        [[3, 4],    \[q{"age" < ? OR 'a' = ';'}, [age => 3]],   "a semicolon inside a quoted text"],
+    );
+    for my $case (@cases) {
+        my ($left, $where, $what) = @$case;
+        for my $mark ([], [mark_deleted => 1]) {
+            $logs->delete;
+            $logs->insert_many(\@rows, count => 1);
+            is($logs->where($where)->delete(@$mark),                   4 - @$left, "delete(@$mark) by $what counts its rows");
+            is([map { $_->field('age') } $logs->order_by('age')->all], $left,      "and deletes only those");
+        }
+    }
+};
+
 subtest transactions => sub {
     my $authors = $orm->handle('authors');
 
@@ -207,6 +237,17 @@ subtest error_kinds => sub {
     ok(!eval { $one->do(q{INSERT INTO "tags" VALUES (?, 'z')}, undef, $post->field('id')); 1 }, "A write after another session's commit");
     is($orm->connection->dialect->error_kind($one->err, $one->state, $one->errstr), 'serialization_failure', "is a transaction collision");
     $one->rollback;
+
+    # In a transaction, Exasol may report a duplicate key only at COMMIT, and its driver cannot run the insert again.
+    my %new = (id => 900_001, name => 'next');
+    ok(
+        dies {
+            $orm->txn(sub { $orm->insert(authors => {%new, id => $ann->field('id')}); return })
+        },
+        "A duplicate key fails its transaction"
+    );
+    ok(lives { $orm->insert(authors => \%new); 1 }, "and the next insert works") or diag $@;
+    $orm->handle('authors')->where({id => $new{id}})->delete;
 };
 
 subtest joins => sub {
@@ -254,6 +295,54 @@ subtest types => sub {
     is($there->hour,  6,            "in its own wall clock");
 };
 
+subtest uuid_key => sub {
+    my $dbh = $orm->connection->dbh;
+    $dbh->do('CREATE TABLE "devices" ("uuid" HASHTYPE(16 BYTE) PRIMARY KEY, "digest" HASHTYPE(16 BYTE), "tag_uuid" VARCHAR(16))');
+
+    my $scan  = DBIx::QuickORM->new(connect => sub { $db->connect }, rescan => 1);
+    my %types = map { $_ => $scan->db_map->field(devices => $_)->{orm_type} } qw/uuid digest tag_uuid/;
+    is(\%types, {uuid => 'DBIx::QuickORM::Type::UUID', digest => undef, tag_uuid => undef}, "The scan gives a HASHTYPE(16 BYTE) field the UUID type by its name");
+
+    my $row = $scan->insert(devices => {tag_uuid => 'ABCDEF0123456789'});
+    like($row->field('uuid'), qr/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/, "so a row gets its key");
+    is($scan->find(devices => $row->field('uuid'))->field('tag_uuid'), 'ABCDEF0123456789', "and is found by it");
+    $dbh->do('DROP TABLE "devices"');
+};
+
+# When DBD::ODBC sends a long text in pieces, Exasol's driver stores the text of the statement's first run.
+subtest long_text => sub {
+    $db->connect->do('CREATE TABLE "reports" ("id" DECIMAL(18,0) IDENTITY PRIMARY KEY, "body" VARCHAR(2000000) UTF8)');
+    my $reports = DBIx::QuickORM->new(connect => sub { $db->connect }, rescan => 1)->handle('reports');
+    my $brief   = sub { sprintf '%d times U+%04X', length($_[0]), ord($_[0]) };
+    my $stored  = sub { $brief->($reports->find($_[0]->field('id'), cache => 0)->field('body')) };
+
+    my @bodies = map { $_ x 100_000 } qw/A B C/;
+    my @rows   = map { $reports->insert({body => $_}) } @bodies;
+    is([map { $stored->($_) } @rows], [map { $brief->($_) } @bodies], "Each insert stores its own text");
+
+    $rows[$_]->update({body => $bodies[$_ - 1]}) for 0 .. 2;
+    is([map { $stored->($_) } @rows], [map { $brief->($_) } @bodies[2, 0, 1]], "and so does each update");
+
+    # Characters outside Latin-1 need more bytes. The last text is the longest that the column takes.
+    for my $body ("\x{263a}" x 20_000, "\x{263b}" x 20_000, "\x{1F600}" x 2_000_000) {
+        $rows[0]->update({body => $body});
+        is($stored->($rows[0]), $brief->($body), $brief->($body));
+    }
+};
+
+# Exasol's driver refuses a string that DBD::ODBC sends as Latin-1 bytes.
+subtest latin1_text => sub {
+    my $sql = qq{CREATE TABLE "folk" ("id" DECIMAL(18,0) IDENTITY PRIMARY KEY, "pr\xe9nom" VARCHAR(20) UTF8)};
+    utf8::upgrade($sql);
+    $db->connect->do($sql);
+    my $folk = DBIx::QuickORM->new(connect => sub { $db->connect }, rescan => 1)->handle('folk');
+    my $row  = $folk->insert({"pr\xe9nom" => "Ren\xe9"});
+    $folk->insert_many([{"pr\xe9nom" => "Zo\xeb"}, {"pr\xe9nom" => "Andr\xe9"}], count => 1);
+    is([map { $_->field("pr\xe9nom") } $folk->order_by('id')->all], ["Ren\xe9", "Zo\xeb", "Andr\xe9"], "Latin-1 text is stored, in a field with a Latin-1 name");
+    $row->update({"pr\xe9nom" => "Andr\xe9"});
+    is($folk->where({"pr\xe9nom" => "Andr\xe9"})->count, 2, "update() writes it and where() finds it");
+};
+
 subtest unsupported => sub {
     like(dies { $orm->temp_table({id => {db_type => 'INTEGER'}}) },              qr/^Exasol has no temporary tables/,           "temp_table() croaks");
     like(dies { $orm->temp_table(\'CREATE TABLE x (id INTEGER)', name => 'x') }, qr/^Exasol has no temporary tables/,           "even with SQL");
@@ -265,7 +354,31 @@ subtest column_types => sub { column_type_checks($db) };
 subtest listed_types => sub { listed_type_checks($db) };
 subtest numbers      => sub { number_checks($db) };
 subtest money        => sub { money_checks($db) };
+subtest forks        => sub { fork_checks($db) };
 
-subtest upsert => sub { upsert_checks($db, identity => 'DECIMAL(18,0) IDENTITY PRIMARY KEY', unique => 0, race => 'collides') };
+subtest upsert => sub { upsert_checks($db, native => 1, identity => 'DECIMAL(18,0) IDENTITY PRIMARY KEY', unique => 0, race => 'collides') };
+
+# Exasol takes the placeholders of the statement as text, so each value is cast to the type of its field.
+subtest upsert_types => sub {
+    my $dbh = $db->connect;
+    $dbh->do('CREATE TABLE "merge_types" ("id" HASHTYPE(16 BYTE) PRIMARY KEY, "at" TIMESTAMP(9), "spot" GEOMETRY)');
+    $dbh->do('CREATE TABLE "merge_big" ("id" DECIMAL(36,0) PRIMARY KEY, "name" VARCHAR(40))');
+    my $orm = DBIx::QuickORM->new(connect => sub { $db->connect }, rescan => 1);
+
+    my %row = (id => '6f9619ff-8b86-d011-b42d-00c04fc964ff', at => '2026-01-02 03:04:05.123456789', spot => 'POINT (1 2)');
+    is($orm->upsert(merge_types => \%row, data => 1, raw => 1),                       {%row, at => D()}, "a new row");
+    is($orm->upsert(merge_types => {%row, spot => 'POINT (3 4)'}, data => 1)->{spot}, 'POINT (3 4)',     "a HASHTYPE key finds the stored row");
+    is($orm->handle('merge_types')->count,                                            1,                 "one row");
+    is($orm->upsert(merge_types => \%row, update => {spot => 'POINT (5 6)'}, data => 1)->{spot}, 'POINT (5 6)', "a GEOMETRY value given in update");
+
+    # The rows of one MERGE must have the same types, which an sql() value can break.
+    my @two = ({id => 'a' x 32, at => sql('CURRENT_TIMESTAMP')}, {id => 'b' x 32, at => '2026-01-01 10:00:00.123'});
+    $orm->upsert_many(merge_types => \@two);
+    is($orm->handle('merge_types')->count, 3, "sql() in one row and a plain value in another");
+
+    my @ids = ('123456789012345678901234567890123456', '123456789012345678901234567890123457');
+    $orm->upsert(merge_big => {id => $_, name => $_}) for @ids;
+    is([map { $orm->find(merge_big => $_)->field('name') } @ids], \@ids, "two large keys that differ in the last digit are two rows");
+};
 
 done_testing;

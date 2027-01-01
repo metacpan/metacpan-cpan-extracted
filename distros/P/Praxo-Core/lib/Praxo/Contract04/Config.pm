@@ -32,7 +32,7 @@ sub load {
     my $doc = Praxo::Contract04::StrictJson::to_plain(
         Praxo::Contract04::ConfigValidator::parse_bytes($bytes));
     _fail('semantics', 'CONFIG_CONTRACT_UNSUPPORTED', 'exact installed contract required')
-        unless $doc->{contractVersion} eq ($options->{installed_contract} // Praxo::Core::spec_version());
+        unless $doc->{contractVersion} eq ($options->{installed_contract} // '0.4.0');
     my $agent = $doc->{agent};
     for my $cap (@{ $agent->{requirements} // [] }) {
         _fail('semantics', 'CONFIG_CAPABILITY_UNSUPPORTED', 'mandatory capability unavailable')

@@ -1,13 +1,16 @@
 # Test origin: AI
 use Test2::V0;
+use Test2::Tools::Mock qw/mock/;
 use lib 't/lib';
 
 use DBIx::QuickORM::Test::Docker;
 use DBIx::QuickORM::Test::Upsert;
 use DBIx::QuickORM::Test::FindMany;
+use DBIx::QuickORM::Test::Fork;
 use DBIx::QuickORM::Test::ColumnTypes;
 use DBIx::QuickORM::Test::Numbers;
 use DBIx::QuickORM;
+use DBIx::QuickORM::Value qw/sql/;
 
 BEGIN { $INC{"SST/$_.pm"} = 1 for qw/ORM Authors Posts Kinds Busy/ }
 
@@ -92,6 +95,8 @@ subtest connect_and_scan => sub {
         'CREATE VIEW scan_names AS SELECT id, name FROM scan_users',
         'CREATE SCHEMA other',
         'CREATE TABLE other.scan_elsewhere (id int)',
+        'CREATE TABLE other.scan_users (id bigint PRIMARY KEY)',
+        'CREATE TABLE scan_away (id int PRIMARY KEY, uid bigint REFERENCES other.scan_users (id))',
         );
 
     my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
@@ -130,6 +135,7 @@ subtest connect_and_scan => sub {
     is($map->table_ref('scan_posts')->{unique},                [['a', 'title']],                         "A named unique constraint");
     is($map->table_ref('scan_posts')->{fk},                    {scan_users => [{uid => 'id'}]},          "Foreign key");
     is($map->table_ref('scan_refs')->{fk},                     {scan_posts => [{pa => 'a', pb => 'b'}]}, "Compound foreign key");
+    is($map->table_ref('scan_away')->{fk},                     {},                                       "A foreign key to another schema's table is left out");
     is($map->table_ref('scan_refs')->{unique},                 [['pb']],                                 "A filtered index is left out, an INCLUDE column too");
     is([sort keys %{$map->table_ref('scan_names')->{fields}}], ['id', 'name'],                           "View fields");
     ok(!$map->field(scan_names => 'id')->{db_fills}, "A view's field is never filled by the database");
@@ -140,7 +146,7 @@ subtest connect_and_scan => sub {
     is($row->field('twice'),      $row->field('id') * 2, "and its computed column");
     is(length($row->field('rv')), 8,                     "and its rowversion");
 
-    $dbh->do($_) for 'DROP VIEW scan_names', 'DROP TABLE scan_refs', 'DROP TABLE scan_posts', 'DROP TABLE scan_users', 'DROP TYPE email', 'DROP TABLE other.scan_elsewhere', 'DROP SCHEMA other';
+    $dbh->do($_) for 'DROP VIEW scan_names', 'DROP TABLE scan_refs', 'DROP TABLE scan_posts', 'DROP TABLE scan_users', 'DROP TYPE email', 'DROP TABLE other.scan_elsewhere', 'DROP TABLE scan_away', 'DROP TABLE other.scan_users', 'DROP SCHEMA other';
 };
 
 subtest triggers => sub {
@@ -153,6 +159,8 @@ subtest triggers => sub {
         'CREATE TABLE trig_off (id int IDENTITY(1,1) PRIMARY KEY, name nvarchar(20))',
         'CREATE TRIGGER trig_off_t ON trig_off AFTER INSERT AS RETURN',
         'DISABLE TRIGGER trig_off_t ON trig_off',
+        'CREATE TABLE trig_zero (id int IDENTITY(0,1) PRIMARY KEY, name nvarchar(20))',
+        'CREATE TRIGGER trig_zero_t ON trig_zero AFTER INSERT AS SET NOCOUNT ON',
         );
 
     my $orm = DBIx::QuickORM->new(connect => sub { $db->connect }, rescan => 1);
@@ -192,6 +200,9 @@ subtest triggers => sub {
     my $other = $orm->handle('trig_off')->insert({name => 'x'});
     ok($other->field('id'), "A table whose trigger is disabled uses OUTPUT");
 
+    my @zero = map { $orm->insert(trig_zero => {name => $_}) } qw/first second/;
+    is([map { [$_->field('id'), $_->field('name')] } @zero], [[0, 'first'], [1, 'second']], "A generated key may be 0");
+
     $row->update({name => 'renamed'});
     is($items->find($row->field('id'))->field('name'), 'renamed', "An update reads the row back by its key");
 
@@ -218,7 +229,7 @@ subtest triggers => sub {
     like($keys_sql[0], qr/^SELECT "id" FROM "trig_items" WITH \(UPDLOCK, ROWLOCK\) WHERE /, "with the lock hint after the table name");
     ok($gone->was_deleted, "and marks the row deleted");
 
-    $dbh->do($_) for 'DROP TABLE trig_items', 'DROP TABLE trig_log', 'DROP TABLE trig_off';
+    $dbh->do($_) for 'DROP TABLE trig_items', 'DROP TABLE trig_log', 'DROP TABLE trig_off', 'DROP TABLE trig_zero';
 };
 
 # Triggers that SET NOCOUNT ON, which send no row counts of their own. trigger_counts covers triggers without it.
@@ -299,6 +310,120 @@ subtest trigger_counts => sub {
     $dbh->do($_) for 'DROP TABLE tc_zero', 'DROP TABLE tc_two', 'DROP TABLE tc_log';
 };
 
+# When a DELETE or UPDATE has an OUTPUT clause, SQL Server does not run the triggers of the tables that its foreign key
+# actions change, so the ORM must leave OUTPUT out. The trigger here has no SET NOCOUNT ON, so it sends a count too.
+subtest cascade_triggers => sub {
+    my $dbh = $db->connect;
+    $dbh->do($_)
+        for (
+        'CREATE TABLE ct_log (id int IDENTITY(1,1) PRIMARY KEY, what nvarchar(20))',
+        'CREATE TABLE ct_orgs (id int PRIMARY KEY, name nvarchar(20))',
+        'CREATE TABLE ct_users (id int IDENTITY(1,1) PRIMARY KEY, login nvarchar(20) NOT NULL UNIQUE, org_id int REFERENCES ct_orgs (id) ON DELETE CASCADE)',
+        'CREATE TABLE ct_tags (id int PRIMARY KEY)',
+        'CREATE TABLE ct_posts (id int PRIMARY KEY, login nvarchar(20) REFERENCES ct_users (login) ON UPDATE CASCADE ON DELETE CASCADE, tag_id int REFERENCES ct_tags (id) ON DELETE SET NULL)',
+        'CREATE TRIGGER ct_posts_log ON ct_posts AFTER UPDATE, DELETE AS INSERT INTO ct_log (what) SELECT login FROM deleted',
+        # Two tables that reference each other. This is allowed if one key acts on deletes and the other on updates.
+        'CREATE TABLE ct_a (id int PRIMARY KEY, b_id int)',
+        'CREATE TABLE ct_b (id int PRIMARY KEY, a_id int REFERENCES ct_a (id) ON DELETE CASCADE)',
+        'ALTER TABLE ct_a ADD CONSTRAINT ct_a_b FOREIGN KEY (b_id) REFERENCES ct_b (id) ON UPDATE CASCADE',
+        'CREATE TRIGGER ct_b_t ON ct_b AFTER DELETE AS RETURN',
+        );
+    my $reset = sub {
+        $dbh->do($_)
+            for (
+            'DELETE FROM ct_orgs',
+            'DELETE FROM ct_tags',
+            'DELETE FROM ct_log',
+            "INSERT INTO ct_orgs (id, name) VALUES (1, 'one')",
+            "INSERT INTO ct_users (login, org_id) VALUES ('ann', 1)",
+            'INSERT INTO ct_tags (id) VALUES (1)',
+            "INSERT INTO ct_posts (id, login, tag_id) VALUES (1, 'ann', 1), (2, 'ann', 1), (3, 'ann', 1)",
+            );
+    };
+
+    my $orm = DBIx::QuickORM->new(connect => sub { $db->connect }, rescan => 1);
+    my $map = $orm->db_map;
+    is(
+        {map { ($_ => $map->table_ref($_)->{triggers}) } qw/ct_posts ct_users ct_orgs ct_tags ct_log ct_a ct_b/},
+        {ct_posts => 1, ct_users => 'delete update', ct_orgs => 'delete', ct_tags => 'delete', ct_log => undef, ct_a => 'delete', ct_b => 1},
+        "The scan finds the writes that run a trigger of another table, also through several foreign keys",
+    );
+
+    my ($users, $ann) = ($orm->handle('ct_users'), {login => 'ann'});
+    my @writes = (
+        ['delete(mark_deleted => 1)',            1,     sub { $users->where($ann)->delete(mark_deleted => 1) }],
+        ['a delete of the grandparent',          1,     sub { $orm->handle('ct_orgs')->where({id => 1})->delete(mark_deleted => 1) }],
+        ['a delete that sets the child to NULL', 1,     sub { $orm->handle('ct_tags')->where({id => 1})->delete(mark_deleted => 1) }],
+        ['update() on a row',                    'bea', sub { $users->where($ann)->one->update({login => 'bea'})->field('login') }],
+        ['cas_update()',                         'bea', sub { $users->where($ann)->one->cas_update({login => 'bea'}, cas => ['org_id'])->field('login') }],
+        ['update_row() that reads nothing back', 'bea', sub { $orm->update_row(ct_users => $users->where($ann)->one, {login => 'bea'}, read_back => 'off')->field('login') }],
+        ['a plain delete',                       1,     sub { $users->where($ann)->delete }],
+        ['an update through a handle',           1,     sub { $users->where($ann)->update({login => 'bea'}) }],
+    );
+    for my $write (@writes) {
+        my ($name, $want, $code) = @$write;
+        $reset->();
+        $orm->clear_cache;
+        is($code->(),                                            $want, "$name returns the result of the write itself");
+        is($dbh->selectrow_array('SELECT COUNT(*) FROM ct_log'), 3,     "$name runs the trigger of the child table");
+    }
+
+    $reset->();
+    my $rows = $users->insert_many([{login => 'cid'}, {login => 'dee'}], read_back => 'full');
+    is([map { $_->field('login') } @$rows], ['cid', 'dee'], "insert_many() still returns rows whose keys the database generates");
+    my $org = $orm->handle('ct_orgs')->find(1);
+    my $sql = capture_sql($orm, sub { $org->update({name => 'uno'}) });
+    like($sql, qr/^UPDATE "ct_orgs" .* OUTPUT /, "An update that runs no trigger still uses OUTPUT");
+
+    $dbh->do('ALTER TABLE ct_a DROP CONSTRAINT ct_a_b');
+    $dbh->do("DROP TABLE $_") for qw/ct_b ct_a ct_posts ct_tags ct_users ct_orgs ct_log/;
+};
+
+# By default SQL Server stops a recursive query with an error after 100 steps.
+subtest long_chain => sub {
+    my $dbh = $db->connect;
+    $dbh->do(join "\n" => 'CREATE TABLE lc_0 (id int PRIMARY KEY)', map { "CREATE TABLE lc_$_ (id int PRIMARY KEY REFERENCES lc_@{[$_ - 1]} (id) ON DELETE CASCADE)" } 1 .. 101);
+    $dbh->do('CREATE TRIGGER lc_t ON lc_101 AFTER DELETE AS RETURN');
+
+    # The tables are dropped first, so that a failed scan does not break the scans of the other tests.
+    my $got = eval {
+        DBIx::QuickORM->new(connect => sub { $db->connect }, rescan => 1)->db_map->table_ref('lc_0')->{triggers};
+    } // $@;
+    $dbh->do('DROP TABLE ' . join ', ' => map { "lc_$_" } reverse 0 .. 101);
+    is($got, 'delete', "The scan follows more than 100 foreign keys to a trigger");
+};
+
+# If a write that also selects @@ROWCOUNT fails, its statement handle keeps the connection busy until it is destroyed.
+subtest refused_writes => sub {
+    my $dbh = $db->connect;
+    $dbh->do($_)
+        for (
+        'CREATE TABLE rw_users (id int PRIMARY KEY)',
+        'CREATE TABLE rw_posts (id int PRIMARY KEY, user_id int REFERENCES rw_users (id) ON DELETE CASCADE)',
+        'CREATE TRIGGER rw_posts_t ON rw_posts AFTER DELETE AS RETURN',
+        'CREATE TABLE rw_notes (user_id int REFERENCES rw_users (id), post_id int REFERENCES rw_posts (id))',
+        'INSERT INTO rw_users (id) VALUES (1)',
+        'INSERT INTO rw_posts (id) VALUES (1)',
+        'INSERT INTO rw_notes (user_id, post_id) VALUES (1, 1)',
+        );
+
+    my $orm = DBIx::QuickORM->new(connect => sub { $db->connect }, rescan => 1);
+    for my $table (qw/rw_users rw_posts/) {
+        my $row     = $orm->find($table => 1);
+        my $refused = sub { $row->delete };
+        is(dies { $refused->() }->kind, 'foreign_key_violation', "$table: the server refuses the delete");
+        is($orm->handle($table)->count, 1,                       "$table: and the next query works");
+
+        $orm->txn(sub {
+            ok(dies { $orm->txn($refused) }, "$table: the server refuses it in a nested transaction");
+            $orm->insert($table => {id => 2});
+        });
+        is($orm->handle($table)->count, 2, "$table: and the outer transaction commits");
+    }
+
+    $dbh->do("DROP TABLE $_") for qw/rw_notes rw_posts rw_users/;
+};
+
 # INSTEAD OF triggers on an updatable view. Their last statements touch three rows and none, yet @@ROWCOUNT gives the
 # view statement's count. SCOPE_IDENTITY() is NULL in the view's scope, so an insert cannot read its generated key.
 subtest view_instead_of => sub {
@@ -322,7 +447,7 @@ subtest view_instead_of => sub {
     is($view->where({name => ['uno', 'two']})->update({name => 'both'}),                           2,     "A handle update counts the view's rows, not the trigger's");
     is($orm->insert_many(io_view => [{name => 'a'}, {name => 'b'}], count => 1),                   2,     "insert_many() counts the rows inserted");
 
-    like(dies { my $row = $view->insert({name => 'c'}) }, qr/did not give a value for the primary key 'id', and the database generated none/, "An insert cannot read its generated key");
+    like(dies { my $row = $view->insert({name => 'c'}) }, qr/got no value for the primary key 'id', and the database generated none/, "An insert cannot read its generated key");
     is($dbh->selectrow_array("SELECT COUNT(*) FROM io_base WHERE name = N'c'"), 0, "and writes nothing");
 
     $dbh->do($_) for 'DROP VIEW io_view', 'DROP TABLE io_base', 'DROP TABLE io_log';
@@ -532,6 +657,18 @@ subtest isolation => sub {
         is($level->(), 2, "$name: the session is back at read committed after the rollback");
     }
 
+    my $failing = sub { $orm->do('SELECT id FROM no_such_table') };
+    my $error;
+    is(
+        warnings {
+            $error = dies { $orm->txn(isolation => 'serializable', $failing) }
+        },
+        [],
+        "A failed statement ends a transaction with no warning"
+    );
+    like($error, qr/no_such_table/, "but with its error");
+    is($level->(), 2, "and the session is back at read committed");
+
     is($orm->txn(sub { $level->() }), 2, "The default is read committed");
 
     # The ORM sends a SET only when the level differs from the session's.
@@ -644,6 +781,8 @@ subtest types => sub {
     $row = $kinds->insert({data => $bytes x 100});
     is($kinds->find($row->field('id'))->field('data'), $bytes x 100, "Binary data");
     is($kinds->where({data => $bytes x 100})->count,   1,            "and in a where");
+    $kinds->insert_many([{data => $bytes}, {data => "caf\xc3\xa9"}], count => 1);
+    is([map { $_->field('data') } $kinds->order_by({-desc => 'id'})->limit(2)->all], ["caf\xc3\xa9", $bytes], "and through insert_many()");
 
     my $uuid     = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
     my $explicit = SST::ORM->new(connect => sub { $db->connect }, types => {kinds => {token => 'UUID'}})->handle('kinds');
@@ -652,7 +791,7 @@ subtest types => sub {
     is($explicit->where({token => $uuid})->count,          1,         "and matches in a where");
 
     my $dbh = $db->connect;
-    $dbh->do('CREATE TABLE scan_kinds (id int IDENTITY(1,1) PRIMARY KEY, g uniqueidentifier, on_off bit)');
+    $dbh->do('CREATE TABLE scan_kinds (id int IDENTITY(1,1) PRIMARY KEY, g uniqueidentifier, on_off bit, small smalldatetime)');
     $dbh->do('CREATE TABLE scan_keys (id uniqueidentifier PRIMARY KEY, name nvarchar(20))');
     my $scan_orm = DBIx::QuickORM->new(connect => sub { $db->connect }, rescan => 1);
     is($scan_orm->db_map->field(scan_kinds => 'g')->{orm_type}, 'DBIx::QuickORM::Type::UUID', "autotype gives a scanned uniqueidentifier UUID");
@@ -675,6 +814,10 @@ subtest types => sub {
     is($scan_orm->db_map->field(scan_kinds => 'on_off')->{orm_type}, 'DBIx::QuickORM::Type::Boolean', "autotype gives a scanned bit Boolean");
     $row = $scanned->insert({on_off => 'true'});
     is($scanned->find($row->field('id'))->field('on_off'), T(), "which reads as a boolean");
+
+    $row = $scanned->insert({small => $when});
+    is($scanned->find($row->field('id'))->field('small')->string, '2026-03-04T05:06:00', "A scanned smalldatetime takes a DateTime and reads as one, to the minute");
+    is($scanned->where({small => {'<=' => $when}})->count,        1,                     "and where() takes one too");
     $dbh->do('DROP TABLE scan_kinds');
 
     $row = $kinds->insert({meta => {a => [1, 2], s => "\x{e9}\x{1F600}"}});
@@ -684,6 +827,23 @@ subtest types => sub {
     is($kinds->find($row->field('id'))->field('mood'), 'sad', "An enum column");
     my $err = dies { $kinds->insert({mood => 'angry'}) };
     is($err && $err->kind, 'check_violation', "refuses other values");
+};
+
+# DBD::ODBC sends a string without Perl's UTF-8 flag as bytes, and the server then stores ? for each one outside ASCII.
+subtest latin1_text => sub {
+    $db->connect->do('CREATE TABLE narrow (id int IDENTITY(1,1) PRIMARY KEY, name varchar(20), notes varchar(max), data sql_variant)');
+    my $narrow = DBIx::QuickORM->new(connect => sub { $db->connect }, rescan => 1)->handle('narrow');
+    my $row    = $narrow->insert({name => "Ren\xe9"});
+    $narrow->insert_many([{name => "Zo\xeb"}, {name => "Andr\xe9"}], count => 1);
+    is([map { $_->field('name') } $narrow->order_by('id')->all], ["Ren\xe9", "Zo\xeb", "Andr\xe9"], "A varchar field keeps Latin-1 text");
+    $row->update({name => "Andr\xe9"});
+    is($narrow->where({name => "Andr\xe9"})->count, 2, "that update() writes and where() finds");
+
+    my $long = "\xe9" x 20_000;
+    $row->update({notes => $long, data => "Ren\xe9"});
+    is($narrow->where({notes => $long})->count,               1, "A varchar(max) field keeps long text");
+    is($narrow->where(\q{data = N'Ren' + NCHAR(233)})->count, 1, "A sql_variant field keeps Latin-1 text");
+    is($narrow->where({data => "Ren\xe9"})->count,            1, "that where() finds");
 };
 
 subtest temp_tables => sub {
@@ -702,12 +862,48 @@ subtest column_types => sub { column_type_checks($db) };
 subtest listed_types => sub { listed_type_checks($db) };
 subtest numbers      => sub { number_checks($db) };
 subtest money        => sub { money_checks($db) };
+subtest forks        => sub { fork_checks($db) };
 
 # race_at leaves out serializable. At that level the locked read takes a key-range lock, so the other session's insert
 # waits, and the staged race cannot run.
 subtest upsert => sub {
     $db->connect->do('ALTER DATABASE qorm SET ALLOW_SNAPSHOT_ISOLATION ON');
-    upsert_checks($db, identity => 'INT IDENTITY PRIMARY KEY', lock => qr{ WITH \(UPDLOCK, ROWLOCK\) }, race_at => {snapshot => 'serialization_failure'});
+    upsert_checks($db, native => 1, identity => 'INT IDENTITY PRIMARY KEY', lock => qr{ WITH \(UPDLOCK, ROWLOCK\) }, race_at => {snapshot => 'serialization_failure'});
+};
+
+subtest upsert_statement => sub {
+    my $dbh = $db->connect;
+    $dbh->do('CREATE TABLE merge_users (id INT IDENTITY PRIMARY KEY, email VARCHAR(50) NOT NULL UNIQUE, name NVARCHAR(40))');
+    $dbh->do('CREATE TABLE merge_big (id BIGINT PRIMARY KEY, name NVARCHAR(40))');
+    my $orm = DBIx::QuickORM->new(connect => sub { $db->connect }, rescan => 1);
+
+    my @sql;
+    my $guard = mock 'DBI::st' => (around => [execute => sub { my $orig = shift; push @sql => $_[0]->{Statement} =~ m/^(\w+)/; $orig->(@_) }]);
+
+    my $id = $orm->upsert(merge_users => {email => 'a@x', name => 'A'}, by => ['email'])->field('id');
+    is(\@sql, ['MERGE'], "by a unique key, a new row takes one statement");
+    @sql = ();
+    is($orm->upsert(merge_users => {email => 'a@x', name => 'B'}, by => ['email'])->field('id'), $id,       "a stored row keeps its key");
+    is(\@sql,                                                                                    ['MERGE'], "and takes one statement too");
+
+    # MERGE refuses a value for an identity column, even when the row is stored.
+    @sql = ();
+    is($orm->upsert(merge_users => {id => $id, email => 'a@x', name => 'C'}, data => 1)->{name}, 'C', "an upsert by an identity key works");
+    ok(!(grep { $_ eq 'MERGE' } @sql), "it reads the row first");
+
+    # A MERGE gives each column one type for all rows, which would change the plain values beside an sql() value.
+    $dbh->do("CREATE TABLE merge_mix (id INT PRIMARY KEY, code VARCHAR(10) DEFAULT 'none', price DECIMAL(10,4), at DATETIMEOFFSET)");
+    my $mix = DBIx::QuickORM->new(connect => sub { $db->connect }, rescan => 1);
+    $mix->upsert_many(merge_mix => [{id => 1, code => sql('5')}, {id => 2, code => '007'}]);
+    $mix->upsert_many(merge_mix => [{id => 1, price => sql('CAST(5 AS DECIMAL(10,2))')}, {id => 2, price => '2.7512'}]);
+    is($dbh->selectrow_array('SELECT code FROM merge_mix WHERE id = 2'),  '007',    "text beside a number from sql() is stored as given");
+    is($dbh->selectrow_array('SELECT price FROM merge_mix WHERE id = 2'), '2.7512', "and a number keeps its digits");
+    $mix->upsert(merge_mix => {id => 3, code => sql('DEFAULT')});
+    is($dbh->selectrow_array('SELECT code FROM merge_mix WHERE id = 3'), 'none', "sql('DEFAULT') works");
+
+    my @ids = ('9007199254740992', '9007199254740993');
+    $orm->upsert(merge_big => {id => $_, name => $_}) for @ids;
+    is([map { $orm->find(merge_big => $_)->field('name') } @ids], \@ids, "two large keys that differ in the last digit are two rows");
 };
 
 # A snapshot update conflict ends the whole transaction, even inside a savepoint, and the driver opens a new one at the

@@ -2,7 +2,7 @@ package DBIx::QuickORM::LookupTable::Unchecked;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Role::Tiny::With;
 
@@ -18,9 +18,12 @@ DBIx::QuickORM::LookupTable::Unchecked - No row cache and no canonical checks.
 
 =head1 DESCRIPTION
 
-This is the lookup table for C<< lookup => 'Unchecked' >>. It caches nothing
-and checks nothing, so it has no safety net. Use it only when your code keeps
-its own row objects current.
+This is the lookup table for C<< lookup => 'Unchecked' >>. It caches nothing and
+does not check whether row data is current, so it has no safety net. Use it only
+when your code keeps its own row objects current.
+
+L<DBIx::QuickORM::Manual::Caching/"LOOKUP TABLES"> compares the speed and the
+checks of the three lookup tables.
 
 =head1 SYNOPSIS
 
@@ -43,11 +46,11 @@ B<NOTES:>
 
 =item 1.
 
-Every read returns new row data, and all row data is canonical.
+Every read returns new row data, and all row data is canonical. Because of that, C<find()>, C<find_many()>, and C<refresh_row()> may treat the row data of another table or ORM as a row of this table. They never do so with a row object.
 
 =item 2.
 
-Writes never croak under C<enforce_canon>, not even in a transaction or for deleted rows.
+C<enforce_canon> has no effect, not even in a transaction.
 
 =item 3.
 
@@ -63,15 +66,13 @@ Rows read or updated in a transaction that rolled back can still be written, bec
 
 =item 6.
 
-C<update()>, C<delete()>, and C<refresh()> still croak if the row is not in the database.
+A row object still refuses some calls. C<update()>, C<delete()>, and C<refresh()> croak if the row is not in the database, such as after C<< $row->delete >> or after its insert rolled back. They also croak if the key of the row is unknown.
 
 =item 7.
 
 C<new()> on the ORM croaks if C<retain_cache> is true. Reads always query the database, whatever their C<cache> option.
 
 =back
-
-For more details see L<DBIx::QuickORM::Manual::Caching/"LOOKUP TABLES">.
 
 =cut
 

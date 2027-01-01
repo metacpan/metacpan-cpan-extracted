@@ -4,7 +4,7 @@ The native PET app shares the existing SQLite guestbook model and database with
 the X16 version. View the same public greetings in both applications and in
 the read-only HTML view.
 
-- CGI: http://89.40.31.51/cgi-bin/pet40/petdisk-max/guestbook.cgi
+- CGI: http://petsgi.org/pet/guestbook
 - Connection guide: http://89.40.31.51/pet40/petdisk-max/
 - HTML guestbook: http://89.40.31.51/cgi-bin/web/guestbook.cgi
 

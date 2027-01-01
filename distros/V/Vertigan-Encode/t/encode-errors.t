@@ -81,6 +81,10 @@ my %croaks = (
 	'a reference to encode'     => [ sub { encode('http', { a => 1 }) },        qr/encode: needs text, not a HASH reference/, __LINE__ ],
 	'options it does not take'  => [ sub { encode('http', 'x', { safe => 1 }) }, qr/encode: needs text, not a HASH reference/, __LINE__ ],
 	'a reference as a field'    => [ sub { encode('csv', 'x', [1]) },           qr/encode: needs text, not a ARRAY reference/, __LINE__ ],
+	'a reference to decode'     => [ sub { decode('html', [1]) },               qr/decode: needs text, not a ARRAY reference/, __LINE__ ],
+	'a hash to decode'          => [ sub { decode('http', { a => 1 }, 'x') },   qr/decode: needs text, not a HASH reference/, __LINE__ ],
+	'a code reference, encoded' => [ sub { encoded('json', sub { 1 }) },        qr/encoded: needs a string, or a reference to /, __LINE__ ],
+	'a code reference, decoded' => [ sub { decoded('html', sub { 1 }) },        qr/decoded: needs a string, or a reference to /, __LINE__ ],
 	'a reference to safe'       => [ sub { safe('sql', [1]) },                  qr/safe: needs text, not a ARRAY reference/, __LINE__ ],
 	'a reference to erase'      => [ sub { erase('html', {}) },                 qr/erase: needs text, not a HASH reference/, __LINE__ ],
 	'a reference to octets'     => [ sub { octets(\'x') },                      qr/octets: needs text, not a SCALAR reference/, __LINE__ ],
@@ -96,7 +100,7 @@ my %wrong = map { $_ => [] } qw(encode decode safe erase octets split_csv lckeys
 for my $what (sort keys %croaks) {
 	my ($code, $re, $line) = @{ $croaks{$what} };
 	my $ok = eval { $code->(); 1 };
-	my ($function) = "$re" =~ /(\w+): /;
+	my ($function) = "$re" =~ /(\w+?)d?: /;    # encoded with encode, decoded with decode
 	my $right = !$ok && $@ =~ /^$re.* at \Q${\ __FILE__}\E line $line\b/s;
 	$right = 0 if ($@ =~ /\n./ && !$Carp::Verbose);    # one line, unless the user asks for a backtrace
 	push @{ $wrong{$function} }, "$what: " . ($ok ? 'no croak' : $@) unless $right;

@@ -44,6 +44,15 @@ subtest crlf_split_across_reads => sub {
     is([$r->get_line_burst_or_data], [line => "line one\r\n"], "the \\r\\n arrives as one terminator");
     is([$r->get_line_burst_or_data], [line => "line two\n"],   "next line");
 
+    for my $line ("10%\r", "\r") {
+        syswrite($w->wh, $line) or die "Could not write: $!";
+        is([$r->get_line_burst_or_data], [], "another trailing \\r waits");
+
+        syswrite($w->wh, "20%\r\n") or die "Could not write: $!";
+        is([$r->get_line_burst_or_data], [line => $line],     "no \\n follows, so the \\r ended the line");
+        is([$r->get_line_burst_or_data], [line => "20%\r\n"], "the text after it is the next line");
+    }
+
     syswrite($w->wh, "last\r") or die "Could not write: $!";
     $w->close;
     $r->blocking(1);
@@ -121,16 +130,42 @@ subtest lines_around_bursts => sub {
     );
 };
 
+# A signal handler can read from the object while another read waits in
+# fill_buffer(). This class calls a handler there, so the test needs no signal.
+{
+    package Handled::Pipe;
+    our @ISA = ('Atomic::Pipe');
+    our @HANDLERS;    # one for each call, or undef
+    sub fill_buffer { my $code = shift(@HANDLERS); $code->() if $code; return shift->SUPER::fill_buffer }
+}
+
+subtest handler_reads_during_long_line => sub {
+    my ($r, $w) = Handled::Pipe->pair(mixed_data_mode => 1);
+    my $send = sub { syswrite($w->wh, $_[0]) or die "Could not write: $!" };
+
+    # The interrupted read has seen that the first 100 bytes have no line end.
+    # The handler takes the rest of that line.
+    my @nested;
+    $send->('x' x 100);
+    @Handled::Pipe::HANDLERS = (undef, sub { $send->("y\nab\ncd"); @nested = $r->get_line_burst_or_data; $send->("ef\ngh\n") });
+
+    is([$r->get_line_burst_or_data], [line => "ab\n"],              "the interrupted read gets the next line");
+    is(\@nested,                     [line => ('x' x 100) . "y\n"], "the handler got the long line");
+    is([$r->get_line_burst_or_data], [line => "cdef\n"],            "a line whose start the handler had read");
+    is([$r->get_line_burst_or_data], [line => "gh\n"],              "the last line");
+};
+
 subtest peek_partial_line => sub {
     my ($r, $w) = Atomic::Pipe->pair(mixed_data_mode => 1);
     syswrite($w->wh, "first\npartial") or die "Could not write: $!";
 
     is([$r->get_line_burst_or_data(peek_line => 1)], [line => "first\n"], "complete line first");
     is([$r->get_line_burst_or_data(peek_line => 1)], [peek => "partial"], "partial line offered as a peek");
-    is([$r->get_line_burst_or_data], [], "nothing without peek_line");
+    is([$r->get_line_burst_or_data(peek_line => 0)], [], "nothing without peek_line");
 
     syswrite($w->wh, " done\n") or die "Could not write: $!";
     is([$r->get_line_burst_or_data(peek_line => 1)], [line => "partial done\n"], "line completes");
+    is([$r->get_line_burst_or_data(peek_line => 1)], [], "nothing is left to peek at");
 };
 
 done_testing;

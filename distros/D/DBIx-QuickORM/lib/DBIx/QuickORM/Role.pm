@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 =pod
 
@@ -21,17 +21,23 @@ Compose these roles to extend the ORM:
 
 =over 4
 
-=item * L<DBIx::QuickORM::Role::SQLBuilder>
+=item * L<DBIx::QuickORM::Role::SQLBuilder> - For SQL builders.
 
-=item * L<DBIx::QuickORM::Role::WhereBuilder>
+=item * L<DBIx::QuickORM::Role::WhereBuilder> - For where builders.
 
-=item * L<DBIx::QuickORM::Role::Type>
+=item * L<DBIx::QuickORM::Role::Type> - For field types.
 
-=item * L<DBIx::QuickORM::Role::Row>
+=item * L<DBIx::QuickORM::Role::Row> - For row classes.
 
-=item * L<DBIx::QuickORM::Role::LookupTable>
+=item * L<DBIx::QuickORM::Role::LookupTable> - For lookup tables.
+
+=item * L<DBIx::QuickORM::Role::Dialect::Returning> - For dialects of databases that have C<RETURNING>.
+
+=item * L<DBIx::QuickORM::Role::Dialect::DriverTransactions> - For dialects whose transactions open and end through the driver.
 
 =back
+
+Dialects and field types already compose L<DBIx::QuickORM::Role::TypeInfo>. To add entries to the type map of a dialect or a type, call C<append_type_info()> on its class.
 
 L<DBIx::QuickORM::Role::Source> is internal.
 

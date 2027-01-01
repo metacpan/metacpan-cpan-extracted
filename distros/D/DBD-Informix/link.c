@@ -1,13 +1,17 @@
 /*
-@(#)Purpose:         Specialized doubly-linked list management routines
-@(#)Author:          J Leffler
-@(#)Copyright:       1996-98 Jonathan Leffler
-@(#)Copyright:       2002-03 IBM
-@(#)Copyright:       2004-07 Jonathan Leffler
-@(#)Product:         Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
-*/
-
-/*TABSTOP=4*/
+ * vim: set ts=4 sw=4 et:
+ *
+ * File:        link.c
+ * Description: Specialized doubly-linked list management routines
+ *
+# Copyright 1996-1998 Jonathan Leffler
+# Copyright 2002-2003 IBM
+# Copyright 2004-2007 Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
+ *
+ * You may distribute under the terms of either the GNU General Public
+ * License or the Artistic License, as specified in the Perl README file.
+ */
 
 #include "link.h"
 #include "esqlperl.h"
@@ -22,11 +26,6 @@
 #define PRINT_LIST(s, x)    /* As nothing */
 #define PRINT_LINK(s, x)    /* As nothing */
 #endif /* DBD_IX_DEBUG_LINK */
-
-#ifndef lint
-/* Prevent over-aggressive optimizers from eliminating ID string */
-const char jlss_id_link_c[] = "@(#)$Id: link.c,v 2007.1 2007/09/03 23:41:14 jleffler Exp $";
-#endif /* lint */
 
 #ifdef DBD_IX_DEBUG_LINK
 typedef unsigned long Ulong;

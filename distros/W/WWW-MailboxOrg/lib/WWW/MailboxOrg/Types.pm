@@ -2,6 +2,8 @@ package WWW::MailboxOrg::Types;
 
 # ABSTRACT: Custom types for Mailbox.org API
 
+our $VERSION = '0.101';
+
 use Type::Library -base, -declare => qw( EmailAddress DomainName );
 use Type::Utils -all;
 use Types::Standard -types;
@@ -34,7 +36,7 @@ WWW::MailboxOrg::Types - Custom types for Mailbox.org API
 
 =head1 VERSION
 
-version 0.100
+version 0.101
 
 =head1 SYNOPSIS
 
@@ -59,7 +61,7 @@ Valid domain name format.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-www-mailboxorg/issues>.
 
 =head2 IRC

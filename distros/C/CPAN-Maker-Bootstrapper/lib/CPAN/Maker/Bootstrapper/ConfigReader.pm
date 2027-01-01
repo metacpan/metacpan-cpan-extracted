@@ -50,6 +50,14 @@ sub new {
 }
 
 ########################################################################
+sub new_empty {
+########################################################################
+  my ($class) = @_;
+
+  return $class->SUPER::new( { config => {} } );
+}
+
+########################################################################
 sub get_value {
 ########################################################################
   my ( $self, $section, $parameter ) = @_;
@@ -283,6 +291,13 @@ can be found or the selected file cannot be read.
 When the selected file is not F<~/.gitconfig>, missing C<name> and
 C<email> settings in its C<[user]> section are populated from
 F<~/.gitconfig>, when available.
+
+=head2 new_empty
+
+  my $reader = CPAN::Maker::Bootstrapper::ConfigReader->new_empty;
+
+Creates a C<ConfigReader> that has no settings, for use when there is no
+configuration file.
 
 =head2 get_value
 

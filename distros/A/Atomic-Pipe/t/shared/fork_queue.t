@@ -8,46 +8,43 @@ skip_all "Needs a real fork" unless CAN_REALLY_FORK;
 # A forked child inherits the writer's queued output. It must not send it:
 # the parent still holds those frames and sends them itself.
 
-my ($r, $w) = Atomic::Pipe->pair;
-$w->write_blocking(0);
-$r->read_blocking(0);
+for my $case ('writes a message', 'writes a burst', 'only drops the writer') {
+    subtest "the child $case" => sub {
+        my ($r, $w) = Atomic::Pipe->pair(mixed_data_mode => 1);
+        $w->write_blocking(0);
+        $r->read_blocking(0);
 
-my $n = 0;
-until ($w->pending_output) {
-    $w->write_message("parent " . $n++);
-    die "pipe never filled" if $n > 1_000_000;
+        my @got;
+        my $read = sub {
+            while (my (undef, $data) = $r->get_line_burst_or_data) { push @got => $data }
+        };
+
+        my $n = 0;
+        until ($w->pending_output) {
+            $w->write_message("parent " . $n++);
+            die "pipe never filled" if $n > 1_000_000;
+        }
+        $read->();    # makes room, so a child that sends the queue does not have to wait
+
+        my $pid = fork // die "Could not fork: $!";
+        unless ($pid) {
+            alarm 10;
+            $w->write_message("child") if $case =~ m/message/;
+            $w->write_burst("child")   if $case =~ m/burst/;
+            $w = undef;    # DESTROY
+            POSIX::_exit(0);
+        }
+        waitpid($pid, 0);
+        is($?, 0, "child exited cleanly");
+
+        $w->close;    # sends the queue
+        $read->();
+        is(
+            \@got,
+            [(map { "parent $_" } 0 .. $n - 2), $case =~ m/writes/ ? "child" : (), "parent " . ($n - 1)],
+            "each message arrived once"
+        );
+    };
 }
-
-my $pid = fork // die "Could not fork: $!";
-unless ($pid) {
-    alarm 10;    # the old code blocked here flushing the parent's queue
-    $w->write_message("child");
-    $w = undef;    # DESTROY
-    POSIX::_exit(0);
-}
-
-my (%seen, @dups);
-my $read = sub {
-    while (defined(my $msg = $r->read_message)) {
-        push @dups => $msg if $seen{$msg}++;
-    }
-};
-
-my $deadline = time + 20;
-until (waitpid($pid, POSIX::WNOHANG()) == $pid) {
-    die "child did not finish" if time > $deadline;
-    $read->();
-    $w->flush;
-}
-is($?, 0, "child exited cleanly");
-
-while ($w->pending_output) { $read->(); $w->flush }
-$w->close;
-$r->read_blocking(1);
-$read->();
-
-is(\@dups, [], "no message arrived twice");
-ok($seen{child}, "the child's own message arrived");
-is([grep { !$seen{"parent $_"} } 0 .. $n - 1], [], "every parent message arrived");
 
 done_testing;

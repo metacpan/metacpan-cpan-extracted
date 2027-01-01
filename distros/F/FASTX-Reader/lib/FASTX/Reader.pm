@@ -3,13 +3,90 @@ use 5.012;
 use warnings;
 use Carp qw(confess);
 use FASTX::Seq;
-$FASTX::Reader::VERSION = '1.17.0';
+$FASTX::Reader::VERSION = '1.18.0';
 require Exporter;
 our @ISA = qw(Exporter);
 
 #ABSTRACT: A simple module to parse FASTA and FASTQ files, supporting compressed files and paired-ends.
 
 use constant GZIP_SIGNATURE => pack('C3', 0x1f, 0x8b, 0x08);
+use constant IUPAC_SEQUENCE_RE => qr/^[ACGTURYSWKMBDHVN]*$/i;
+
+
+sub _readline {
+    my ($self) = @_;
+    if ($self->{pending_lines} and @{ $self->{pending_lines} }) {
+        return shift @{ $self->{pending_lines} };
+    }
+    return readline($self->{fh});
+}
+
+sub _unread_lines {
+    my ($self, @lines) = @_;
+    @lines = grep { defined } @lines;
+    return unless @lines;
+    $self->{pending_lines} ||= [];
+    unshift @{ $self->{pending_lines} }, @lines;
+}
+
+sub _looks_like_next_record {
+    my ($self, $line) = @_;
+    return 0 unless defined $line;
+    (my $clean = $line) =~ s/[\r\n]+\z//;
+
+    # A FASTA header while quality is incomplete: check for a following
+    # sequence-like line before treating it as the next record.
+    if ($clean =~ /^>/) {
+        my $next = $self->_readline();
+        return 0 unless defined $next;
+        $self->_unread_lines($next);
+        (my $n = $next) =~ s/[\r\n]+\z//;
+        return ($n =~ IUPAC_SEQUENCE_RE and length($n) > 0) ? 1 : 0;
+    }
+
+    return 0 unless $clean =~ /^@/;
+
+    # Check whether the candidate header is followed by a plausible FASTQ
+    # record (sequence lines, '+' separator, enough quality).  If not, the
+    # line is a legitimate quality line that happens to start with '@'.
+    my @probe;
+    my $seq_len = 0;
+    my $found_sep = 0;
+    while (defined(my $l = $self->_readline())) {
+        push @probe, $l;
+        (my $t = $l) =~ s/[\r\n]+\z//;
+        if ($t =~ /^\+/) {
+            $found_sep = 1;
+            last;
+        }
+        if ($t =~ /^[@>]/) {
+            last;
+        }
+        $seq_len += length($t);
+    }
+    my $qual_len = 0;
+    if ($found_sep) {
+        while ($qual_len < $seq_len and defined(my $l = $self->_readline())) {
+            push @probe, $l;
+            (my $t = $l) =~ s/[\r\n]+\z//;
+            $qual_len += length($t);
+        }
+    }
+    $self->_unread_lines(@probe);
+    return ($found_sep and $qual_len >= $seq_len) ? 1 : 0;
+}
+
+sub _set_truncated_fastq {
+    my ($self, $name) = @_;
+    # Only close a real file, never STDIN (issue 6)
+    if (defined $self->{filename} and $self->{filename} ne '{{STDIN}}') {
+        close $self->{fh};
+    }
+    $self->{aux}->[1] = 1;
+    $self->{status}   = 0;
+    $self->{message}  = "FASTQ truncated: quality string shorter than sequence for read '$name'";
+    return;
+}
 
 
 sub new {
@@ -144,7 +221,7 @@ sub getRead {
   }
 
   if (!defined($self->{aux}->[0])) {
-      while ($self->{line} = readline($self->{fh})) {
+      while ($self->{line} = $self->_readline()) {
 
           chomp($self->{line});
           $self->{line} =~ s/\r\z//;
@@ -168,7 +245,7 @@ sub getRead {
   my $seq = '';
   my $c;
   $self->{aux}->[0] = undef;
-  while ($self->{line} = readline($self->{fh})) {
+  while ($self->{line} = $self->_readline()) {
      # PARSE SEQx
       chomp($self->{line});
       $self->{line} =~ s/\r\z//;
@@ -190,10 +267,15 @@ sub getRead {
   my $qual = '';
 
 
-  while ($self->{line} = readline($self->{fh})) {
+  while ($self->{line} = $self->_readline()) {
       # PARSE QUALITY
       chomp($self->{line});
       $self->{line} =~ s/\r\z//;
+      if ((substr($self->{line}, 0, 1) eq '@' || substr($self->{line}, 0, 1) eq '>')
+          && $self->_looks_like_next_record($self->{line})) {
+          $self->_set_truncated_fastq($name);
+          return;
+      }
       $qual .= $self->{line};
       if (length($qual) >= length($seq)) {
           # Trim quality to sequence length if it overshot (issue 2)
@@ -212,13 +294,7 @@ sub getRead {
       }
   }
   # Quality exhausted before reaching sequence length: truncated FASTQ (issue 1)
-  # Only close a real file, never STDIN (issue 6)
-  if (defined $self->{filename} and $self->{filename} ne '{{STDIN}}') {
-      close $self->{fh};
-  }
-  $self->{aux}->[1] = 1;
-  $self->{status}   = 0;
-  $self->{message}  = "FASTQ truncated: quality string shorter than sequence for read '$name'";
+  $self->_set_truncated_fastq($name);
   return;
 
 }
@@ -267,8 +343,8 @@ sub getFastqRead {
     $header =~ s/\r\z//;
     $seq    =~ s/\r\z//;
     $qual   =~ s/\r\z//;
-    # Also control sequence integrity
-    if ($seq=~/^[ACGTNacgtn]+$/ and length($seq) == length($qual) ) {
+    # Also control sequence integrity (full IUPAC nucleotide alphabet)
+    if ($seq=~IUPAC_SEQUENCE_RE and length($seq) == length($qual) ) {
       my ($name, $comment) = $header =~ /^@(\S+)(?:\s+)(.+)/ ? ($1, $2) : $header =~ /^@(\S+)/ ? ($1, '') : ('?', '');
       $seq_object->{name} = $name;
       $seq_object->{comment} = $comment;
@@ -328,8 +404,8 @@ sub getIlluminaRead {
     $header =~ s/\r\z//;
     $seq    =~ s/\r\z//;
     $qual   =~ s/\r\z//;
-    # Also control sequence integrity
-    if ($seq=~/^[ACGTNacgtn]+$/ and length($seq) == length($qual) ) {
+    # Also control sequence integrity (full IUPAC nucleotide alphabet)
+    if ($seq=~IUPAC_SEQUENCE_RE and length($seq) == length($qual) ) {
       my ($name, $comment) = $header =~ /^@(\S+)(?:\s+)(.+)/ ? ($1, $2) : $header =~ /^@(\S+)/ ? ($1, '') : ('?', '');
       #@<instrument>:<run number>:<flowcell ID>:<lane>:<tile>:<x-pos>:<y-pos>:<UMI> <read>:<is filtered>:<control number>:<index>
       my ($instrument, $run, $flowcell, $lane, $tile, $x, $y, $umi) = split /:/, $name;
@@ -495,7 +571,7 @@ FASTX::Reader - A simple module to parse FASTA and FASTQ files, supporting compr
 
 =head1 VERSION
 
-version 1.17.0
+version 1.18.0
 
 =head1 SYNOPSIS
 
@@ -548,11 +624,13 @@ Return the records in a single array (FASTX::Seq)
 =head2 getRead()
 
 Will return the next sequence in the FASTA / FASTQ file using Heng Li's implementation of the readfq() algorithm.
-Returns C<undef> at end-of-file, or on a truncated FASTQ record (quality shorter than sequence).
+Returns C<undef> at end-of-file, or on a truncated FASTQ record (quality shorter than sequence,
+including when a new record header is encountered before the quality is complete).
 When a truncation is detected, C<< $reader->{status} >> is set to C<0> and C<< $reader->{message} >> contains
 a description of the error.  STDIN is never closed, even on truncation.
+Truncated records are never returned, and the following record is not consumed as quality.
 
-If a quality string is longer than the sequence, it is silently trimmed to sequence length and
+If a single quality string is longer than the sequence, it is trimmed to sequence length and
 a diagnostic is left in C<< $reader->{message} >>.
 
 The returned object has these attributes:
@@ -588,6 +666,8 @@ The class for this object is C<FASTX::Seq>.
 If the file is FASTQ, this method returns the same read object as I<getRead()> but with a simpler,
 FASTQ-specific, parser.
 Attributes of the returned object are I<name>, I<comment>, I<seq>, I<qual> (as for I<getRead()>).
+Sequences may contain the full IUPAC nucleotide alphabet (case-insensitive, including C<U> and
+empty sequences), and must have the same length as the quality string.
 It will alter the C<status> attribute of the reader object if the FASTQ format looks terribly wrong.
 
   use FASTX::Reader;
@@ -603,7 +683,9 @@ It will alter the C<status> attribute of the reader object if the FASTQ format l
 
 If the file is FASTQ, this method returns the same read object as I<getRead()> but with a simpler parser.
 Attributes of the returned object are I<name>, I<comment>, I<seq>, I<qual> (as for I<getRead()>).
-In addition to this it will parse the name and comment populating these properties fromt the read name:
+Sequences may contain the full IUPAC nucleotide alphabet (case-insensitive, including C<U> and
+empty sequences), and must have the same length as the quality string.
+In addition to this it will parse the name and comment populating these properties from the read name:
 C<instrument>, C<run>, C<flowcell>, C<lane>, C<tile>, C<x>, C<y>, C<umi>.
 
 If the comment is also present the following will also populated: C<read> (1 for R1, and 2 for R2),
@@ -613,7 +695,7 @@ and C<filtered> (true if the read is to be discarded, false elsewhere).
 It will alter the C<status> attribute of the reader object if the FASTQ format looks terribly wrong.
 
   while (my $seq = $fasta_reader->getIlluminaRead() ) {
-    print $seq->{name}, "\t", $seq->{instrument}, ',', $seq->{index1}, "\n";
+    print $seq->{name}, "\t", $seq->{instrument}, ',', $seq->{index}, "\n";
   }
 
 =head2 getFileFormat(filename)

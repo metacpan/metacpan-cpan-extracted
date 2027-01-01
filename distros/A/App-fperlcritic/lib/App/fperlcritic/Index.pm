@@ -1,4 +1,4 @@
-package App::fperlcritic::Index 0.005;
+package App::fperlcritic::Index 0.006;
 
 # ABSTRACT: A flat index of a PPI document, and the find that reads it
 
@@ -256,7 +256,7 @@ App::fperlcritic::Index - A flat index of a PPI document, and the find that read
 
 =head1 VERSION
 
-version 0.005
+version 0.006
 
 =head1 SYNOPSIS
 

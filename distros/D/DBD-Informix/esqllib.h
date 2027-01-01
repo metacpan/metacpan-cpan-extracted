@@ -1,24 +1,18 @@
 /*
-@(#)File:           $RCSfile: esqllib.h,v $
-@(#)Version:        $Revision: 2008.1 $
-@(#)Last changed:   $Date: 2008/02/11 07:39:08 $
-@(#)Purpose:        ESQL/C Library Function Prototypes
-@(#)Author:         J Leffler
-@(#)Copyright:      (C) JLSS 1992-93,1995-97,2003-06,2008
-@(#)Product:        Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
-*/
-
-/*TABSTOP=4*/
+ * vim: set ts=4 sw=4 et:
+ *
+ * File:        esqllib.h
+ * Description: ESQL/C Library Function Prototypes
+ *
+ * Copyright 1992-2008 Jonathan Leffler
+ * Copyright 2026      HCL Technologies Ltd.  All rights reserved.
+ *
+ * You may distribute under the terms of either the GNU General Public
+ * License or the Artistic License, as specified in the Perl README file.
+ */
 
 #ifndef ESQLLIB_H
 #define ESQLLIB_H
-
-#ifdef MAIN_PROGRAM
-#ifndef lint
-/* Prevent over-aggressive optimizers from eliminating ID string */
-const char jlss_id_esqllib_h[] = "@(#)$Id: esqllib.h,v 2008.1 2008/02/11 07:39:08 jleffler Exp $";
-#endif /* lint */
-#endif /* MAIN_PROGRAM */
 
 #ifdef __cplusplus
 extern "C" {

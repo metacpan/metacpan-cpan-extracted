@@ -24,6 +24,45 @@ BEGIN {
 # Turns a version string into the dialect's number: major * 1_000_000 + minor * 1_000 + patch.
 sub version_of { my ($maj, $min, $pat) = $_[0] =~ m/(\d+)\.(\d+)(?:\.(\d+))?/; $maj * 1_000_000 + $min * 1_000 + ($pat // 0) }
 
+# FEATURES BY DATABASE: each cell of the table is what the dialect says
+{
+    my $table = <<'    EOT';
+                INSERT     UPDATE     nested  isolation  async(),  temporary  temporary
+                RETURNING  RETURNING  txn()   levels     aside()   tables     views
+    PostgreSQL  yes        yes        yes     yes        yes       yes        yes
+    MySQL       no         no         yes     yes        yes       yes        no
+    MariaDB     yes        no         yes     yes        yes       yes        no
+    SQLite      yes        yes        yes     no         no        yes        yes
+    DuckDB      yes        yes (1)    no      no         no        yes        yes
+    Oracle      no         no         yes     yes        no        no         no
+    SQL Server  yes (2)    yes (2)    yes     yes        no        no         no
+    Firebird    yes        yes (1)    yes     yes        no        no         no
+    Exasol      no         no         no      no         no        no         no
+    EOT
+
+    my @ask = (
+        sub { $_[0]->supports_returning_insert },
+        sub { $_[0]->supports_returning_update },
+        sub { $_[0]->supports_savepoints },
+        sub { $_[0]->supports_isolation },
+        sub { $_[0]->supports_async },
+        sub { !defined $_[0]->temp_refused },
+        sub { $_[0]->supports_temp_views },
+    );
+
+    my (undef, undef, @rows) = split m/\n/, $table;
+    is(scalar(@rows), 9, "the table has a row for each database");
+    for my $row (@rows) {
+        my (undef, $name, @cells) = split m/\s{2,}/, $row;
+        my $dialect = DBIx::QuickORM::Dialect->for_name(lc($name) =~ s/ //r);
+        is([map { m/^yes/ ? 1 : 0 } @cells], [map { $_->($dialect) ? 1 : 0 } @ask], "the features of $name");
+    }
+
+    my $sqlserver = DBIx::QuickORM::Dialect->for_name('sqlserver');
+    ok(!$sqlserver->supports_returning_insert({triggers => 1}), "SQL Server returns no inserted row of a table with a trigger");
+    ok(!$sqlserver->supports_returning_update({triggers => 1}), "and no updated row");
+}
+
 # The examples that show no difference run on PostgreSQL alone, when a PostgreSQL set is selected.
 do_for_pg {
     my ($db) = @_;
@@ -46,6 +85,24 @@ do_for_pg {
     is($name,    'PostgreSQL',                               "the dialect's name");
     is($version, $orm->connection->dbh->{pg_server_version}, "PostgreSQL's own version number");
     is($whole,   'the row',                                  "PostgreSQL returns updated rows");
+
+    # CONNECTION POOLERS
+    {
+        my $orm = DBIx::QuickORM->new(
+            credentials => {
+                dsn   => $dsn,
+                user  => $user,
+                pass  => $pass,
+                attrs => {pg_server_prepare => 0},
+            },
+        );
+
+        my $pia = $orm->insert(users => {name => 'Pia'});
+        $pia->refresh for 1 .. 3;
+        $pia->delete;
+        my ($count) = $orm->connection->dbh->selectrow_array('SELECT count(*) FROM pg_prepared_statements');
+        is($count, 0, "no prepared statement stays on the server");
+    }
 
     unless (DBIx::QuickORM::Test::SQLite::too_old()) {
         # BACKGROUND QUERIES AND FORKING
@@ -73,27 +130,54 @@ do_for_pg {
     is($ny->connection->dbh->selectrow_array('SHOW TIME ZONE'), 'America/New_York', "time_zone sets the session zone");
 
     # JSON
-    my $maria_json = DBIx::QuickORM->new(
+    my $typed = DBIx::QuickORM->new(
         credentials => {
             dsn  => $dsn,
             user => $user,
             pass => $pass,
         },
-        # on MariaDB, the scan sees a JSON column as longtext
+        # needed where the database has no JSON type, such as Firebird
         types => {users => {prefs => 'JSON'}},
     );
 
-    is($maria_json->db_map->field(users => 'prefs')->{orm_type}, 'DBIx::QuickORM::Type::JSON', "naming the type is harmless where autotype already chose it");
+    is($typed->db_map->field(users => 'prefs')->{orm_type}, 'DBIx::QuickORM::Type::JSON', "naming the type is harmless where autotype already chose it");
 
     $orm->insert(users => {name => 'Cy B'});
 
     # SQL YOU WRITE
-    # "users", or `users` on MySQL and MariaDB
+    # "users", or `users` on MySQL, MariaDB, and SQLite
     my $q    = $orm->connection->dialect->quote_identifier('users');
     my @rows = $orm->handle(\"SELECT * FROM $q")->all;
 
     is($q,                                '"users"', "double quotes on PostgreSQL");
     is([map { $_->field('name') } @rows], ['Cy B'],  "and the SQL runs");
+}
+if grep { $_->{family} eq 'PostgreSQL' } db_sets();
+
+# SCANNING, a foreign key to another schema
+do_for_pg {
+    my ($db) = @_;
+    my $dbh = $db->connect;
+    $dbh->do($_)
+        for (
+        "CREATE SCHEMA auth",
+        "CREATE TABLE auth.users (id INTEGER PRIMARY KEY, name TEXT)",
+        "CREATE TABLE sessions (id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES auth.users (id))",
+        "INSERT INTO auth.users VALUES (1, 'ann')",
+        "INSERT INTO sessions VALUES (7, 1)",
+        "CREATE VIEW auth_users AS SELECT * FROM auth.users",
+        );
+
+    # CREATE VIEW auth_users AS SELECT * FROM auth.users
+    my $orm = DBIx::QuickORM->new(
+        connect => sub { $db->connect },
+        fks     => {sessions => {auth_users => [{user_id => 'id'}]}},
+    );
+
+    my $user = $orm->find(sessions => 7)->follow_fk('auth_users')->one;
+
+    is($user->field('name'),                                'ann',          "follows the foreign key through a view");
+    is([keys %{$orm->db_map->table_ref('sessions')->{fk}}], ['auth_users'], "the scan left out the foreign key itself");
 }
 if grep { $_->{family} eq 'PostgreSQL' } db_sets();
 
@@ -108,7 +192,7 @@ my %AUTO_PK = (
 
 my %STATE  = (PostgreSQL => '23505',   MySQL => '23000',   MariaDB => '23000',   SQLite => 'S1000',   DuckDB => 'S1000');
 my %NATIVE = (PostgreSQL => 7,         MySQL => 1062,      MariaDB => 1062,      SQLite => 2067,      DuckDB => 1);
-my %QUOTED = (PostgreSQL => '"users"', MySQL => '`users`', MariaDB => '`users`', SQLite => '"users"', DuckDB => '"users"');
+my %QUOTED = (PostgreSQL => '"users"', MySQL => '`users`', MariaDB => '`users`', SQLite => '`users`', DuckDB => '"users"');
 
 do_for_all_dbs {
     my ($db, $set) = @_;
@@ -193,24 +277,13 @@ do_for_all_dbs {
         }
 
         # JSON on the MySQL family
-        my $maria_json = DBIx::QuickORM->new(
-            credentials => {
-                dsn  => $dsn,
-                user => $user,
-                pass => $pass,
-            },
-            # on MariaDB, the scan sees a JSON column as longtext
-            types => {users => {prefs => 'JSON'}},
-        );
-
-        is($maria_json->db_map->field(users => 'prefs')->{orm_type}, 'DBIx::QuickORM::Type::JSON',               "types gives the column the JSON type");
-        is($orm->db_map->field(users => 'prefs')->{db_type},         $family eq 'MariaDB' ? 'longtext' : 'json', "Native probe: $family reports a JSON column as " . ($family eq 'MariaDB' ? 'longtext' : 'json'));
+        is([@{$orm->db_map->field(users => 'prefs')}{qw/db_type orm_type/}], ['json', 'DBIx::QuickORM::Type::JSON'], "$family: a JSON column gets the JSON type");
 
         # Driver probe: DBD::MariaDB returns a MySQL JSON value as UTF-8 bytes, which the dialect decodes.
-        my $zoe = $maria_json->insert(users => {name => 'Zoe', prefs => {name => "Zo\x{eb}"}});
+        my $zoe = $orm->insert(users => {name => 'Zoe', prefs => {name => "Zo\x{eb}"}});
         $zoe->refresh;
         if ($family eq 'MySQL') {
-            my $sth = $maria_json->connection->dbh->prepare("SELECT prefs FROM users WHERE name = 'Zoe'");
+            my $sth = $orm->connection->dbh->prepare("SELECT prefs FROM users WHERE name = 'Zoe'");
             $sth->execute;
             my ($native) = $sth->fetchrow_array;
             ok(!utf8::is_utf8($native) && $native =~ m/\xc3\xab/, "Native probe: MySQL's raw JSON is UTF-8 bytes");
@@ -293,7 +366,8 @@ do_for_all_dbs {
             like($create[0], qr/`mood` ENUM\('happy', 'sad'\)/, "$family: an inline ENUM");
         }
         else {
-            like($create[0], qr/"mood" text, .*CHECK \("mood" IN \('happy', 'sad'\)\)/, "$family: text with a CHECK");
+            my $mood = $family eq 'SQLite' ? '`mood`' : '"mood"';
+            like($create[0], qr/$mood text, .*CHECK \($mood IN \('happy', 'sad'\)\)/, "$family: text with a CHECK");
         }
         if ($strict) {
             is($ok,                                             undef,   "$family: a value outside the enum is refused");
@@ -367,8 +441,8 @@ do_for_all_dbs {
     # no type: `mood` ENUM('happy', 'sad') NOT NULL and `level` ENUM('low', 'high')
     my $mysql = My::Feelings->build_sql(dialect => 'mysql', pretty => 1);
 
-    # "mood" text NOT NULL and "level" text, with
-    # CHECK ("mood" IN ('happy', 'sad')) and CHECK ("level" IN ('low', 'high'))
+    # `mood` text NOT NULL and `level` text, with
+    # CHECK (`mood` IN ('happy', 'sad')) and CHECK (`level` IN ('low', 'high'))
     my $sqlite = My::Feelings->build_sql(dialect => 'sqlite', pretty => 1);
 
     my $pg_sql = <<'    SQL' =~ s/^    //gmr;
@@ -401,7 +475,7 @@ do_for_all_dbs {
 
     is($pg,    $pg_sql,    "PostgreSQL: the named enum's type first, the column's own just before its table");
     is($mysql, $mysql_sql, "MySQL: each column holds its enum's values");
-    like($sqlite, qr/"mood"\s+text\s+NOT NULL,\n\s+"level"\s+text,.*CHECK \("mood" IN \('happy', 'sad'\)\),\n\s+CHECK \("level" IN \('low', 'high'\)\)/s, "SQLite: text with a check");
+    like($sqlite, qr/`mood`\s+text\s+NOT NULL,\n\s+`level`\s+text,.*CHECK \(`mood` IN \('happy', 'sad'\)\),\n\s+CHECK \(`level` IN \('low', 'high'\)\)/s, "SQLite: text with a check");
     is(scalar(My::Feelings->build_sql(dialect => 'duckdb', pretty => 1)), $pg_sql, "DuckDB: the same types as PostgreSQL");
 
     # COLUMN TYPES
@@ -441,15 +515,60 @@ do_for_all_dbs {
     is(\%got, {mysql => ['varchar(36)', 'binary(16)'], mariadb => ['varchar(36)', 'uuid'], postgresql => ['uuid', 'uuid']}, "Only the subclass uses the added column type");
 }
 
+# Numbers on SQLite: MySQL has no CAST(? AS INTEGER), so the example runs on SQLite alone.
+unless (DBIx::QuickORM::Test::SQLite::too_old()) {
+    my $dbh = DBI->connect('dbi:SQLite:dbname=:memory:', '', '', {RaiseError => 1});
+    $dbh->do('CREATE TABLE posts (id INTEGER PRIMARY KEY, views INTEGER, price DECIMAL(10,2), created TEXT)');
+    $dbh->do("INSERT INTO posts (id, views, price, created) VALUES (1, 1, 3.5, '2025-01-02'), (2, 5, 4, '2026-01-02'), (3, 10, 5, '2026-05-06')");
+    $dbh->do('CREATE VIEW doubles AS SELECT id, views * 2 AS total FROM posts');
+    $dbh->do('CREATE VIEW cast_doubles AS SELECT id, CAST(views * 2 AS INTEGER) AS total FROM posts');
+    my $orm = DBIx::QuickORM->new(dbh => $dbh);
+
+    use DBIx::QuickORM::Value qw/sql/;
+
+    my $posts = $orm->handle('posts');
+
+    my @low  = $posts->where({views => {'<' => 8}})->all;                       # a field needs no cast
+    my @half = $posts->where(sql('views * 2 < CAST(? AS INTEGER)', 8))->all;    # an expression needs a cast
+    my @same = $posts->where(sql('views * 2 < 8'))->all;                        # or write the number in the SQL
+
+    my $ids = sub { [sort map { $_->field('id') } @_] };
+    is($ids->(@low),  [1, 2], "a field compares with a bound number");
+    is($ids->(@half), [1],    "so does an expression with a cast");
+    is($ids->(@same), [1],    "and an expression with the number in the SQL");
+
+    # Native probes: what SQLite does with a number bound as text.
+    my $match = sub { $ids->($orm->handle($_[1] // 'posts')->where($_[0])->all) };
+    is($match->(sql("views * 2 $_ ?", 10)), [1, 2, 3], "without the cast, $_ matches every row") for '<', '<=', '!=';
+    is($match->(sql("views * 2 $_ ?", 10)), [],        "without the cast, $_ matches no row") for '=', '>', '>=';
+    is($match->(sql('views * 2 IN (?, ?)', 2, 10)), [], "neither does IN");
+    my @groups = $orm->handle('posts')->group_by('id')->having(sql('COUNT(*) < ?', 1))->all;
+    is(scalar(@groups), 3, "having() matches every group");
+    my $counts = $orm->handle('posts')->group_by('id')->fields({id => 'id', posts => [count => '*'], low => [min => 'views']});
+    is($ids->($counts->having({posts => {'>' => 0}, low => {'<' => 8}})->all), [1, 2], "but the ORM casts the aggregate of a field spec");
+
+    is($match->({total => {'<' => 8}}, 'doubles'), [1, 2, 3], "a column computed by a view has no type");
+    is($match->({total => {'<' => $_}}, 'doubles'), [1], "so it needs the number in the SQL, or a cast") for \'8', sql('CAST(? AS INTEGER)', 8);
+    is($match->({total => {'<' => 8}}, 'cast_doubles'), [1], "or a cast in the view");
+    is($match->({total => {'<' => 8}}, \'SELECT id, views * 2 AS total FROM posts'), [1, 2, 3], "the same is true for an SQL query");
+    is($match->({total => {'<' => 8}}, \'SELECT id, CAST(views * 2 AS INTEGER) AS total FROM posts'), [1], "and its cast");
+    is($match->(sql('price * 2 < CAST(? AS INTEGER)', 7.5)), [],  "a cast to an integer cuts off the fraction");
+    is($match->(sql('price * 2 < CAST(? AS NUMERIC)', 7.5)), [1], "a cast to NUMERIC keeps it");
+    is($match->(sql("strftime('%Y', created) = ?", 2026)), [2, 3], "text needs no cast");
+    is($match->(sql('views * 2 < ? + 0', 8)), [1], "and ? + 0 is a number");
+    is($orm->handle('posts')->where(sql('views * 2 < ?', 8))->delete, 3, "a delete without the cast removes every row");
+}
+
 # OTHER DATABASES
 {
-    require DBIx::QuickORM::Dialect::Generic;
     require DBI;
     my $connect = sub {
         my $dbh = DBI->connect('dbi:SQLite:dbname=:memory:', '', '', {RaiseError => 1});
         $dbh->do('CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)');
         return $dbh;
     };
+
+    use DBIx::QuickORM::Dialect::Generic;
 
     my $orm = DBIx::QuickORM->new(
         connect => $connect,

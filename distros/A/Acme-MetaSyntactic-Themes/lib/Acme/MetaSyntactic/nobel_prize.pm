@@ -3,7 +3,7 @@ use strict;
 use warnings;
 use Acme::MetaSyntactic::MultiList;
 our @ISA = qw( Acme::MetaSyntactic::MultiList );
-our $VERSION = '1.010';
+our $VERSION = '1.011';
 
 =encoding iso-8859-1
 
@@ -1178,6 +1178,17 @@ The winners are:
  2025   Physics     Michel H. Devoret
  2025   Physics     John M. Martinis
 
+ 2026   Chemistry   Henri B. Kagan
+ 2026   Chemistry   Kenso Soai
+ 2026   Economics   Robert E. Hall
+ 2026   Economics   Michael Woodford
+ 2026   Literature  Anne Carson
+ 2026   Medicine    Karl Deisseroth
+ 2026   Medicine    Peter Hegemann
+ 2026   Medicine    Georg Nagel
+ 2026   Peace       Navanethem "Navi" Pillay
+ 2026   Physics     Francis Halzen
+
 =cut
 
         next unless $line =~ /^\s+(\d+)\s+(\w+)\s+(.*)/;
@@ -1209,6 +1220,13 @@ Abigail
 =head1 CHANGES
 
 =over 4
+
+=item *
+
+2026-12-31 - v1.011
+
+Updated with the Nobel prizes for 2026, and
+published in Acme-MetaSyntactic-Themes version 1.058.
 
 =item *
 

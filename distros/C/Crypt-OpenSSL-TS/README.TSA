@@ -7,6 +7,10 @@ certs (like the one required by the examples/server.pl example program).
 For this purpose we will use OpenSSL utilities, from Linux command line (but
 may work under Windows(tm) too, with proper adjustments).
 
+NOTE: the default duration period for all certs will be 3650 days (10
+years), please feel free to change this default updating the .cnf file
+below.
+
 - 0. OpenSSL setup
 
 First at all we need to create a dedicated dir where to put all files:
@@ -15,21 +19,31 @@ First at all we need to create a dedicated dir where to put all files:
 
 then populate it with some basic files:
 
-	echo -n > ./tsa/index.txt
+	echo -n > ./tsa/RootCA_index
+	echo -n > ./tsa/IntCA_index
+	echo "00" > ./tsa/RootCA_serial
+	echo "00" > ./tsa/IntCA_serial
+	echo "00" > ./tsa/TSA_serial
 
-	echo "00" > ./tsa/serial
-	echo "00" > ./tsa/tsaserial
-
-	cat > ./tsa/tsa.cnf <<CNF
+	cat > ./tsa/tsa.cnf <<'CNF'
 	[ ca ]
-	default_ca  = TSA_CA
+	default_ca  = Root_CA
 
-	[ TSA_CA ]
+	[ Root_CA ]
 	dir = ./tsa 
 	new_certs_dir = $dir
-	database = $dir/index.txt
-	serial = $dir/serial
+	database = $dir/RootCA_index
+	serial = $dir/RootCA_serial
 	policy = tsa_ca_policy
+	default_days = 3650
+
+	[ Int_CA ]
+	dir = ./tsa 
+	new_certs_dir = $dir
+	database = $dir/IntCA_index
+	serial = $dir/IntCA_serial
+	policy = tsa_ca_policy
+	default_days = 3650
 
 	[ tsa_ca_policy ]
 	countryName = match
@@ -73,30 +87,35 @@ then populate it with some basic files:
 
 Now we will create a new CA cert and the related private key:
 
-	openssl req -x509 -newkey rsa:2048 -sha256 \
-		-addext basicConstraints=critical,CA:TRUE \
-		-keyout ./tsa/cakey.pem -aes128 -out ./tsa/cacert.pem \
-		-subj "/C=IT/ST=RM/O=Nowhere Inc./OU=testing dept./CN=Root CA"
+	openssl req -x509 -days 3650 -aes128 -sha256 \
+		-config ./tsa/tsa.cnf -section Root_CA \
+		-newkey rsa:2048 -keyout ./tsa/cakey.pem -out ./tsa/cacert.pem \
+		-subj "/C=IT/ST=RM/O=Nowhere Inc./OU=testing dept./CN=Root CA" \
+		-addext "basicConstraints = critical, CA:true" \
+		-addext "keyUsage = critical, keyCertSign, cRLSign" \
+		-addext "subjectKeyIdentifier = hash"
 
-when asked please provide an adeguate passphrase (we call it ca_pass) to
-protect the private key.
+when asked please provide (twice) an adeguate passphrase (we call it 
+ca_pass) to protect the private key.
 
 - 2. IntermediateCA
 
 Here are the steps to create the Intermediate CA cert and its private key
 file:
 
-	openssl genrsa -out ./tsa/int_key.pem -aes128 2048
+	openssl genrsa -aes128 -out ./tsa/int_key.pem 2048
 	openssl req -new -sha256 \
+		-config ./tsa/tsa.cnf \
 		-key ./tsa/int_key.pem -out ./tsa/int_csr.pem \
-		-subj "C=IT/ST=RM/O=Nowhere Inc./OU=testing dept./CN=Timestamping CA"
+		-subj "/C=IT/ST=RM/O=Nowhere Inc./OU=testing dept./CN=Timestamping CA"
 
-when asked please provide an adeguate passphrase (we call it int_pass) to
-protect the private key.
+when asked please provide (twice) an adeguate passphrase (we call it 
+int_pass) to protect the private key.
 Now we will sign the cert using the RootCA we created at step 1:
 
 	openssl ca -notext -md sha256 \
-		-config ./tsa/tsa.cnf -extensions v3_intermediate_ca \
+		-config ./tsa/tsa.cnf -section Root_CA \
+		-extensions v3_intermediate_ca \
 		-keyfile ./tsa/cakey.pem -cert ./tsa/cacert.pem \
 		-in ./tsa/int_csr.pem -out ./tsa/int_cert.pem
 
@@ -106,21 +125,23 @@ please insert the ca_pass we specified at step 1, when prompted to do so.
 
 Finally, we create the TSA Signing cert and its private key:
 
-	openssl genrsa -out ./tsa/sig_key.pem -aes128 2048
+	openssl genrsa -aes128 -out ./tsa/sig_key.pem 2048
 	openssl req -new -sha256 \
-		-key ./tsa/sig_key -out ./tsa/sig_csr.pem \
+		-config ./tsa/tsa.cnf \
+		-key ./tsa/sig_key.pem -out ./tsa/sig_csr.pem \
 		-subj "/C=IT/ST=RM/O=Nowhere Inc./OU=testing dept./CN=TSA Signing"
 
-when asked please provide an adeguate passphrase (we call it sig_pass) to
-protect the private key.
+when asked please provide (twice) an adeguate passphrase (we call it 
+sig_pass) to protect the private key.
 Now we will sign the cert using the IntermediateCA we created at step 2:
 
 	openssl ca -notext -md sha256 \
-		-config ./tsa/tsa.cnf -extensions v3_timestamping \
-		-keyfile ./tsa/cakey.pem -cert ./tsa/cacert.pem \
+		-config ./tsa/tsa.cnf -section Int_CA \
+		-extensions v3_timestamping \
+		-keyfile ./tsa/int_key.pem -cert ./tsa/int_cert.pem \
 		-in ./tsa/sig_csr.pem -out ./tsa/sig_cert.pem
 
-please insert the ca_pass we specified at step 1, when prompted to do so.
+please insert the int_pass we specified at step 2, when prompted to do so.
 
 - 4. Chain bundles files
 
@@ -139,7 +160,7 @@ A lot of files! What we really need for our TSA:
 	./tsa/chain.pem			the TSA chain bundle, needed for signing 
 	./tsa/sig_cert.pem		the signing cert, needed for signing
 	./tsa/sig_key.pem		the signing key, needed for signing
-	./tsa/tsaserial			the serial file, needed for signing
+	./tsa/TSA_serial		the serial file, needed for signing
 
 and the passphrase sig_pass we defined at step 3: it will be required from
 the TSA to sign the queries.

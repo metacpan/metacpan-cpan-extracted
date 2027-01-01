@@ -112,8 +112,7 @@ for my $file (@ARGV) {
         }
 
         # Handle sequence comments
-        my $comments = '';
-        $comments .= " ".$seq->{comment} if (defined $seq->{comment} and not $opt_nocomm);
+        my $comments = $opt_nocomm ? '' : comment_suffix($seq->{comment});
 
         # Output sequence in appropriate format
         eval {
@@ -187,7 +186,7 @@ fu-rename - rename sequences
 
 =head1 VERSION
 
-version 1.7.2
+version 1.7.3
 
 =head1 SYNOPSIS
 

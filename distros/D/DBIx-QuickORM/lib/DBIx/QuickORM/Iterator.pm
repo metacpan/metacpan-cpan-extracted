@@ -2,9 +2,9 @@ package DBIx::QuickORM::Iterator;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
-use Carp qw/croak/;
+use Carp qw/confess croak/;
 
 use Object::HashBase qw{
     <query
@@ -93,19 +93,13 @@ The keys of the hash are internal.
 
 =item $state = $it->state
 
-Returns the state of the iterator as a string, C<single> or C<multi>. Returns undef if no state is set.
-
-B<NOTES:>
+Returns C<single> or C<multi> for an iterator over the rows of a C<follow_fk()> handle, or undef for any other iterator.
 
 =over 4
 
-=item 1.
+=item * C<single> - At most one row can match, because the query follows a foreign key to a primary or unique key. The iterator croaks when asked for a second row.
 
-With C<single>, the iterator croaks when asked for a second row. With C<multi>, C<only()> croaks. With undef, anything is allowed.
-
-=item 2.
-
-When the query follows a foreign key to a primary or unique key, the state is C<single>.
+=item * C<multi> - Several rows can match. C<only()> croaks, even if one row matches.
 
 =back
 
@@ -124,32 +118,15 @@ returned by the iterator. Returns undef when rows are returned as fetched.
 =cut
 
 # The query hashref is shared by every iterator a handle returns. Keys: rows (row data, unset while pending or after an
-# error), build (optional, applied to each row), pending ({ready, collect, cancel}, optional blocked), frame (the handle
-# reader's caller(0) frame for collect), pid (the process allowed to collect), error (rethrown on every read),
-# iterators, debug (set when rows should record the frame that read them). collect gets the reading call's frame under
-# debug and returns (\@rows, \&build). At most one of collect and cancel runs, once, never in global destruction. The
-# last iterator freed cancels a pending query.
-sub init {
-    my $self  = shift;
-    my $query = $self->{+QUERY};
-    croak "'query' must be a hashref" unless ref($query) eq 'HASH';
-
-    if (my $pending = $query->{pending}) {
-        $query->{pid} //= $$;
-        croak "'pending' must be a hashref of ready, collect, and cancel code references" if ref($pending) ne 'HASH' || grep { ref($pending->{$_}) ne 'CODE' } qw/ready collect cancel/;
-    }
-    elsif (!defined $query->{error}) {
-        croak "'rows' must be an arrayref" unless ref($query->{rows}) eq 'ARRAY';
-    }
-    croak "'build' must be a code reference" if defined($query->{build}) && ref($query->{build}) ne 'CODE';
-
-    my $state = $self->{+STATE};
-    croak "'state' must be 'single', 'multi', or undef" if defined($state) && $state !~ m/^(?:single|multi)\z/;
-
-    # The query counts this iterator only after init() succeeds. Setting the index marks it as counted, so DESTROY()
-    # lowers the count only when the index is set.
+# error), build (optional, applied to each row), pending ({ready, collect, cancel}, optional blocked), pid (the process
+# allowed to collect), error (rethrown on every read), iterators. collect returns (\@rows, \&build). At most one of
+# collect and cancel runs, once, never in global destruction. The last iterator freed cancels a pending query.
+sub _from_query {
+    my $class = shift;
+    my ($query, $state) = @_;
+    $query->{pid} //= $$ if $query->{pending};
     $query->{iterators}++;
-    $self->{+INDEX} = 0;
+    return bless({query => $query, state => $state, index => 0}, $class);
 }
 
 sub rows  { $_[0]->{+QUERY}->{rows} }
@@ -185,7 +162,8 @@ If collecting the rows fails, it throws the query's error.
 =cut
 
 sub ready {
-    my $self    = shift;
+    my $self = shift;
+    $self->_croak_on_args('ready') if @_;
     my $pending = $self->{+QUERY}->{pending} or return 1;
     $self->_check_pid;
     return 0 unless $pending->{ready}->();
@@ -209,7 +187,7 @@ B<NOTES:>
 
 =item 1.
 
-C<reset()> never waits for a pending iterator's rows, and never throws.
+C<reset()> never waits for a pending iterator's rows, and never throws the query's error.
 
 =back
 
@@ -217,7 +195,7 @@ C<reset()> never waits for a pending iterator's rows, and never throws.
 
 =cut
 
-sub reset { $_[0]->{+INDEX} = 0; return }
+sub reset { croak "reset() takes no arguments" if @_ > 1; $_[0]->{+INDEX} = 0; return }
 
 =pod
 
@@ -235,13 +213,19 @@ Returns the row at the position, then moves the position on. Returns undef when 
 
 =cut
 
+# This runs once per row, so it calls _row() only for its error.
 sub next {
     my $self = shift;
-    $self->_collect;
+    $self->_croak_on_args('next') if @_;
+    my $query = $self->{+QUERY};
+    $self->_collect unless $query->{rows};
+
+    my ($rows, $build) = @{$query}{qw/rows build/};
     my $i = $self->{+INDEX};
-    return undef unless $i < @{$self->{+QUERY}->{rows}};
+    return undef unless $i < @$rows;
+    return $self->_row($i) if $i == 1 && ($self->{+STATE} // '') eq 'single';    # croaks, and the index stays here
     $self->{+INDEX} = $i + 1;
-    return $self->_row($i);
+    return $build ? $build->($rows->[$i]) : $rows->[$i];
 }
 
 =pod
@@ -264,12 +248,14 @@ does not move.
 
 sub first {
     my $self = shift;
+    $self->_croak_on_args('first') if @_;
     $self->_collect;
     return @{$self->{+QUERY}->{rows}} ? $self->_row(0) : undef;
 }
 
 sub last {
     my $self = shift;
+    $self->_croak_on_args('last') if @_;
     $self->_collect;
     my $rows = $self->{+QUERY}->{rows};
     return @$rows ? $self->_row($#$rows) : undef;
@@ -291,6 +277,7 @@ Returns every row. The position does not move.
 
 sub all {
     my $self = shift;
+    $self->_croak_on_args('all') if @_;
     $self->_collect;
 
     # Checks the single-row state once, then builds every row without checking it again.
@@ -326,11 +313,15 @@ Croaks if there is more than one row. Under the C<multi> state it always croaks.
 
 sub only {
     my $self = shift;
+    $self->_croak_on_args('only') if @_;
     $self->_collect;
-    croak "only() cannot be used on a multi-row iterator" if ($self->{+STATE} // '') eq 'multi';
-    croak "only() found more than one row"                if @{$self->{+QUERY}->{rows}} > 1;
+    confess "only() does not work here, because this link can lead to many rows. Use first() or all()" if ($self->{+STATE} // '') eq 'multi';
+    confess "only() found more than one row"                                                           if @{$self->{+QUERY}->{rows}} > 1;
     return $self->first;
 }
+
+# Without this check, a condition passed to a method such as next() would be ignored.
+sub _croak_on_args { croak "$_[1]() takes no arguments. Put a condition on the handle, with where() or and(), before you call iter()" }
 
 sub _collect {
     my $self  = shift;
@@ -339,11 +330,7 @@ sub _collect {
     return unless $query->{pending};
     $self->_check_pid;
     my $pending = delete $query->{pending};
-
-    # With debug on, the rows are attributed to the handle reader's frame while a handle reader collects, and
-    # otherwise to the iterator reader that called this, one frame up. With debug off they get no frame.
-    my $frame = $query->{frame} // ($query->{debug} ? [(caller(1))[0 .. 3]] : undef);
-    return if eval { @{$query}{qw/rows build/} = $pending->{collect}->($frame); 1 };
+    return if eval { @{$query}{qw/rows build/} = $pending->{collect}->(); 1 };
     die($query->{error} = $@);
 }
 
@@ -368,10 +355,9 @@ sub _row {
 }
 
 sub DESTROY {
-    my $self = shift;
-    return unless defined $self->{+INDEX};    # init() failed, so it was never counted
+    my $self  = shift;
     my $query = $self->{+QUERY};
-    return if --$query->{iterators};          # another iterator still reads it
+    return if --$query->{iterators};    # another iterator still reads it
     return unless $query->{pending} && $query->{pid} == $$;
     return if ${^GLOBAL_PHASE} eq 'DESTRUCT';
 

@@ -23,6 +23,11 @@ tie my $tied, 'Tied', "tied value";
 $w->write_message($tied);
 is($r->read_message, "tied value", "a tied scalar is sent");
 
+"burst" =~ /(\w+)/;
+$w->write_burst($1);
+sysread($r->rh, my $burst, 100);
+is($burst, "burst", "a regex capture is sent as a burst");
+
 like(
     dies { $w->write_burst(undef) },
     qr/write_burst requires defined data/,

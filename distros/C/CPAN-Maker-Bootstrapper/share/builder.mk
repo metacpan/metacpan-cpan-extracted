@@ -2,9 +2,9 @@
 
 .PHONY: workflow
 workflow: ## install the GitHub Actions workflow
-	$(NO_ECHO)
-	pwd=$$(pwd); \
-	$(BOOTSTRAPPER) dist-file CPAN-Maker-Bootstrapper builder $$pwd; \
+	$(NO_ECHO)pwd=$$(pwd); \
+	rm -f $$pwd/builder; \
+	$(BOOTSTRAPPER) dist-file CPAN-Maker-Bootstrapper builder >$$pwd/builder; \
 	chmod +x $$pwd/builder; \
 	build_requires="$$(mktemp)"; trap 'rm -f $$build_requires' EXIT; \
 	test -e build-requires || touch build-requires; \

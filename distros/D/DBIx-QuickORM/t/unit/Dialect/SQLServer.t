@@ -5,6 +5,7 @@ use DBI;
 use lib 't/lib';
 use DBIx::QuickORM::Test::StubConn;
 use DBIx::QuickORM::Dialect;
+use DBIx::QuickORM::Value qw/sql binary/;
 use DBIx::QuickORM::Dialect::SQLServer;
 
 my $D = 'DBIx::QuickORM::Dialect::SQLServer';
@@ -16,10 +17,14 @@ subtest facts => sub {
     is($D->quote_identifier('a"b'),                                                                                         '"a""b"',                                           "Double-quote quoting");
     is([map { $D->$_ } qw/supports_returning_insert supports_returning_update supports_returning_delete/],                  [1, 1, 1],                                          "Writes return rows");
     is([map { $D->$_({triggers => 1}) } qw/supports_returning_insert supports_returning_update supports_returning_delete/], [0, 0, 0],                                          "except on a table with a trigger");
+    is([map { $D->supports_returning_insert({triggers => $_}) } 'delete', 'update', 'delete update'],                       [1, 1, 1],                                          "An insert returns its row when only deletes or updates run a trigger of another table");
+    is([map { $D->supports_returning_update({triggers => $_}) } 'delete', 'update', 'delete update'],                       [1, 0, 0],                                          "but an update that runs one does not");
+    is([map { $D->supports_returning_delete({triggers => $_}) } 'delete', 'update', 'delete update'],                       [0, 1, 0],                                          "nor does a delete");
     is([map { $D->$_ } qw/supports_savepoints supports_isolation/],                                                         [1, 1],                                             "Savepoints, isolation levels");
     is($D->bind_attrs({type => "datetimeoffset"}),                                                                          {TYPE => DBI::SQL_WVARCHAR()},                      "datetimeoffset binds as text");
     is($D->supports_temp_views,                                                                                             0,                                                  "No temporary views");
     is([$D->bind_limit, $D->insert_rows_limit],                                                                             [2000, 1000],                                       "Bind and row limits");
+    is($D->reruns_failed_statements,                                                                                        0,                                                  "The ORM keeps no prepared statement after an error");
     is($D->bind_attrs({affinity => 'binary'}),                                                                              undef,                                              "Binary binds take the type the server reports");
     is([$D->datetime_format],                                                                                               ['DateTime::Format::Pg', undef],                    "Pg parses, the type formats");
     is([map { $D->new->field_facts($_)->{time} } qw/datetime2 datetimeoffset date timestamp int/],                          ['timestamp', 'timestamptz', 'date', undef, undef], "The time fact of each column type. TIMESTAMP does not have one");
@@ -50,17 +55,17 @@ subtest root_transactions => sub {
         $conn->log,
         [
             'guard BEGIN (AutoCommit 1)',
-            'SET TRANSACTION ISOLATION LEVEL SNAPSHOT {odbc_execdirect} (AutoCommit 1)',
+            'execute SET TRANSACTION ISOLATION LEVEL SNAPSHOT {odbc_execdirect} (AutoCommit 1)',
             'guard ROLLBACK (AutoCommit 0)',
             'rollback() (AutoCommit 0)',
-            'execute SET TRANSACTION ISOLATION LEVEL READ COMMITTED (AutoCommit 1)',
+            'execute SET TRANSACTION ISOLATION LEVEL READ COMMITTED {odbc_execdirect} (AutoCommit 1)',
         ],
         "Another level is set, unprepared, before the driver opens the transaction, and the session returns to its baseline after",
     );
 
-    $conn->fail->{'execute SET TRANSACTION ISOLATION LEVEL READ COMMITTED'} = 1;
+    $conn->fail->{'execute SET TRANSACTION ISOLATION LEVEL READ COMMITTED {odbc_execdirect}'} = 1;
     $d->begin_root($conn, 'SNAPSHOT');
-    like(warnings { $d->commit_root($conn) }, [qr/^Could not run 'SET TRANSACTION ISOLATION LEVEL READ COMMITTED' after the transaction ended: execute SET/], "A failed return to the baseline only warns");
+    like(warnings { $d->commit_root($conn) }, [qr/^Could not return the session to its baseline isolation level after the transaction ended: execute SET/], "A failed return to the baseline only warns");
     is($conn->dbh->{AutoCommit}, 1, "after the transaction ended");
 };
 
@@ -140,6 +145,19 @@ subtest returning => sub {
     is($D->returning_write_sql(update => 'UPDATE "t" SET "a" = ?', ' WHERE "id" = ?', ['id']),        'UPDATE "t" SET "a" = ? OUTPUT inserted."id" WHERE "id" = ?',             "and an update, before WHERE");
     is($D->returning_write_sql(delete => 'DELETE FROM "t"',        ' WHERE "id" = ?', ['id']),        'DELETE FROM "t" OUTPUT deleted."id" WHERE "id" = ?',                     "OUTPUT deleted for a delete");
     like(dies { $D->returning_write_sql(delete => '', 'DELETE FROM t2 WHERE x = 1', ['id']) }, qr/^bulk_write\(\) cannot mark deleted rows: the SQLServer dialect needs the DELETE to start with 'DELETE FROM <table>', but it is: DELETE FROM t2 WHERE x = 1/, "A DELETE with no head to put OUTPUT after confesses");
+};
+
+subtest upsert => sub {
+    my $t  = {name => 'users', fields => {id => {db_refuses_value => 1}, email => {}}};
+    my $ok = sub { $D->supports_upsert($_[0], undef, [], $_[1] ? {values => $_[1]} : ()) };
+    is($ok->($t),                            1,                      "A table can be written with MERGE");
+    is($ok->($t, {email => 'a@x'}),          1,                      "and so can a row without an identity value");
+    is($ok->($t, {id => 1, email => 'a@x'}), 0,                      "but not a row with one");
+    is($ok->($t, {email => sql('x')}),       0,                      "nor a row with an sql() value");
+    is($ok->($t, {email => binary('x')}),    1,                      "but any other marker is a plain value");
+    is($ok->({%$t, view => 1}),              0,                      "and not a view");
+    is($ok->({%$t, triggers => $_}),         0,                      "nor a table with triggers => '$_'") for qw/1 update delete/;
+    is($D->upsert_value_sql('a"b'),          '_qorm_new."new a""b"', "The proposed value is quoted");
 };
 
 subtest insert_id => sub {
@@ -236,7 +254,6 @@ subtest no_temp_tables => sub {
     like(dies { $D->create_table_as_sql('t', 'SELECT 1', temp => 1) }, qr/cannot use SQL Server temporary tables/, "create_table_as_sql()");
     like(dies { $D->drop_sql('t', 'table', undef, temp => 1) },        qr/cannot use SQL Server temporary tables/, "drop_sql()");
     like(dies { $D->scan_temp(undef, 't') },                           qr/cannot use SQL Server temporary tables/, "scan_temp()");
-    like(dies { $D->tables_sql(undef, 't') },                          qr/cannot use SQL Server temporary tables/, "a scan query for one");
     like(dies { $D->create_view_sql('v', 'SELECT 1', temp => 1) },     qr/has no temporary views/,                 "create_view_sql(temp)");
 };
 
@@ -244,7 +261,7 @@ subtest scan_sql => sub {
     like($D->$_(undef, undef), qr/SCHEMA_ID\(\)/, "$_ reads the current schema") for qw/tables_sql fields_sql pk_sql unique_sql fk_sql/;
     like($D->fields_sql(undef, undef), qr/WHEN t\.name = 'timestamp' THEN 'rowversion'/,                      "rowversion is not called timestamp");
     like($D->fields_sql(undef, undef), qr/LEFT JOIN sys\.types\s+st ON st\.user_type_id = c\.system_type_id/, "CLR types, which have no system type row, are kept");
-    is($D->bind_attrs({type => $_}), {TYPE => DBI::SQL_WVARCHAR()}, "$_ binds as text") for qw/geography geometry hierarchyid decimal numeric money smallmoney/;
+    is($D->bind_attrs({type => $_}), {TYPE => DBI::SQL_WVARCHAR()}, "$_ binds as text") for qw/geography geometry hierarchyid decimal numeric money smallmoney sql_variant/;
 };
 
 done_testing;

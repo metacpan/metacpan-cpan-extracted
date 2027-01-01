@@ -1,8 +1,8 @@
 To: dbi-announce@perl.org, dbi-dev@perl.org, dbi-users@perl.org,
         informix-list@iiug.org, dbd.informix@gmail.com
-Subject: ANNOUNCE: Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31) released
+Subject: ANNOUNCE: A new version of the Informix Database Driver for Perl DBI released
 
-Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31) has been uploaded to CPAN.
+A new version of the Informix Database Driver for Perl DBI has been uploaded to CPAN.
 
 IBM Informix Database Driver for Perl (also known as DBD::Informix) is
 the driver code that enables Perl 5.008001 or later to access Informix
@@ -20,6 +20,18 @@ http://dbi.perl.org/
 ** Jonathan Leffler) at dbd.informix@gmail.com.
 ** The ItWorks script does not send email to anybody; you have to do
 ** that yourself.
+
+New in release 2026.1001
+* Release built out of Git repository
+* Supports CSDK 15.0
+  - Version numbers such as 15.0.1.0.3 an 15.0.1.14
+  - SQLCA structure uses 8-byte integers instead of 4-byte integers
+* Change email address yet again to jonathan.leffler@hcl-software.com
+* The code works; the documentation details may be outdated.
+* The email address dbd.informix@gmail.com is dead at the moment.
+* Fix date test that failed because TODAY is now after 2025-12-11.
+* Do not send ROLLBACK requests during connection establishment for
+  databases that are not MODE ANSI.
 
 New in release 2018.1031
 * Latest DBI is 1.642.
@@ -48,30 +60,8 @@ New in release 2018.0511 (limited trial release):
   of ESQL/C.
 * Change work email address to jonathan.leffler@hcl.com
 
-New in release 2015.1101:
-* Trivial bug fix for the 2015.1031 release.
-* The ghosties and ghoulies crept in!
-
-New in release 2015.1031:
-* This is basically a minor bug-fix release.
-* RT#108030 about mismanaging the name of the Perl binary in Makefile.PL
-  is fixed.
-* RT#108031 is about a missing (actually, misnamed) file in the MANIFEST.
-
-New in release 2015.0826:
-* Automatically deal with Perl and DBI minimum versions since the previous
-  releases had a mish-mash of version numbers scattered through the code.
-* Fix DBD::Informix::TechSupport module, thereby fixing the TechSupport and
-  ItWorks scripts too.
-* Note that with effect from the first release from 2016-01-01 onwards,
-  DBD::Informix will no longer support any version of ClientSDK prior to
-  version 3.50, the oldest version currently supported by IBM.  The support
-  code for some of the older versions of ESQL/C will be removed over time.
-  You're welcome to try using older versions, but if anything goes wrong,
-  you will need to upgrade.
-
 Support email address:
-* This release is supported by Jonathan Leffler <dbd.informix@gmail.com>.
+* This release is supported by Jonathan Leffler <jonathan.leffler@gmail.com>
 * You may also report your bugs via the CPAN resolution tracking system:
     http://rt.cpan.org/
 * Such bug reports can be sent by email to bug-DBD-Informix@rt.cpan.org;
@@ -79,6 +69,7 @@ Support email address:
 
 As always, see the ChangeLog file for details about what has changed.
 
-Jonathan Leffler (jonathan.leffler@hcl.com, jonathan.leffler@gmail.com)
+Jonathan Leffler (jonathan.leffler@hcl-software.com, jonathan.leffler@gmail.com)
 
-@(#)$Id: Announce,v 2018.6 2018/10/31 03:19:43 jleffler Exp $
+Copyright 1997-2018 Jonathan Leffler
+Copyright 2026      HCL Technologies Ltd.  All rights reserved.

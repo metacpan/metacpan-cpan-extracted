@@ -4,13 +4,13 @@ version:             2018.1031
 abstract:            IBM Informix Database Driver for Perl DBI
 license:             perl
 author:
-    -                Jonathan Leffler <jonathan.leffler@hcl.com>
+    -                Jonathan Leffler <jonathan.leffler@hcl-software.com>
 distribution_type:   module
 build_requires:
     DBI:             1.607
 configure_requires:
     DBI:             1.607
-requires:     
+requires:
     DBI:             1.607
     Time::HiRes:     0
 recommends:

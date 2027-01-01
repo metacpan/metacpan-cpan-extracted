@@ -69,7 +69,7 @@ do_for_all_dbs {
     subtest bad => sub {
         like(dies { $orm->find(items => 1, row_class => []) },                      qr/'row_class' must be a class name or undef/, "A reference croaks");
         like(dies { $orm->find(items => 1, row_class => 'My::Missing::RowClass') }, qr/The row class 'My::Missing::RowClass'/,     "A class that cannot be loaded croaks");
-        like(dies { $orm->vivify(items => {}, bogus => 1) }, qr/Unknown argument\(s\) to vivify\(\): bogus/, "vivify croaks on other options");
+        like(dies { $orm->vivify(items => {}, bogus => 1) }, qr/Unknown argument\(s\) to vivify\(\): bogus\. It takes: row_class at/, "vivify croaks on other options");
 
         like(dies { $orm->insert(items => {id => 90}, 'row_class') }, qr/^Odd number of options to insert\(\)/, "A dangling option croaks");
         is($orm->find(items => 90, row_class => undef), undef, "before anything is written");

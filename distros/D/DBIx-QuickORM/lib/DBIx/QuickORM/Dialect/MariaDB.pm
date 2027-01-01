@@ -2,7 +2,7 @@ package DBIx::QuickORM::Dialect::MariaDB;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use parent 'DBIx::QuickORM::Dialect::MySQL';
 use DBIx::QuickORM::Registry::Dialect;
@@ -73,7 +73,7 @@ B<NOTES:>
 
 =item 1.
 
-MariaDB's C<UPDATE ... RETURNING> returns nothing for a row that matched but did not change (MDEV-41113). If you update a row with the values it already has, that looks the same as matching no row. So QuickORM does not use it. After an update, the row is read back with a second query.
+MariaDB's C<UPDATE ... RETURNING> returns nothing for a row that already holds the new values (MDEV-41113). Such a row cannot be told from a missing row, so the ORM does not use C<RETURNING> on C<UPDATE>. After an update, it reads the row back with a second query.
 
 =back
 
@@ -140,12 +140,15 @@ sub unsupported   { $_[0]->_too_old(10_005_000, 'MariaDB 10.5', 'RETURNING') }
 sub db_type_keys  { ('mariadb', 'any_mysql', 'any') }
 sub _upsert_alias { undef }
 
-# supports_returning_update stays false because of https://jira.mariadb.org/browse/MDEV-41113. With that bug,
-# UPDATE ... RETURNING leaves matched but unchanged rows out of the result and reports 0 affected rows, so a no-op
-# update cannot be told from no match. Updates read their row back with a SELECT instead. Once
-# a release has the fix, enable it for those server versions with a server_version check. It is defined here because
-# the role would otherwise replace the false value inherited from MySQL with true.
+# On MariaDB, UPDATE ... RETURNING leaves out rows that matched but did not change, and reports 0 affected rows. An
+# update that changes nothing then looks like one that matched no row (https://jira.mariadb.org/browse/MDEV-41113). So
+# this method returns false, and an updated row is read back with a SELECT. When a release has the fix, enable it for
+# those versions with a server_version() check. The method is defined here because the role would otherwise replace the
+# false value inherited from MySQL with true.
 sub supports_returning_update { 0 }
+
+# MariaDB stores JSON as LONGTEXT, so no column has the JSON type that MySQL's text_columns() looks for in every result.
+sub text_columns { () }
 
 my %NATIVE_KIND = %{DBIx::QuickORM::Dialect::MySQL->native_error_kinds};
 delete $NATIVE_KIND{3819};
@@ -161,8 +164,7 @@ sub native_error_kinds { \%NATIVE_KIND }
 =item $key = $dialect->scan_cache_key($dbh, $namespace)
 
 Returns the base key, plus the server's host name, port, and socket, the
-session's account, and its C<sql_select_limit>. From MariaDB 10.0.5 on, it
-also holds the session's active roles.
+session's account, and its active roles.
 
     my $key = $dialect->scan_cache_key($dbh, $dialect->namespace($dbh));
 
@@ -172,16 +174,79 @@ also holds the session's active roles.
 
 sub _isolation_variable { $_[0]->server_version >= 11_001_001 ? 'transaction_isolation' : 'tx_isolation' }
 
-sub _scan_key_columns { $_[0]->server_version >= 10_000_005 ? ('CURRENT_ROLE()') : () }
+sub _extra_key_columns { 'CURRENT_ROLE()' }
 
-# MariaDB stores a JSON column as LONGTEXT with a check, and reports it as longtext.
+=pod
+
+=over 4
+
+=item \%tables = $dialect->scan($dbh)
+
+Returns the records of all tables, in the form documented under C<scan()> in
+L<DBIx::QuickORM::Dialect>. A field that was created as C<JSON> has the type
+C<json> there, although MariaDB reports it as C<longtext>.
+
+    my $tables = $dialect->scan($dbh);
+    my $type   = $tables->{users}->{fields}->{prefs}->{type};    # 'json'
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+MariaDB creates a C<JSON> field as C<longtext> with a C<json_valid()> check. The scan finds the field by that check.
+
+=item 2.
+
+A field of a view stays C<longtext>. So does a field with another check than C<json_valid()> alone, and any field when the account has grants on single tables only, since MariaDB hides the checks from it. Name the type of such a field with C<types> (L<DBIx::QuickORM::Manual::ScanOverrides/types>).
+
+=item 3.
+
+C<scan_temp()> reports C<longtext> too. Create the temporary table from a block or a hashref of columns that gives the field the type C<JSON> (C<temp_table()> in L<DBIx::QuickORM>).
+
+=back
+
+=back
+
+=cut
+
+sub scan {
+    my $self   = shift;
+    my ($dbh)  = @_;
+    my $tables = $self->SUPER::scan(@_);
+
+    my $json   = $self->field_facts('json');
+    my $checks = $self->_rows($dbh, "SELECT TABLE_NAME, CHECK_CLAUSE FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND CHECK_CLAUSE LIKE 'json_valid(%'");
+    for my $row (@$checks) {
+        my ($table, $check) = @$row;
+        my ($q, $field) = $check =~ m/^json_valid\(([`"])(.+)\1\)\z/s or next;    # double quotes under ANSI_QUOTES
+        $field =~ s/$q$q/$q/g;
+        my $f = $tables->{$table} ? $tables->{$table}->{fields}->{$field} : undef;
+        %$f = (%$f, %$json) if $f && $f->{type} eq 'longtext';
+    }
+
+    # MariaDB adds a declared ROW END column to every key of its table. The database is asked for these columns only
+    # when a key holds a generated column.
+    my $ends;
+    for my $name (keys %$tables) {
+        my $t    = $tables->{$name};
+        my @keys = grep { $_ } $t->{pk}, @{$t->{unique}};
+        next unless grep { $t->{fields}->{$_}->{db_refuses_value} } map { @$_ } @keys;
+        $ends //= {map { @$_ } @{$self->_rows($dbh, "SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND GENERATION_EXPRESSION = 'ROW END'")}};
+        my $end = $ends->{$name} // next;
+        @$_ = grep { $_ ne $end } @$_ for @keys;
+    }
+    return $tables;
+}
+
 sub db_type_map {
     my $self    = shift;
     my $version = $self->server_version // 0;
     my $map     = $self->SUPER::db_type_map;
     my $types   = $map->{db_types};
 
-    $types->{inet6} = {category => 'network', affinity => 'string'} if $version >= 10_005_000;
+    $types->{inet6} = {category => 'network', affinity => 'string'};
     $types->{inet4} = {category => 'network', affinity => 'string'} if $version >= 10_010_000;
     if ($version >= 10_007_000) {
         $types->{uuid} = {category => 'uuid', affinity => 'string'};

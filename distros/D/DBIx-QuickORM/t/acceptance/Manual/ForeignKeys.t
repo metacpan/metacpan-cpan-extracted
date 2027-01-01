@@ -56,7 +56,7 @@ do_for_pg {
     # INSERTING LINKED ROWS
     {
         my $post  = $ann->insert_fk('posts', {title => 'Hi'});                                    # user_id is Ann's id
-        my $posts = $ann->insert_many_fk('posts', {title => 'A'}, {title => 'B'});                # an arrayref of rows
+        my $posts = $ann->insert_many_fk('posts', {title => 'A'}, {title => 'B'});                # an arrayref of rows, see note 5
         my $count = $ann->insert_many_fk('posts', count => 1, {title => 'C'}, {title => 'D'});    # 2
 
         my $note = $orm->insert_fk(users => {id => $ann_id}, 'posts', {title => 'Note'});         # without a row object
@@ -103,7 +103,7 @@ do_for_pg {
     my $bob     = $orm->insert(users => {name    => 'Bob', referred_by => $ann_id});
     my $post_id = $orm->insert(posts => {user_id => $ann_id, title => 'Hello'})->field('id');
 
-    # DIRECTION WITH LINK
+    # THE link OPTION
     {
         # users.referred_by points at users.id, one key read both ways
         my $referrer  = $bob->follow_fk('users', link => {referred_by => 'id'})->only;                            # who referred Bob

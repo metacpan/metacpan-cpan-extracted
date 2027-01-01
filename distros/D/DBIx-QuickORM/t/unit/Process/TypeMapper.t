@@ -8,6 +8,7 @@ use DBIx::QuickORM::Dialect;
 use DBIx::QuickORM::Process::TypeMapper;
 use DBIx::QuickORM::Type::UUID;
 use DBIx::QuickORM::Type::JSON;
+use DBIx::QuickORM::Type::DateTime;
 
 {
 
@@ -99,6 +100,57 @@ subtest reading => sub {
     my $mapper = DBIx::QuickORM::Process::TypeMapper->new(dialect => DBIx::QuickORM::Dialect->for_name('postgresql'), types => ['TM::Named', $UUID]);
     is($mapper->orm_type_for(email => {db_type => 'uuid', type => 'uuid', affinity => 'string'}), 'TM::Named', "The first type that fits is used");
     is($mapper->orm_type_for(x     => {}),                                                        undef,       "A record with no column type gets none");
+
+    # A mapper keeps what it works out for a column type. The field's name and the size still count.
+    my $many  = DBIx::QuickORM::Process::TypeMapper->new(dialect => DBIx::QuickORM::Dialect->for_name('mysql'), types => ['TM::IP', $UUID]);
+    my @asked = ([title => 'varchar(45)', undef], [src_ip => 'varchar(45)', 'TM::IP'], [src_ip => 'varchar(9)', undef], [row_uuid => 'varchar(36)', $UUID], [row_uuid => 'varchar(45)', undef]);
+    is([map { $many->orm_type_for($_->[0] => $many->dialect->field_facts($_->[1])) } @asked, reverse @asked], [map { $_->[2] } @asked, reverse @asked], "One mapper gives each field its own answer, in any order");
+};
+
+# Dates, JSON, UUIDs, enums and more have the affinity 'string', as text has. Only a text column can hold any of them.
+subtest sorts_of_text => sub {
+    {
+
+        package TM::Note;
+        use parent -norequire, 'TM::Base';
+        sub db_type_map { {db_types => ['text'], patterns => [qr/_note\z/]} }
+
+        package TM::Level;
+        use parent -norequire, 'TM::Base';
+        sub db_type_map { {db_types => [qw/text enum/], patterns => [qr/_level\z/]} }
+
+        package TM::When;
+        use parent -norequire, 'TM::Base';
+        sub db_type_map { {db_types => ['timestamp'], patterns => [qr/_at\z/]} }
+    }
+
+    my ($UUID, $JSON, $DT) = map { "DBIx::QuickORM::Type::$_" } qw/UUID JSON DateTime/;
+    my @cases = (
+        [postgresql => 'jsonb',                    uuid_map       => $JSON],
+        [postgresql => 'timestamp with time zone', uuid_issued_at => $DT],
+        [postgresql => 'timestamp with time zone', json_synced_at => $DT],
+        [postgresql => 'inet',                     uuid_host      => undef],
+        [mysql      => "enum('on','off')",         json_mode      => undef],
+        [sqlite     => 'json',                     uuid_map       => $JSON],
+        [sqlite     => 'JSONB',                    uuid_map       => $JSON],
+        [sqlite     => 'TIME',                     json_sync_time => undef],
+        [sqlite     => 'TIMESTAMP',                json_synced_at => $DT],      # SQLite's list does not have this name
+        [exasol     => 'HASHTYPE(32 BYTE)',        json_digest    => undef],
+        [postgresql => 'text',                     uuid_map       => $UUID],
+        [postgresql => 'text',                     map_json       => $JSON],
+        [postgresql => 'mood',                     json_mood      => $JSON],    # an enum type of the user, which the dialect does not list
+    );
+    for my $case (@cases) {
+        my ($dialect, $db_type, $name, $want) = @$case;
+        my $mapper = DBIx::QuickORM::Process::TypeMapper->new(dialect => DBIx::QuickORM::Dialect->for_name($dialect), types => [$UUID, $JSON, $DT]);
+        is($mapper->orm_type_for($name => $mapper->dialect->field_facts($db_type)), $want, "The type of a $db_type column named $name on $dialect");
+    }
+
+    ok(takes('TM::Id',    'postgresql', row_id   => 'text'),          "A type that lists uuid takes a text column by name");
+    ok(!takes('TM::Id',   'postgresql', row_id   => 'jsonb'),         "but not a JSON column");
+    ok(!takes('TM::Note', 'mysql',      my_note  => "enum('a','b')"), "A type that lists only text does not take an enum");
+    ok(takes('TM::Level', 'mysql',      my_level => "enum('a','b')"), "A type that lists enum does");
+    ok(takes('TM::When',  'sqlite',     sent_at  => 'datetime'),      "A type that lists a name which SQLite does not have still takes a date column by name");
 };
 
 subtest errors => sub {
@@ -139,7 +191,14 @@ subtest round_trip => sub {
             ok(takes($type, $dialect, $name => $db_type), "$type takes the $db_type column that it writes on $dialect");
         }
         is(column_for('TM::Upper', $dialect), column_for('TM::Price', $dialect), "An upper case name gets the same column type on $dialect");
+
+        my ($UUID, $uuid_column) = ('DBIx::QuickORM::Type::UUID', column_for('DBIx::QuickORM::Type::UUID', $dialect));
+        ok(takes($UUID, $dialect, owner_uuid => $uuid_column), "UUID takes the $uuid_column column that it writes on $dialect");
     }
+    ok(!takes('DBIx::QuickORM::Type::UUID', 'exasol', digest     => 'HASHTYPE(16 BYTE)'), "but not one with another name");
+    ok(!takes('DBIx::QuickORM::Type::UUID', 'exasol', owner_uuid => 'HASHTYPE(20 BYTE)'), "or another size");
+    ok(!takes('DBIx::QuickORM::Type::UUID', 'exasol', owner_uuid => 'VARCHAR(16) UTF8'),  "or a text column of 16 characters");
+
     my $mapper = DBIx::QuickORM::Process::TypeMapper->new(dialect => DBIx::QuickORM::Dialect->for_name('sqlite'), types => ['TM::Price'], column_types => {decimal => 'blob'});
     is($mapper->orm_type_for(old_price => {db_type => 'blob', type => 'blob', affinity => 'binary'}), undef,        "column_types does not change which columns a type takes");
     is(column_for('TM::Price', 'sqlite'),                                                             'text',       "SQLite stores a decimal as text");

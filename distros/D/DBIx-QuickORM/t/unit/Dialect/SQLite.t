@@ -9,6 +9,8 @@ my $D = 'DBIx::QuickORM::Dialect::SQLite';
 
 isa_ok($D, ['DBIx::QuickORM::Dialect'], "Inherits the defaults");
 is($D->namespace(undef),                                                                                                   'main',                          "The namespace is always main");
+is($D->quote_char,                                                                                                         '`',                             "Names are quoted with backticks, since SQLite reads an unknown name in double quotes as a string");
+is($D->quote_identifier('a`b"c'),                                                                                          '`a``b"c`',                      "A backtick inside the name is doubled, a double quote is not");
 is([map { $D->$_ } qw/supports_savepoints supports_returning_insert supports_returning_update supports_returning_delete/], [1, 1, 1, 1],                    "Savepoints and RETURNING everywhere");
 is($D->bind_limit,                                                                                                         32766,                           "SQLite's limit since 3.32.0");
 is([$D->datetime_format],                                                                                                  ['DateTime::Format::Pg', undef], "DateTime::Format::Pg parses dates; no formatter, so the type formats them");
@@ -38,42 +40,42 @@ subtest numbered_by_trigger => sub {
     is(
         [$D->create_table_sql('runs', $spec)],
         [
-            'CREATE TABLE "runs_ord_seq_34b4440c" ("n" integer PRIMARY KEY AUTOINCREMENT)',
-            'CREATE TABLE "runs" ("id" text, "ord" integer UNIQUE, PRIMARY KEY ("id"))',
-            'CREATE TRIGGER "runs_ord_identity_34b4440c" AFTER INSERT ON "runs" FOR EACH ROW WHEN NEW."ord" IS NULL BEGIN INSERT INTO "runs_ord_seq_34b4440c" ("n") VALUES (NULL); UPDATE "runs" SET "ord" = last_insert_rowid() WHERE rowid = NEW.rowid; DELETE FROM "runs_ord_seq_34b4440c"; END',
+            'CREATE TABLE `runs_ord_seq_34b4440c` (`n` integer PRIMARY KEY AUTOINCREMENT)',
+            'CREATE TABLE `runs` (`id` text, `ord` integer UNIQUE, PRIMARY KEY (`id`))',
+            'CREATE TRIGGER `runs_ord_identity_34b4440c` AFTER INSERT ON `runs` FOR EACH ROW WHEN NEW.`ord` IS NULL BEGIN INSERT INTO `runs_ord_seq_34b4440c` (`n`) VALUES (NULL); UPDATE `runs` SET `ord` = last_insert_rowid() WHERE rowid = NEW.rowid; DELETE FROM `runs_ord_seq_34b4440c`; END',
         ],
         "A helper table, the table, then the trigger that numbers it"
     );
 
     my @temp = $D->create_table_sql('runs', $spec, temp => 1);
-    like($temp[0], qr/^CREATE TEMPORARY TABLE "runs_ord_seq_34b4440c"/,        "A temporary table gets a temporary helper");
-    like($temp[2], qr/^CREATE TEMPORARY TRIGGER "runs_ord_identity_34b4440c"/, "and a temporary trigger");
-    is([$D->drop_sql('runs', 'table', $spec, temp => 1)], ['DROP TABLE "runs"', 'DROP TABLE "runs_ord_seq_34b4440c"'], "Dropping it drops the helper too");
-    is([$D->drop_sql('runs', 'table', undef, temp => 1)], ['DROP TABLE "runs"'],                                       "Without a spec only the table");
+    like($temp[0], qr/^CREATE TEMPORARY TABLE `runs_ord_seq_34b4440c`/,        "A temporary table gets a temporary helper");
+    like($temp[2], qr/^CREATE TEMPORARY TRIGGER `runs_ord_identity_34b4440c`/, "and a temporary trigger");
+    is([$D->drop_sql('runs', 'table', $spec, temp => 1)], ['DROP TABLE `runs`', 'DROP TABLE `runs_ord_seq_34b4440c`'], "Dropping it drops the helper too");
+    is([$D->drop_sql('runs', 'table', undef, temp => 1)], ['DROP TABLE `runs`'],                                       "Without a spec only the table");
 
     my $helper = $D->identity_helper_table('runs', 'ord');
     is($helper,                                  'runs_ord_seq_34b4440c',                                            "identity_helper_table() names the helper table");
-    is(($D->create_table_sql('runs', $spec))[0], qq{CREATE TABLE "$helper" ("n" integer PRIMARY KEY AUTOINCREMENT)}, "the one create_table_sql() makes");
+    is(($D->create_table_sql('runs', $spec))[0], qq{CREATE TABLE `$helper` (`n` integer PRIMARY KEY AUTOINCREMENT)}, "the one create_table_sql() makes");
 
     my $pretty = ($D->create_table_sql('runs', $spec, pretty => 1))[2];
     is($pretty, <<'    SQL' =~ s/^ {4}//mgr =~ s/\n\z//r, "Pretty SQL puts the trigger's statements on their own lines");
-    CREATE TRIGGER "runs_ord_identity_34b4440c" AFTER INSERT ON "runs"
-    FOR EACH ROW WHEN NEW."ord" IS NULL
+    CREATE TRIGGER `runs_ord_identity_34b4440c` AFTER INSERT ON `runs`
+    FOR EACH ROW WHEN NEW.`ord` IS NULL
     BEGIN
-        INSERT INTO "runs_ord_seq_34b4440c" ("n") VALUES (NULL);
-        UPDATE "runs" SET "ord" = last_insert_rowid() WHERE rowid = NEW.rowid;
-        DELETE FROM "runs_ord_seq_34b4440c";
+        INSERT INTO `runs_ord_seq_34b4440c` (`n`) VALUES (NULL);
+        UPDATE `runs` SET `ord` = last_insert_rowid() WHERE rowid = NEW.rowid;
+        DELETE FROM `runs_ord_seq_34b4440c`;
     END
     SQL
 
-    my $clash = sub { my ($t, $c) = @_; my @sql = $D->create_table_sql($t, {columns => [{name => $c, db_type => 'integer', identity => 1}]}); [$sql[0], $sql[2] =~ m/^(CREATE TRIGGER "[^"]+")/] };
-    is($clash->('run',   'x_ord'), ['CREATE TABLE "run_x_ord_seq_085aa726" ("n" integer PRIMARY KEY AUTOINCREMENT)', 'CREATE TRIGGER "run_x_ord_identity_085aa726"'], "The names end with a hash of the table and column");
-    is($clash->('run_x', 'ord'),   ['CREATE TABLE "run_x_ord_seq_b1a19e8c" ("n" integer PRIMARY KEY AUTOINCREMENT)', 'CREATE TRIGGER "run_x_ord_identity_b1a19e8c"'], "so a pair that joins to the same text gets other names");
+    my $clash = sub { my ($t, $c) = @_; my @sql = $D->create_table_sql($t, {columns => [{name => $c, db_type => 'integer', identity => 1}]}); [$sql[0], $sql[2] =~ m/^(CREATE TRIGGER `[^`]+`)/] };
+    is($clash->('run',   'x_ord'), ['CREATE TABLE `run_x_ord_seq_085aa726` (`n` integer PRIMARY KEY AUTOINCREMENT)', 'CREATE TRIGGER `run_x_ord_identity_085aa726`'], "The names end with a hash of the table and column");
+    is($clash->('run_x', 'ord'),   ['CREATE TABLE `run_x_ord_seq_b1a19e8c` (`n` integer PRIMARY KEY AUTOINCREMENT)', 'CREATE TRIGGER `run_x_ord_identity_b1a19e8c`'], "so a pair that joins to the same text gets other names");
 
     my $rowid = {columns => [{%$id}], pk => ['id']};
     is(scalar(my @one = $D->create_table_sql('t', $rowid)), 1, "The rowid alias needs no trigger");
 
-    like(dies { $D->create_table_sql('t', {columns => [{name => 'id', db_type => 'bigint', identity => 1}], pk => ['id']}) }, qr/^An identity column in a SQLite table's primary key must be its only primary key column, declared 'integer' at /, "An identity key that is not the rowid alias croaks");
+    like(dies { $D->create_table_sql('t', {columns => [{name => 'id', db_type => 'bigint', identity => 1}], pk => ['id']}) }, qr/^SQLite cannot number the identity column 'id', because an identity column in a primary key must be the key's only column, with the db_type 'integer' at /, "An identity key that is not the rowid alias croaks");
     like(dies { $D->create_table_sql('t', {columns => [{name => 'n', db_type => 'integer', identity => 1, not_null => 1}]}) }, qr/^SQLite numbers the identity column 'n' with a trigger after the row goes in, so it cannot be NOT NULL at /, "and so does a NOT NULL one");
 };
 
@@ -114,9 +116,8 @@ is($D->supports_second_connection($closed_raw),  0, "and a closed handle with no
 
 subtest upsert => sub {
     my $t = {name => 'users', pk => ['id']};
-    is(DBIx::QuickORM::Dialect->for_name('sqlite', '3.35')->supports_upsert($t,               undef, []), 1, "SQLite 3.35 has ON CONFLICT DO UPDATE");
-    is(DBIx::QuickORM::Dialect->for_name('sqlite', '3.23')->supports_upsert($t,               undef, []), 0, "3.23 does not");
-    is(DBIx::QuickORM::Dialect->for_name('sqlite', '3.35')->supports_upsert({%$t, view => 1}, undef, []), 0, "A view takes the composed path");
+    is($D->supports_upsert($t,               undef, []), 1, "SQLite has ON CONFLICT DO UPDATE");
+    is($D->supports_upsert({%$t, view => 1}, undef, []), 0, "A view takes the composed path");
 };
 
 done_testing;

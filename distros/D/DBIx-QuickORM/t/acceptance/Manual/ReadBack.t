@@ -54,7 +54,7 @@ do_for_pg {
     }
     is(scalar(@ids), 2, "Each person's key is read");
 
-    # WHEN TO USE TXN
+    # TABLES WITH AFTER TRIGGERS
     my $trig = DBIx::QuickORM->new(credentials => \%credentials, read_back => {posts => 'txn'});
     is($trig->db_map->table_ref('posts')->{read_back}, 'txn', "One table uses 'txn'");
 };

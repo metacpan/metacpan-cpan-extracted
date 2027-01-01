@@ -57,4 +57,33 @@ use FASTX::Reader;
     ok(defined $r->{message} && $r->{message} =~ /[Bb]inary/,  "[binary] message mentions binary: " . ($r->{message} // ''));
 }
 
+# E: truncated FASTQ followed by a valid record must not swallow the next header
+{
+    my ($fh, $fname) = tempfile(UNLINK => 1, SUFFIX => '.fq');
+    print $fh "\@r1\nACGTACGTAC\n+\nII\n\@r2\nGGGG\n+\nIIII\n";
+    close $fh;
+    my $r = FASTX::Reader->new({ filename => $fname });
+    my $seq = $r->getRead();
+    ok(!defined $seq,                                   "[trunc-next] getRead() returns undef, not a corrupted record");
+    ok(defined $r->{status} && $r->{status} == 0,      "[trunc-next] status is 0");
+    ok(defined $r->{message} && $r->{message} =~ /truncat/i,
+       "[trunc-next] message reports truncation: " . ($r->{message} // ''));
+}
+
+# F: legitimate multiline quality whose continuation starts with '@' is not
+# mistaken for a new record, and a pending next header is not lost.
+{
+    my ($fh, $fname) = tempfile(UNLINK => 1, SUFFIX => '.fq');
+    print $fh "\@q1\nACGTACGT\n+\nII\n\@IIIII\n\@q2\nGGGG\n+\nIIII\n";
+    close $fh;
+    my $r = FASTX::Reader->new({ filename => $fname });
+    my $first = $r->getRead();
+    ok(defined $first,                        "[multiline-\@] first record returned");
+    is($first->{qual}, 'II@IIIII',            "[multiline-\@] quality line starting with \@ kept as quality");
+    my $second = $r->getRead();
+    ok(defined $second,                       "[multiline-\@] second record returned");
+    is($second->{name}, 'q2',                 "[multiline-\@] next record name preserved");
+    is($second->{seq},  'GGGG',               "[multiline-\@] next record sequence preserved");
+}
+
 done_testing();

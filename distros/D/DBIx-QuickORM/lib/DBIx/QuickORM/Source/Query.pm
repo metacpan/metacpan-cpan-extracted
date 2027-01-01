@@ -2,7 +2,7 @@ package DBIx::QuickORM::Source::Query;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak/;
 
@@ -67,7 +67,7 @@ sub init {
 
     my $sql = $self->{+SQL};
     croak "A query source needs its SQL as a string" unless defined($sql) && !ref($sql) && $sql =~ m/\S/;
-    croak "'binds' must be an arrayref"              unless ref($self->{+BINDS} //= []) eq 'ARRAY';
+    $self->{+BINDS} //= [];
 }
 
 =pod
@@ -146,7 +146,7 @@ An C<ORDER BY> inside the query may be lost.
 sub from_sql {
     my $self = shift;
     my ($sql, $binds) = $self->query_sql;
-    return ("($sql) qorm_query", $binds);
+    return ("($sql\n) qorm_query", $binds);    # the newline ends a trailing -- comment
 }
 
 =pod

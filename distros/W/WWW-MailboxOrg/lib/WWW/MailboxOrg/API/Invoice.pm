@@ -2,6 +2,8 @@ package WWW::MailboxOrg::API::Invoice;
 
 # ABSTRACT: Invoice API
 
+our $VERSION = '0.101';
+
 use Moo;
 with 'WWW::MailboxOrg::Role::API';
 use Params::ValidationCompiler qw( validation_for );
@@ -67,7 +69,7 @@ WWW::MailboxOrg::API::Invoice - Invoice API
 
 =head1 VERSION
 
-version 0.100
+version 0.101
 
 =head2 list
 
@@ -98,7 +100,7 @@ Download an invoice. Required: C<account>, C<invoice>.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-www-mailboxorg/issues>.
 
 =head2 IRC

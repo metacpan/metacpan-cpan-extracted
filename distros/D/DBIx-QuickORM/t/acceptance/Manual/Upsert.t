@@ -31,6 +31,8 @@ do_for_pg {
 
     # CHOOSING WHAT CHANGES
     {
+        use DBIx::QuickORM::Value qw/sql/;
+
         my $id = $orm->insert(posts => {user_id => $ann->field('id'), title => 'Hello'})->field('id');
 
         my %post = (id => $id, user_id => $ann->field('id'), title => 'Hi', status => 'published');
@@ -86,6 +88,29 @@ do_for_pg {
 
         is([map { $_->field('name') } @$rows], ['Bo B', 'Cy'], "the rows, in input order");
         is($count,                             1,              "the count");
+    }
+
+    # CONCURRENT UPSERTS
+    {
+        my $fay = $orm->txn(
+            isolation => 'repeatable read',
+            retry     => 3,
+            sub { $orm->upsert(users => {email => 'fay@example.com', name => 'Fay'}, by => ['email']) },
+        );
+
+        is($fay->field('name'), 'Fay', "an upsert at a stricter level, with a retry");
+    }
+
+    # WHEN THE STORED ROW DISAPPEARS
+    {
+        my $row = $orm->upsert(
+            users  => {email => 'ann@example.com', name => 'Ann'},
+            by     => ['email'],
+            update => [],
+            retry  => 2,
+        );
+
+        is($row->field('name'), 'Ann C', "the stored row is returned unchanged");
     }
 
     # READING THE ROW BACK

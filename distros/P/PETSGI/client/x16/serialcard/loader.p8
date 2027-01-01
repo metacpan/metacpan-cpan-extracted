@@ -15,7 +15,7 @@ main {
     const bool forms_enabled = false
     const uword form_body = $1ee0
     ubyte[4] form_length
-    str default_url = "http://89.40.31.51/cgi-bin/x16/serialcard/hello-world.cgi"
+    str default_url = "http://petsgi.org/x16/hello"
     ; Build profiles replace only this presentation metadata and default URL.
     str app_title = "HELLO WORLD"
     str app_intro1 = "Your first PETSGI connection"

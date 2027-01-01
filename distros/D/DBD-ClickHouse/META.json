@@ -20,7 +20,8 @@
       ],
       "package" : [
          "DBD::ClickHouse::HTTP::Error",
-         "DBD::ClickHouse::HTTP::Stream"
+         "DBD::ClickHouse::HTTP::Stream",
+         "DBD::ClickHouse::HTTP::PullFH"
       ]
    },
    "prereqs" : {
@@ -53,6 +54,9 @@
             "Socket" : "0",
             "Time::Local" : "1.25",
             "perl" : "5.016"
+         },
+         "suggests" : {
+            "IO::Compress::Zstd" : "2.0"
          }
       },
       "test" : {
@@ -64,35 +68,35 @@
    "provides" : {
       "DBD::ClickHouse" : {
          "file" : "lib/DBD/ClickHouse.pm",
-         "version" : "0.14"
+         "version" : "0.15"
       },
       "DBD::ClickHouse::Format" : {
          "file" : "lib/DBD/ClickHouse/Format.pm",
-         "version" : "0.14"
+         "version" : "0.15"
       },
       "DBD::ClickHouse::HTTP" : {
          "file" : "lib/DBD/ClickHouse/HTTP.pm",
-         "version" : "0.14"
+         "version" : "0.15"
       },
       "DBD::ClickHouse::Parser" : {
          "file" : "lib/DBD/ClickHouse/Parser.pm",
-         "version" : "0.14"
+         "version" : "0.15"
       },
       "DBD::ClickHouse::Types" : {
          "file" : "lib/DBD/ClickHouse/Types.pm",
-         "version" : "0.14"
+         "version" : "0.15"
       },
       "DBD::ClickHouse::db" : {
          "file" : "lib/DBD/ClickHouse.pm",
-         "version" : "0.14"
+         "version" : "0.15"
       },
       "DBD::ClickHouse::dr" : {
          "file" : "lib/DBD/ClickHouse.pm",
-         "version" : "0.14"
+         "version" : "0.15"
       },
       "DBD::ClickHouse::st" : {
          "file" : "lib/DBD/ClickHouse.pm",
-         "version" : "0.14"
+         "version" : "0.15"
       }
    },
    "release_status" : "stable",
@@ -109,6 +113,6 @@
          "web" : "https://github.com/CustomVisuals/DBD-ClickHouse"
       }
    },
-   "version" : "0.14",
+   "version" : "0.15",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

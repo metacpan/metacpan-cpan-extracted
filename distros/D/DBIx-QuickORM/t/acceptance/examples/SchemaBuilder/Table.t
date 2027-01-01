@@ -78,7 +78,7 @@ use DBIx::QuickORM::Test::Examples;
             $t->table_options(
                 any_mysql  => 'ROW_FORMAT=COMPRESSED',
                 postgresql => 'WITH (fillfactor = 70)',
-            );    # nothing on SQLite and DuckDB
+            );    # nothing on the other databases
         };
 
         # primary_key
@@ -117,7 +117,7 @@ use DBIx::QuickORM::Test::Examples;
 
     my $sqlite = My::App->build_sql(dialect => 'sqlite');
     unlike($sqlite, qr/post_drafts_idx_2/, "no title index on SQLite");
-    like($sqlite, qr/CREATE TABLE "events" \("id" integer\);/, "and no table options");
+    like($sqlite, qr/CREATE TABLE `events` \(`id` integer\);/, "and no table options");
 }
 
 # spec

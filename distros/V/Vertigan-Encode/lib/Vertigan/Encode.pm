@@ -4,7 +4,7 @@ Vertigan::Encode - Encoding, decoding and escaping
 
 =head1 VERSION
 
-Version 0.0.7
+Version 0.0.8
 
 =head1 SYNOPSIS
 
@@ -81,8 +81,9 @@ character UTF-8 cannot represent.
 Reports and returns false for an unknown scheme and for malformed C<json>,
 C<yaml>, C<hex>, C<base16>, C<base32>, C<url64>, C<phc64> or C<crypt64> input, and
 for input that one of Perl's encodings can't decode, unless the
-C<error> option asks to handle it (see L</Options>). Croaks only on an
-unknown option or an C<error> that is not a scalar reference.
+C<error> option asks to handle it (see L</Options>). Croaks only on a plain
+reference as the data, an unknown option or an C<error> that is not a scalar
+reference.
 
 =item C<safe>
 
@@ -168,6 +169,12 @@ or encoded in Base64 without being encoded twice.
 
 =item *
 
+C<encode('yaml')> returns text, to be printed through a UTF-8 layer or written with
+L<Vertigan::File>. For a handle without a layer, such as FastCGI's STDOUT or a
+socket, make it bytes with C<encode('utf8')> first.
+
+=item *
+
 C<decode('utf8')> returns a string with the UTF-8 flag on as it is, so text
 decoded once is not decoded again.
 
@@ -198,7 +205,7 @@ use Exporter ();
 use Scalar::Util ();
 use Vertigan::Logging ();
 
-our $VERSION     = '0.0.7';
+our $VERSION     = '0.0.8';
 our @EXPORT      = qw(encode decode);
 our @EXPORT_OK   = qw(encode decode safe octets unicode_mode split_csv lckeys encoded decoded erase);
 our %EXPORT_TAGS = (all => [ @EXPORT_OK ], map { $_ => [ @EXPORT ] } qw(default std));
@@ -274,7 +281,7 @@ of a hash come in any order. It takes one value; more croak.
 =item B<yaml>
 
 Serialises a Perl data structure to a YAML string. Text in it comes out as UTF-8
-bytes, in L</CHARACTER MODE> too. Each further argument is another document.
+bytes, or, in L</CHARACTER MODE>, as text. Each further argument is another document.
 
   encode('yaml', { name => 'Alice', age => 30 })
   # => "---\nage: 30\nname: Alice\n"
@@ -558,11 +565,12 @@ state %enc;    # filled once, on the first call
 	},
 	yaml => sub {
 		my $with = _yaml();
-		return _serialise('yaml', sub { YAML::XS::Dump(@_) }, @_) if ($with eq 'YAML::XS');
+		my $out = _serialise('yaml', $with eq 'YAML::XS' ? sub { YAML::XS::Dump(@_) }
+		                           : $with eq 'YAML::PP' ? sub { YAML::PP->new->dump_string(@_) }
+		                           :                       sub { CPAN::Meta::YAML->new(@_)->write_string }, @_);
 		# YAML::XS gives UTF-8, and the others text
-		my $out = _serialise('yaml', $with eq 'YAML::PP' ? sub { YAML::PP->new->dump_string(@_) }
-		                                                 : sub { CPAN::Meta::YAML->new(@_)->write_string }, @_);
-		utf8::encode($out);
+		utf8::encode($out) unless ($with eq 'YAML::XS');
+		utf8::decode($out) if ($UNICODE);
 		return $out;
 	}
 ) unless %enc;
@@ -626,7 +634,9 @@ decoded as UTF-8, as by C<decode('utf8')>.
 Decodes HTML entities: named (C<&amp;>, C<&eacute;>, ...), decimal numeric
 (C<&#65;>) and hexadecimal numeric (C<&#x41;>). The names are HTML 4's, and
 C<&apos;>; any other is left as it is, and so is a number that stands for no
-character. L<HTML::Entities>, when installed, also decodes those without a semicolon.
+character. The numbers 128 to 159 give the Windows-1252 characters, as in browsers, so
+C<&#146;> is an apostrophe, C<U+2019>. L<HTML::Entities>, when installed, also
+decodes those without a semicolon.
 
   decode('html', '&lt;b&gt;')   # => '<b>'
 
@@ -849,6 +859,7 @@ if ($opt) {
 		$CAP{'err'} = $e;
 	}
 }
+_no_refs('decode', @_);
 state %enc;    # filled once, on the first call
 %enc = (
 	'nfk' => sub { { local ($@, $!); require Unicode::Normalize; } my $s = join('', @_); return Unicode::Normalize::NFKD($s); },    # a plain scalar: NFKD has a ($) prototype
@@ -941,10 +952,7 @@ else {
 				# Some encodings die, on text or on a missing byte order mark
 				local ($@, $!, $SIG{__DIE__});
 				$ok = eval {
-					$val = Encode::decode($name, $val, sub {
-						my $tmp = join '', map { chr } @_;
-						return Encode::decode('ISO-8859-1', $tmp);
-					});
+					$val = Encode::decode($name, $val, _keep_bytes());
 					1;
 				};
 			}
@@ -1059,11 +1067,8 @@ sub new {
 my ($class, $in) = @_;
 $class = ref $class || $class;    # $e->new(...)
 return bless { %{$in} }, $class if (ref $in && _is_self($in));
-my $type = ref $in;
-if ($type eq 'SCALAR') { $in = ${$in}; }
-elsif ($type && $type ne 'ARRAY' && $type ne 'HASH' && !Scalar::Util::blessed($in)) {
-	Carp::croak "new: needs a string, or a reference to a string, an array or a hash, not a $type reference";
-}
+_can_hold('new', $in);
+$in = ${$in} if (ref $in eq 'SCALAR');
 return bless { scalar => $in }, $class;
 }
 
@@ -1113,12 +1118,14 @@ hash croaks, as does an array with a plain reference in it.
 sub encoded {
 return shift->_method('encoded', @_) if (ref $_[0] && _is_self($_[0]));    # $e->encoded($type)
 my ($type, $data, @args) = @_;
+_can_hold('encoded', $data);
 return __PACKAGE__->new($data)->_result('encoded', $type, @args);
 }
 
 sub decoded {
 return shift->_method('decoded', @_) if (ref $_[0] && _is_self($_[0]));    # $e->decoded($type)
 my ($type, $data, @args) = @_;
+_can_hold('decoded', $data);
 return __PACKAGE__->new($data)->_result('decoded', $type, @args);
 }
 
@@ -1403,6 +1410,27 @@ sub _known {
 my ($name) = @_;
 local ($@, $!, $SIG{__DIE__});
 return defined Encode::find_encoding($name);
+}
+
+# What Encode is to call for bytes that an encoding doesn't have: they become the
+# characters of those numbers (ISO-8859-1). An old Encode, up to Perl 5.26, needs
+# those as UTF-8 bytes. It must never be given a string with the UTF-8 flag on: it
+# then writes past the end of its buffer. Which it is, is found by trying it.
+sub _keep_bytes {
+state $code = do {
+	my $plain = sub { return join '', map { chr } @_; };
+	my $utf8  = sub { my $s = join '', map { chr } @_; utf8::encode($s); return $s; };
+	Encode::decode('cp1252', "\x80\x81", $utf8) eq "\x{20AC}\x{81}" ? $utf8 : $plain;
+};
+return $code;
+}
+
+# Croaks if an object can't hold the value. $who is the function that was called
+sub _can_hold {
+my ($who, $in) = @_;
+my $type = ref $in;
+return if (!$type || $type =~ /\A(?:SCALAR|ARRAY|HASH)\z/ || Scalar::Util::blessed($in));
+Carp::croak "$who: needs a string, or a reference to a string, an array or a hash, not a $type reference";
 }
 
 # Croaks if a value that is to be text is a plain reference, which would come out
@@ -1790,7 +1818,11 @@ sub _unesc_html {
 my $str = shift // '';
 
 state $has_entities = do { local ($@, $!, $SIG{__DIE__}); eval { require HTML::Entities; } };
-if ($has_entities) { return HTML::Entities::decode_entities($str); }
+if ($has_entities) {
+	# It would make control characters of these (see _numeric)
+	$str =~ s/&#(?:0*(12[89]|1[345][0-9])(?![0-9])|[xX]0*([89][0-9a-fA-F])(?![0-9a-fA-F]));?/_numeric('', $1 \/\/ hex $2)/ge;
+	return HTML::Entities::decode_entities($str);
+}
 
 # Pure-Perl fallback: numeric entities and HTML 4's named entities (plus
 # &apos;), as name and code point. Single pass so &amp;lt; correctly
@@ -1851,9 +1883,16 @@ return $str;
 }
 
 # The character for a numeric entity. As HTML::Entities does, one that stands for no
-# character (0, or above U+10FFFF) is left as it is, and a surrogate is U+FFFD.
+# character (0, or above U+10FFFF) is left as it is, and a surrogate is U+FFFD. From
+# 128 to 159 it is the Windows-1252 character, as in browsers and the HTML standard:
+# old mail has &#146; for an apostrophe. That has none for five of them.
 sub _numeric {
 my ($entity, $n) = @_;
+state $windows = [
+	0x20AC, 0x81,   0x201A, 0x192,  0x201E, 0x2026, 0x2020, 0x2021, 0x2C6, 0x2030, 0x160, 0x2039, 0x152, 0x8D, 0x17D, 0x8F,
+	0x90,   0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x2DC, 0x2122, 0x161, 0x203A, 0x153, 0x9D, 0x17E, 0x178,
+];
+$n = $windows->[$n - 128] if ($n >= 128 && $n <= 159);
 return $entity if ($n < 1 || $n > 0x10FFFF);
 return ($n >= 0xD800 && $n <= 0xDFFF) ? "\x{FFFD}" : chr $n;
 }

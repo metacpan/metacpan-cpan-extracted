@@ -1,15 +1,16 @@
 #!/usr/bin/perl -w
 #
-#   @(#)$Id: InformixTechSupport,v 2013.1 2013/05/22 05:41:29 jleffler Exp $
+# vim: set ts=4 sw=4 et:
 #
-#   Tech Support Tool for Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
+# Tech Support Tool for Informix Database Driver for Perl DBI
 #
-#   Copyright 1999 Jonathan Leffler
-#   Copyright 2000 Informix Software Inc
-#   Copyright 2002 IBM
+# Copyright 1999-2013 Jonathan Leffler
+# Copyright 2000      Informix Software Inc
+# Copyright 2002      IBM
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 #
-#   You may distribute under the terms of either the GNU General Public
-#   License or the Artistic License, as specified in the Perl README file.
+# You may distribute under the terms of either the GNU General Public
+# License or the Artistic License, as specified in the Perl README file.
 
 use strict;
 use Config;
@@ -69,7 +70,7 @@ C<InformixTechSupport -w>
 =head1 DESCRIPTION
 
 The InformixTechSupport script is used for a variety of purposes
-related to technical support of Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31).
+related to technical support of Informix Database Driver for Perl DBI
 
 =head2 CHECKING SOFTWARE VERSIONS
 
@@ -122,7 +123,7 @@ with your bug report.
 
 =head2 CREATING A REPORT THAT IT WORKS
 
-Use C<InformixTechSupport -w> to create a report that Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31) works.
+Use C<InformixTechSupport -w> to create a report that Informix Database Driver for Perl DBI.
 You may need to edit the output; you may certainly add comments in the
 'Optional comments' section.
 The output is written to standard output only.
@@ -135,6 +136,6 @@ DBD::Informix).
 
 =head1 AUTHOR
 
-Jonathan Leffler <jleffler@google.com>
+Jonathan Leffler E<lt>jonathan.leffler@hcl-software.comE<gt>
 
 =cut

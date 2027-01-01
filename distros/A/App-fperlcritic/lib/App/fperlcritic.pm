@@ -1,4 +1,4 @@
-package App::fperlcritic 0.005;
+package App::fperlcritic 0.006;
 
 # ABSTRACT: Check Perl with Perl::Critic, faster, and with the same results
 
@@ -6,6 +6,8 @@ use 5.014;
 
 use strict;
 use warnings FATAL => 'all';
+
+use Time::HiRes ();
 
 use App::fperlcritic::Index  ();
 use App::fperlcritic::Runner ();
@@ -18,6 +20,17 @@ use App::fperlcritic::Runner ();
 sub install {
     App::fperlcritic::Runner->install;
     return App::fperlcritic::Index->install;
+}
+
+# The inode, the modification time and the size of a file, which change when
+# the file is written or replaced.
+# @param   path  Str  the file
+# @returns Maybe[Str]  the three, or undef when the file is not there
+# @example my $stamp = App::fperlcritic::stamp('lib/Foo.pm');
+sub stamp {
+    my ($path) = @_;
+    my @stat = Time::HiRes::stat($path) or return;
+    return join q{/}, @stat[ 1, 9, 7 ];
 }
 
 1;
@@ -34,7 +47,7 @@ App::fperlcritic - Check Perl with Perl::Critic, faster, and with the same resul
 
 =head1 VERSION
 
-version 0.005
+version 0.006
 
 =head1 SYNOPSIS
 
@@ -67,13 +80,27 @@ place of a walk of its tree.
 =item L<App::fperlcritic::Worker>
 
 The policies of one check run in parallel, in workers that take the next
-policy from one queue.
+policy from one queue.  The queue starts with the most expensive policy, by
+the costs of earlier checks that L<App::fperlcritic::Cost> keeps on disk.
 
 =item L<App::fperlcritic::Runner>
 
 The collectors of L<Perl::Critic::Distribution> run at the same time, in
 child processes, so that a refresh takes about as long as its slowest
 collector.
+
+=item L<App::fperlcritic::Server>
+
+F<fperlcritic-server> keeps Perl::Critic and the policies of each profile
+loaded, and answers each check from a child that it forked before the check
+came.  So a check pays for no new process and no load of the policies.
+
+=item L<App::fperlcritic::Command>
+
+F<fperlcritic> takes the command line of F<perlcritic> and prints its
+report.  It asks F<fperlcritic-server> through L<App::fperlcritic::Client>,
+which loads no part of Perl::Critic.  When the server cannot answer, it
+checks in its own process with the speedups above.
 
 =back
 
@@ -86,6 +113,22 @@ Turn on every speedup of the distribution, for this process.  A second call does
 Returns Bool, true.
 
     App::fperlcritic->install;
+
+=head2 stamp(path)
+
+The inode, the modification time and the size of a file, which change when the file is written or replaced.
+
+=over 4
+
+=item path
+
+Str - the file
+
+=back
+
+Returns Maybe[Str], the three, or undef when the file is not there.
+
+    my $stamp = App::fperlcritic::stamp('lib/Foo.pm');
 
 =head1 BUGS
 

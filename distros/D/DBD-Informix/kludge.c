@@ -1,14 +1,12 @@
 /*
-@(#)File:           $RCSfile: kludge.c,v $
-@(#)Version:        $Revision: 1.13 $
-@(#)Last changed:   $Date: 2018/04/29 00:40:56 $
-@(#)Purpose:        Library support for KLUDGE macro
-@(#)Author:         J Leffler
-@(#)Copyright:      (C) JLSS 1995-2018
-@(#)Product:        Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
+ * vim: set ts=4 sw=4 et:
+ *
+ * File:        kludge.c
+ * Description: Library support for KLUDGE macro
+ *
+ * Copyright 1995-2018 Jonathan Leffler
+ * Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 */
-
-/*TABSTOP=4*/
 
 #include "kludge.h"
 
@@ -18,12 +16,6 @@
 #else
 #include <string.h>
 #endif /* KLUDGE_VERBOSE */
-
-#ifndef lint
-/* Prevent over-aggressive optimizers from eliminating ID string */
-extern const char jlss_id_kludge_c[];
-const char jlss_id_kludge_c[] = "@(#)$Id: kludge.c,v 1.13 2018/04/29 00:40:56 jleffler Exp $";
-#endif /* lint */
 
 #ifndef KLUDGE_DISABLE
 /*

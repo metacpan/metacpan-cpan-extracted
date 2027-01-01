@@ -1,15 +1,16 @@
-#!/usr/bin/perl -w
+#!/usr/bin/env perl
 #
-# @(#)$Id: x15cgi_form.pl,v 100.1 2002/02/08 22:50:18 jleffler Exp $
-#
-# Slightly more sophisticated post-processing example CGI script
+# File:        x15cgi_form.pl
+# Description: Slightly more sophisticated post-processing example CGI script
 #
 # Copyright 1998 Jonathan Leffler
 # Copyright 2000 Informix Software Inc
 # Copyright 2002 IBM
+# Copyright 2026 HCL Technologies Ltd.  All rights reserved.
 
 # load standard Perl modules
 use strict;
+use warnings;
 use DBI;
 use Apache;
 use CGI::Apache;

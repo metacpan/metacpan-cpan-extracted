@@ -1,17 +1,18 @@
-#   @(#)$Id: Configure.pm,v 2018.2 2018/10/31 03:47:17 jleffler Exp $
+#!/usr/bin/env perl
 #
-#   Informix ESQL/C Support Routines for DBD::Informix
-#   (Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31))
+# vim: set ts=4 sw=4 et:
 #
-#   Copyright 1999      Jonathan Leffler
-#   Copyright 2000      Informix Software Inc
-#   Copyright 2002      IBM
-#   Copyright 2003-2018 Jonathan Leffler
+# File:        Configure.pm
+# Description: Informix ESQL/C Configuration Support Routines for DBD::Informix
 #
-#   You may distribute under the terms of either the GNU General Public
-#   License or the Artistic License, as specified in the Perl README file.
-
-#TABSTOP=4
+# Copyright 1999      Jonathan Leffler
+# Copyright 2000      Informix Software Inc
+# Copyright 2002      IBM
+# Copyright 2003-2026 Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
+#
+# You may distribute under the terms of either the GNU General Public
+# License or the Artistic License, as specified in the Perl README file.
 
 # This file defines the following subs, which are used by both
 # Makefile.PL and BugReport.
@@ -38,14 +39,12 @@
 
     # Minimum and reference versions of DBI and Perl
     $DBI_MINVERSION = "1.607";
-    $DBI_REFVERSION = "1.642";
-    $PERL_MINVERSION = "5.008001";
-    $PERL_REFVERSION = "5.026002";
+    $DBI_REFVERSION = "1.655";
+    $PERL_MINVERSION = "5.12.0";
+    $PERL_REFVERSION = "5.44.0";
 
-    $VERSION = "2018.1031";
-
-    # Fettle version for DBD::Informix development
-    $VERSION = "0.97002" if ($VERSION =~ m%[:]VERSION[:]%);
+    our $VERSION = '2026.1231';
+    $VERSION = '2020.0101' if ($VERSION =~ m%[:]VERSION[:]%);
 
     use Config;
     use DBI;
@@ -130,7 +129,7 @@
     sub get_esqlc_version
     {
         my ($esql) = @_;
-        my ($infv, $vers);
+        my ($infv);
 
         open(ESQL, "$esql -V|") || die;
         # Read all the input to avoid Broken Pipe messages, and to avoid
@@ -149,7 +148,7 @@
         chomp($infv);
         $infv =~ s/\s+$//;  # Delete trailing white space
         $infv =~ s/\s+/ /g; # Replace white space with single blanks
-        $vers = $infv;
+        my $vers = $infv;
         # JL 2002-11-06:
         # CSDK 2.70 and earlier produces:
         #     INFORMIX-ESQL Version 9.51.UC1
@@ -158,15 +157,46 @@
         # I4GL produces (note the extra spaces between Version and the number):
         #     IBM INFORMIX-4GL Version   7.31.UC3
         # (I4GL issue reported by Roderick Schertler <roderick@argon.com>
-        # on 1999-07-25).  The s/// expression below picks up the I4GL or
-        # ESQL/C version correctly from all three formats, relying on
+        # on 1999-07-25).
+        # CSDK 15.0 and later produce variants on:
+        #     IBM Informix CSDK Version 15.0, IBM Informix-ESQL Version 15.0.1.0.3
+        #     IBM Informix CSDK Version 15.0, IBM Informix-ESQL Version 15.0.1.15
+        # Recent releases of CSDK 4.50 can produce numbers with suffixes like:
+        #     IBM Informix CSDK Version 4.50, IBM Informix-ESQL Version 4.50.FC14W2
+        # The corresponding server information follows, though it isn't important here.
+        #     IBM Informix Dynamic Server Version 14.10.FC14W2DE
+        #     IBM Informix Dynamic Server Version 15.0.1.0.3DE
+        #     IBM Informix Dynamic Server Version 15.0.1.15DE
+        # The IBM can be replaced by HCL.
+        # The s/// expression below picks up the I4GL or
+        # ESQL/C version correctly from all these formats, relying on
         # case-insensitivity, the '-', and a string of alphanumerics to
         # identify the correct codewords prior to Version.  Fortunately,
         # the ESQL/C support code treats I4GL 7.31 the same as ESQL/C 9.x.
-        $vers =~ s/.*INFORMIX-\w+ Version\s+(\d+[.]\d+).*/$1/i;
+        $vers =~ s/.*, //;
+        $vers =~ s/.* INFORMIX-\w+ \s+ Version \s+ ( \d+ (?: [.] \d+){1,3} ).*/$1/ix;
+        #print "DEBUG: infv = $infv\n";
+        #print "DEBUG: vers = $vers\n";
         die "Unexpected message from esql script -- $infv\n"
-            unless ($vers =~ /^\d+[.]\d+$/);
-        $vers =~ s/^([0-9])\./$1/;
+            unless ($vers =~ /^ \d+ (?: [.] \d+ ){1,3} $/x);
+        # 2-part versions for pre-15; 4-part versions for 15+.
+        if ($vers =~ /^ \d+ [.] \d+ $/x)
+        {
+            $vers =~ s/^(\d+)\./$1/;
+        }
+        elsif ($vers =~ m/^ ( \d+ ) [.] ( \d+ ) [.] ( \d+ ) [.] ( \d+ ) $/x)
+        {
+            my($major, $minor, $mod, $fix) = ($1, $2, $3, $4);
+            die "Version major component $major out of range 12..99 ($infv)" unless $major >= 12 && $major <= 99;
+            die "Version minor component $minor out of range 0..99 ($infv)" unless $minor >= 0 && $minor <= 99;
+            die "Version mod component $mod out of range 0..99 ($infv)" unless $mod >= 0 && $mod <= 99;
+            die "Version fix component $fix out of range 0..99 ($infv)" unless $fix >= 0 && $fix <= 99;
+            $vers = (($major * 100 + $minor) * 100 + $mod) * 100 + $fix;
+        }
+        else
+        {
+            die "Unexpected 3-part version number '$vers'?";
+        }
 
         return $infv, $vers;
     }
@@ -264,7 +294,7 @@ use DBD::Informix::Configure;
 
 =head1 DESCRIPTION
 
-This module is used by Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31) in the build and bug reporting code.
+This module is used by DBD::Informix in the build and bug reporting code.
 You will seldom if ever have cause to use this module directly.
 
 =head2 Using find_informixdir_and_esql

@@ -2,6 +2,8 @@ package WWW::MailboxOrg::API::Utils;
 
 # ABSTRACT: Utility API (parse_headers, parse_date, generate_message_id)
 
+our $VERSION = '0.101';
+
 use Moo;
 with 'WWW::MailboxOrg::Role::API';
 use Params::ValidationCompiler qw( validation_for );
@@ -57,7 +59,7 @@ WWW::MailboxOrg::API::Utils - Utility API (parse_headers, parse_date, generate_m
 
 =head1 VERSION
 
-version 0.100
+version 0.101
 
 =head2 parse_headers
 
@@ -84,7 +86,7 @@ Generate a message ID. Optional: C<account>.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-www-mailboxorg/issues>.
 
 =head2 IRC

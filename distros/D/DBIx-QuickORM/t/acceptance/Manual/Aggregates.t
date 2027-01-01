@@ -31,8 +31,6 @@ do_for_pg {
     is($mine,  2, "and the where applies");
 
     # GROUPING
-    use DBIx::QuickORM::Value qw/sql/;
-
     my @per_user = $orm->handle('posts')->group_by('user_id')->fields({
         user_id => 'user_id',
         posts   => [count => '*'],
@@ -69,6 +67,8 @@ do_for_pg {
     is(scalar(@per_status),                     4,                                                                          "group_by takes several fields");
 
     # HAVING
+    use DBIx::QuickORM::Value qw/sql/;
+
     my @busy = $orm->handle('posts')->where({views => {'>' => 0}})    # filters rows, before grouping
         ->group_by('user_id')->fields({
         user_id => 'user_id',
@@ -79,11 +79,14 @@ do_for_pg {
     my @later = $orm->handle('posts')->group_by('user_id')->having({user_id => {'>' => 1}})    # filter on a grouped field
         ->all;
 
-    my @two = $orm->handle('posts')->group_by('user_id')->having(sql('COUNT(*) > ?', 1))       # your own SQL, with binds
+    # your own SQL, with a bound value: the users whose posts are all published
+    my @done = $orm->handle('posts')
+        ->group_by('user_id')
+        ->having(sql('MIN(status) = ?', 'published'))
         ->all;
 
     is([map { $_->field('user_id') } @busy],                     [$ann_id],           "having names a computed column");
-    is([map { $_->field('user_id') } @two],                      [$ann_id],           "sql() with binds");
+    is([sort { $a <=> $b } map { $_->field('user_id') } @done],  [$id{Bob}, $id{Cy}], "sql() with a bound value");
     is([sort { $a <=> $b } map { $_->field('user_id') } @later], [$id{Bob}, $id{Cy}], "having names a grouped field");
 
     # FIELD SPECS
@@ -93,8 +96,8 @@ do_for_pg {
             posts   => [count => '*'],                  # COUNT(*)
             titles  => sql('COUNT(DISTINCT title)'),    # any SQL, with no type or foreign key
             chars   => \'SUM(LENGTH(title))',           # short for sql(...)
-            top     => [max => 'views'],                # min and max keep the field's type and key
-            views   => [sum => 'views'],                # other functions keep neither
+            top     => [max => 'views'],                # min() and max() keep the field's type and foreign key
+            views   => [sum => 'views'],                # other functions keep no type and no foreign key
 
             # declare a foreign key on a computed field
             latest => {
@@ -118,7 +121,7 @@ do_for_pg {
             total  => [count => '*'],
         })->only;
 
-        my $year = $signups->field('newest')->datetime_ref->year;    # MAX kept created's type
+        my $year = $signups->field('newest')->datetime_ref->year;    # a DateTime, since max() keeps the type of the field
         my $text = $signups->raw_field('newest');                    # the value as fetched
 
         my $span = $orm->handle('users')->fields({
@@ -154,7 +157,7 @@ do_for_pg {
             joined => [any_value => 'created'],
         })->order_by('name')->all;
 
-        my $year = $by_name[0]->field('joined')->datetime_ref->year;    # a DateTime, since any_value keeps created's type
+        my $year = $by_name[0]->field('joined')->datetime_ref->year;    # a DateTime, since any_value() keeps the type of the field
 
         is($year, 2024, "any_value keeps the type once listed in like_aggregates");
     }
@@ -174,9 +177,9 @@ do_for_pg {
         is($by_author[0]->field('newest')->datetime_ref->year, 2024,       "and types are kept over a join");
     }
 
-    # HASHREFS
+    # HASHREFS AND YOUR OWN CLASS
     {
-        my @data = $orm->handle('posts')->group_by('user_id')->data_only->all;
+        my @data = $orm->handle('posts')->group_by('user_id')->data_only->all;    # {user_id => 1}, ...
 
         is(scalar(@data), 3,                                  "data_only gives one hashref per group");
         is($data[0],      hash { field user_id => D(); end }, "of the grouped field");

@@ -1,4 +1,18 @@
 Revision history for Vertigan-Encode
 
+0.0.8  2026-12-31
+    - decode('html') and decode('xml') give the Windows-1252 characters for
+      the numbers 128 to 159, as browsers do, so &#146; is an apostrophe and
+      not a control character.
+    - decode with a character set such as cp1252 no longer corrupts memory on
+      Perl 5.16 to 5.26 when the data has bytes the character set doesn't
+      define. A mail sender could use this to crash a program.
+    - decode croaks on a plain reference as the data, as encode does.
+    - encode('yaml') returns text in character mode, not UTF-8 bytes, so that
+      printing it under "use Vertigan qw(:way)" doesn't encode it twice. For a
+      handle without a UTF-8 layer, encode it with encode('utf8') first.
+    - encoded and decoded name themselves, not new, in the message for a
+      reference they can't take.
+
 0.0.7  2026-12-30
     - First CPAN release.

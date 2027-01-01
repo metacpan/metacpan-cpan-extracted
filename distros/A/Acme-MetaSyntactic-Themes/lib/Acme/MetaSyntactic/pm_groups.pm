@@ -2,7 +2,7 @@ package Acme::MetaSyntactic::pm_groups;
 use strict;
 use Acme::MetaSyntactic::List;
 our @ISA = qw( Acme::MetaSyntactic::List );
-our $VERSION = '1.032';
+our $VERSION = '1.033';
 __PACKAGE__->init();
 
 our %Remote = (
@@ -35,6 +35,12 @@ Philippe Bruhat (BooK)
 =head1 CHANGES
 
 =over 4
+
+=item *
+
+2026-12-31 - v1.033
+
+Updated from the source web site in Acme-MetaSyntactic-Themes version 1.058.
 
 =item *
 
@@ -342,6 +348,8 @@ Birmingham_pm
 Boston_pm
 Dahut_pm
 DC_pm
+Erlangen_pm
+Frankfurt_pm
 Houston_pm
 Kichij_ji_pm
 London_pm

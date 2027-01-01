@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::BulkInsert;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 =pod
 
@@ -15,8 +15,8 @@ DBIx::QuickORM::Manual::BulkInsert - Inserting many rows at once, by example.
 =head1 DESCRIPTION
 
 C<insert_many()> inserts many rows in as few statements as the database
-allows, all or nothing. C<insert_many_fk()> does the same for rows linked to
-one row (L<DBIx::QuickORM::Manual::ForeignKeys/"INSERTING LINKED ROWS">).
+allows, all or nothing. C<insert_many_fk()> inserts many rows that all point at
+the same row (L<DBIx::QuickORM::Manual::ForeignKeys/"INSERTING LINKED ROWS">).
 C<upsert_many()> writes many rows by a unique key
 (L<DBIx::QuickORM::Manual::Upsert/"UPSERTING MANY ROWS">).
 
@@ -27,17 +27,11 @@ documentation uses.
 
 =for highlighter language=perl
 
-    my $users = $orm->insert_many(users => [{name => 'Ann'}, {name => 'Bob'}]);    # an arrayref of rows
-    my $id    = $users->[0]->field('id');
+    # in void context the rows go in, and nothing is read back
+    $orm->insert_many(users => [{name => 'Ann'}, {name => 'Bob'}]);
 
     # the same, on a table handle
-    my $more = $orm->handle('users')->insert_many([{name => 'Cy'}, {name => 'Di'}]);
-
-    # hashrefs instead of row objects
-    my $data = $orm->insert_many(users => [{name => 'Gus'}], data => 1);
-
-    # in void context it only inserts, and reads back and returns nothing
-    $orm->insert_many(users => [{name => 'Hal'}, {name => 'Ida'}]);
+    $orm->handle('users')->insert_many([{name => 'Cy'}, {name => 'Di'}]);
 
     # how many rows went in
     my $count = $orm->insert_many(
@@ -45,13 +39,39 @@ documentation uses.
         count => 1,
     );    # 2
 
+These calls work on every database. The next two return the new rows, whose
+keys the database generates. They need a database with C<RETURNING>, such as
+PostgreSQL, SQLite, or MariaDB
+(L<DBIx::QuickORM::Manual::ReadBack/READING THE ROW BACK>):
+
+    # an arrayref of row objects
+    my $users = $orm->insert_many(
+        users     => [{name => 'Gus'}, {name => 'Hal'}],
+        read_back => 'full',
+    );
+    my $id = $users->[0]->field('id');
+
+    # hashrefs instead of row objects
+    my $data = $orm->insert_many(
+        users     => [{name => 'Ida'}],
+        data      => 1,
+        read_back => 'full',
+    );
+
+If you leave out C<< read_back => 'full' >>, these two calls work but warn,
+because they would croak on a database without C<RETURNING>. If you use only
+databases with C<RETURNING>, set C<read_back> to C<'full'> for the whole ORM
+(L<DBIx::QuickORM::Manual::ReadBack/WRITES THAT NEED RETURNING>). On the other
+databases, give every row its primary key
+(L</GETTING ROWS BACK ON A DATABASE WITHOUT RETURNING>).
+
 B<NOTES:>
 
 =over 4
 
 =item 1.
 
-By default C<insert_many()> returns an arrayref of rows, in list context too. It returns undef for each row when no field can be read back, as when a SQLite trigger numbers the only field of a keyless table.
+The last statement of a C<txn()> block is not in void context, because C<txn()> returns its value. If that statement is an C<insert_many()>, pass C<< count => 1 >>, or end the block with C<1;>.
 
 =item 2.
 
@@ -63,15 +83,15 @@ Each value is deflated by its field's type. If you leave out a key whose type ge
 
 =item 4.
 
-The new rows hold the table's default fields plus the fields written. Databases without C<RETURNING> need every key (L</GETTING ROWS BACK ON A DATABASE WITHOUT RETURNING>).
+The new rows hold the table's default fields plus the fields written. With C<< count => 1 >>, and in void context, no row goes into the row cache.
 
 =item 5.
 
-With C<< count => 1 >>, and in void context, the rows are not read back, so none are cached. Both work on every database.
+C<insert_many()> returns an arrayref in list context too.
 
 =item 6.
 
-A call that returns rows whose keys the database generates, like the first one above, works only on a database with C<RETURNING>. By default it warns on every call, so you can find code that would fail elsewhere. If you use only databases with C<RETURNING>, set C<read_back> to C<'full'> to allow it (L<DBIx::QuickORM::Manual::ReadBack/WRITES THAT NEED RETURNING>).
+If a trigger skips a row, or writes it to another table, the returned list can leave the row out. On a PostgreSQL table that a trigger partitions, the list is empty although all rows are stored (L<DBIx::QuickORM::Manual::ReadBack/INSERTS THAT REPORT NO ROW>).
 
 =back
 
@@ -117,7 +137,7 @@ Inside your transaction, C<insert_many()> takes a savepoint, so a failure undoes
 
 =item 5.
 
-DuckDB has no savepoints, so a failure inside your transaction is not undone there. Roll the transaction back.
+DuckDB and Exasol have no savepoints, so a failure inside your transaction is not undone there. Roll the transaction back.
 
 =back
 
@@ -133,8 +153,8 @@ DuckDB has no savepoints, so a failure inside your transaction is not undone the
                 users     => [{name => 'Lu'}, {name => 'Mo'}],
                 savepoint => 0,
             );
+            1;    # otherwise the second insert_many() returns its rows
         });
-        1;
     };
 
 With C<< savepoint => 0 >>, C<insert_many()> sends the statements inside your
@@ -167,9 +187,9 @@ Outside a transaction, C<< savepoint => 0 >> has no effect.
 
     my $name = $rows->[0]->field('name');    # already fetched, so no query is sent
 
-MySQL, Percona, Oracle, Exasol, and SQL Server tables with triggers cannot
-return inserted rows. There the ORM reads the rows back by their keys, in the
-insert's own transaction.
+MySQL, Oracle, Exasol, and SQL Server tables with triggers cannot return
+inserted rows. There the ORM reads the rows back by their keys, in the insert's
+own transaction.
 
 B<NOTES:>
 

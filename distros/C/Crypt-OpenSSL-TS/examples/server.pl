@@ -106,7 +106,7 @@ if ($@) {
 } elsif ($reply) {
 	$status = reply_status($reply);
 	logger (($status->{status_code} eq TS_STATUS_REJECTION) ? 
-		"rejected: " . join(', ', @{$status->{status_desc}}) . ".\n" :
+		"rejected: " . join(', ', @{$status->{status_descr}}) . ".\n" :
 		"granted\n"
 	);
 } else {
@@ -120,22 +120,22 @@ unless ($reply) {
 	$asn1->prepare(q{
 		TimeStampResp ::= SEQUENCE {
 			status SEQUENCE {
-				status INTEGER,
-				statusString SEQUENCE OF UTF8String OPTIONAL,
-				failureInfo BIT STRING OPTIONAL
+				status_code INTEGER,
+				status_descr SEQUENCE OF UTF8String OPTIONAL,
+				failure_info BIT STRING OPTIONAL
 			}
 		}
-	}) || die "ASN.1 schema error";
+	}) || die "ASN.1 schema error\n";
 	$data = {
 		status => {
-			status			=> TS_STATUS_REJECTION,
-			statusString	=> [ "something bad happened, call marines" ],
-			failureInfo		=> pack('B*', '0' x 25 . '1'),
+			status_code		=> TS_STATUS_REJECTION,
+			status_descr	=> [ "something bad happened, call marines" ],
+			failure_info	=> pack('B*', '0' x 25 . '1'),
 		},
 	};
-	$reply = $asn1->encode($data) || die "DER encoding failed";
+	$reply = $asn1->encode($data) || die "DER encoding failed\n";
 	logger "rejected (mocked): " . 
-		join(', ', @{$data->{status}->{statusString}}) . "\n";
+		join(', ', @{$data->{status}->{status_descr}}) . "\n";
 }
 
 print $cgi->header(

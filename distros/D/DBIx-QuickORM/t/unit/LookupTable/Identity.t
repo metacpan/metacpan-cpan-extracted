@@ -9,7 +9,14 @@ use DBIx::QuickORM::Map;
 use DBIx::QuickORM::RowState;
 use DBIx::QuickORM::Test::LookupConformance;
 
-my $MAP = DBIx::QuickORM::Map->new(tables => {users => {pk => ['id']}, pairs => {pk => ['a', 'b']}, nopk => {pk => undef}});
+my $MAP = DBIx::QuickORM::Map->new(
+    tables => {
+        users => {pk => ['id']},
+        pairs => {pk => ['a', 'b']},
+        nopk  => {pk => undef},
+        codes => {pk => ['id'], pk_types => ['My::Key::Type'], fields => {id => {type => 'text'}}},
+    },
+);
 
 sub rs { DBIx::QuickORM::RowState->new(@_) }
 
@@ -155,6 +162,9 @@ subtest ingest_many => sub {
         [users => {id => 2,   name => ''}],               # but not the empty string
         [pairs => {a  => 'x', b    => 'y', v => 1}],      # compound key: through _key
         [pairs => {a  => 'x', b    => 'y', v => 1}],
+        [codes => {id => 'A', name => 'a'}],              # typed key: through its type
+        [codes => {id => 'A', name => 'a'}],
+        [codes => {id => 'a', name => 'a'}],              # the same key in another form: replaces
     );
 
     my $run = sub {
@@ -173,10 +183,10 @@ subtest ingest_many => sub {
 
     my ($one,  $one_got,  $one_status)  = $run->(0);
     my ($many, $many_got, $many_status) = $run->(1);
-    is($many_status, $one_status,                                                 "Each read's hash ends canon or replaced as with ingest");
-    is($many_got,    $one_got,                                                    "Each row is kept or matched as ingest decides");
-    is($many->stack, $one->stack,                                                 "and the entries end the same");
-    is($one_got,     [qw/read entry entry read read read entry read read entry/], "with the expected choices");
+    is($many_status, $one_status,                                                                 "Each read's hash ends canon or replaced as with ingest");
+    is($many_got,    $one_got,                                                                    "Each row is kept or matched as ingest decides");
+    is($many->stack, $one->stack,                                                                 "and the entries end the same");
+    is($one_got,     [qw/read entry entry read read read entry read read entry read entry read/], "with the expected choices");
 
     my $lt   = lookup(retain => 1);
     my $rows = [{id => 5, name => 'a'}, {id => 5, name => 'a', age => 1}, {id => 6, name => 'c'}, {id => 5, name => 'z'}];
@@ -217,9 +227,10 @@ subtest ingest_many => sub {
     ref_is($again->ingest_many(users => [$second])->[0], $second, "A collected weak entry is replaced by the next read of its key");
 
     my $map   = DBIx::QuickORM::Map->new(tables => {tags => {pk => ['name'], pk_types => ['My::Key::Type'], fields => {name => {type => 'text'}}}});
-    my $typed = DBIx::QuickORM::LookupTable::Identity->new(db_map => $map, connection => bless({}, 'Some::Connection'), retain => 1, row_states => rs());
+    my $typed = DBIx::QuickORM::LookupTable::Identity->new(db_map => $map, connection => $STUB, retain => 1, row_states => rs());
     my $tag   = $typed->ingest_many(tags => [{name => 'Perl'}])->[0];
-    is([keys %{$typed->stack->[0]->{tags}}], ['perl'], "A typed key goes through its type, as ingest does");
+    is([keys %{$typed->stack->[0]->{tags}}], ['perl'],                                     "A typed key goes through its type, as ingest does");
+    is($My::Key::Type::CALLS[-1],            ['Perl', $map->field(tags => 'name'), $STUB], "with the field record and the connection");
     ref_is($typed->ingest_many(tags => [{name => 'Perl', n => 1}])->[0], $tag, "and a later read of it matches the entry");
 
     {
@@ -407,6 +418,13 @@ subtest clear => sub {
     $lt->clear(users => {id => 2});
     is($lt->lookup(users => {id => 2}), undef, "Clear one row by hash");
     ok($lt->lookup(users => {id => 3}), "Other rows stay");
+    is([keys %{$lt->stack->[0]->{users}}], [3], "and nothing stays of the cleared ones");
+
+    $lt->clear("temp_$_") for 1 .. 3;
+    $lt->begin_root;
+    $lt->clear('temp_4');
+    $lt->commit_level;
+    is($lt->{cleared}, [{}], "The names of cleared tables do not stay, so many temporary tables do not take memory");
 
     $lt->clear('users');
     is($lt->lookup(users => {id => 3}), undef, "Clear one table");
@@ -493,7 +511,7 @@ subtest verified_reuse => sub {
     is($pre, {id => 1, name => 'a', age => 5}, "adding the new fields in place");
     ok($lt->is_canon(users => $pre), "The pre-transaction row is canon inside it");
     ref_is($lt->stack->[1]->{users}->{1}, $pre, "and moves it into the transaction's level");
-    ok(!exists $lt->stack->[0]->{users}->{1}, "out of the outside level");
+    ok(!$lt->stack->[0]->{users}->{1}, "out of the outside level");
 
     my $got = {id => 2, name => 'b'};
     ref_is($lt->ingest(users => $got), $got, "Reading different data stores a new hash");
@@ -505,9 +523,9 @@ subtest verified_reuse => sub {
 
     $lt->begin_root;
     $lt->ingest(users => {id => 1, name => 'a', age => 5});
-    ok(!exists $lt->stack->[0]->{users}->{1}, "A reused hash moves into the transaction's level");
+    ok(!$lt->stack->[0]->{users}->{1}, "A reused hash moves into the transaction's level");
     $lt->rollback_level;
-    ok(!exists $lt->stack->[0]->{users}->{1}, "so a rollback leaves no level holding it, and the next read builds a new hash");
+    ok(!$lt->stack->[0]->{users}->{1}, "so a rollback leaves no level holding it, and the next read builds a new hash");
 
     my $deep = $lt->store(users => {id => 3, name => 'c'});
     $lt->begin_root;
@@ -515,6 +533,21 @@ subtest verified_reuse => sub {
     ref_is($lt->ingest(users => {id => 3, name => 'c'}), $deep, "Reading inside a savepoint compares against the outside level");
     $lt->rollback_level;
     $lt->rollback_level;
+};
+
+subtest read_in_an_inner_savepoint => sub {
+    my $lt = lookup();
+    $lt->begin_root;
+    my $old = $lt->store(users => {id => 1, name => 'old'});
+    $lt->push_level;
+    my $new = $lt->store(users => {id => 1, name => 'new'});
+    $lt->push_level;
+    ref_is($lt->ingest(users => {id => 1, name => 'new'}), $new, "An inner savepoint reads the hash its parent stored");
+    $lt->rollback_level;
+    is($lt->lookup(users => {id => 1}), undef, "Once it rolls back, no level finds the row");
+    ok(!$lt->is_canon(users => $old), "so the hash from before the write stays hidden");
+    $lt->rollback_level;
+    ref_is($lt->lookup(users => {id => 1}), $old, "until the write rolls back too");
 };
 
 subtest forget_in_savepoint => sub {
@@ -675,7 +708,7 @@ subtest canon_status => sub {
 
     my $wide = $lt->lookup(users => {id => 1});
     $lt->ingest(users => {id => 1});
-    is($lt->canon_status(users => $wide), {cause => 'replaced'}, "So does an ingest of fewer fields, with no caller when the slot is empty");
+    is($lt->canon_status(users => $wide), {cause => 'replaced', by => ['main', __FILE__, __LINE__ - 1, 'DBIx::QuickORM::LookupTable::Identity::ingest']}, "So does an ingest of fewer fields, with the call itself when the slot is empty");
 
     my $held = $lt->lookup(users => {id => 1});
     { local $lt->debug->{caller} = $one; $lt->store(users => {id => 1, name => 'c'}) }
@@ -693,7 +726,7 @@ subtest canon_status => sub {
     is($lt->canon_status(users => {id => 3}), {cause => 'not_cached', last_clear => $one}, "Data never cached gives the same, which it cannot tell apart");
     is(lookup()->canon_status(users => {id => 3}), {cause => 'not_cached'}, "With no clear there is no last_clear");
     $lt->clear('users');
-    is($lt->canon_status(users => $row), {cause => 'not_cached'}, "A table clear with no caller is the last clear for its table, hiding the earlier clear of everything");
+    is($lt->canon_status(users => $row), {cause => 'not_cached', last_clear => ['main', __FILE__, __LINE__ - 1, 'DBIx::QuickORM::LookupTable::Identity::clear']}, "A table clear is the last clear for its table, hiding the earlier clear of everything");
 
     my $cause = $lt->store(users => {id => 8});
     { local $lt->debug->{caller} = $two; $lt->forget(users => {id => 8}) }
@@ -836,6 +869,29 @@ subtest update_entry => sub {
 };
 
 lookup_conformance('DBIx::QuickORM::LookupTable::Identity');
+
+subtest freed_rows_leave_no_keys => sub {
+    my $entries = sub { scalar keys %{$_[0]->stack->[0]->{users}} };
+    my %store   = (
+        store       => sub { my $lt = shift; $lt->store(users => {id => $_}) for @_ },
+        ingest_many => sub {
+            my $lt = shift;
+            $lt->ingest_many(users => [map { {id => $_} } @_]);
+        },
+        transaction => sub { my $lt = shift; $lt->begin_root; $lt->store(users => {id => $_}) for @_; $lt->commit_level },
+    );
+    for my $how (sort keys %store) {
+        my $lt   = lookup();
+        my @held = map { $lt->store(users => {id => $_, name => 'held'}) } 1 .. 10;
+        $store{$how}->($lt, map { $_ * 100 + 1 .. $_ * 100 + 100 } $_ * 10 .. $_ * 10 + 9) for 1 .. 5;
+        ok($entries->($lt) <= 2000, "$how: the keys of 5000 freed rows do not pile up") or diag($entries->($lt));
+        ref_is($lt->lookup(users => {id => $_->{id}}), $_, "$how: held row $_->{id} is still cached") for @held;
+    }
+
+    my $lt = lookup(retain => 1);
+    $lt->store(users => {id => $_}) for 1 .. 3000;
+    is($entries->($lt), 3000, "With retain, every row stays");
+};
 
 subtest unknown_outcome_blocks_stored => sub {
     my $lt = lookup();

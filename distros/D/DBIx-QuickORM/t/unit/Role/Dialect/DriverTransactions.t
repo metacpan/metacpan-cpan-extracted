@@ -37,7 +37,7 @@ subtest driver => sub {
     my $d    = My::Driver->new;
     my $conn = DBIx::QuickORM::Test::StubConn->new;
 
-    $d->begin_root($conn, 'SERIALIZABLE');
+    $d->begin_root($conn);
     $d->commit_root($conn);
     $d->begin_root($conn);
     $d->rollback_root($conn);
@@ -68,8 +68,8 @@ subtest session_level => sub {
     my $txn  = sub {
         my ($level) = @_;
         @{$conn->log} = ();
-        $d->_enter_session_level($conn, $level);
-        $d->_leave_session_level($conn);
+        $d->begin_root($conn, $level);
+        $d->commit_root($conn);
         return [map { m/^((?:set|reset) [A-Z ]+?) \(/ ? $1 : () } @{$conn->log}];
     };
 
@@ -84,11 +84,12 @@ subtest session_level => sub {
 
     $conn->fail->{'reset SERIALIZABLE'} = 1;
     is($txn->('READ COMMITTED'), ['set READ COMMITTED', 'reset SERIALIZABLE'], "A failed reset");
+    is($txn->(undef),            ['reset SERIALIZABLE'],                       "leaves the level unknown, so the end of the next transaction tries again");
     delete $conn->fail->{'reset SERIALIZABLE'};
-    is($txn->('SERIALIZABLE'), ['set SERIALIZABLE'], "leaves the level unknown, so the next transaction sets it");
+    is($txn->('SERIALIZABLE'), ['set SERIALIZABLE'], "and a transaction at the baseline sets it");
 
     $conn->fail->{'set READ COMMITTED'} = 1;
-    ok(dies { $d->_enter_session_level($conn, 'READ COMMITTED') }, "A failed set dies");
+    ok(dies { $d->begin_root($conn, 'READ COMMITTED') }, "A failed set dies");
     delete $conn->fail->{'set READ COMMITTED'};
     is($txn->('SERIALIZABLE'), ['set SERIALIZABLE'], "and leaves the level unknown too");
 

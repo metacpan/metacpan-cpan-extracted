@@ -1,11 +1,11 @@
 #!/usr/bin/perl
 #
-# @(#)$Id: t33holdcurs.t,v 2014.1 2014/04/21 06:38:37 jleffler Exp $
-#
-# Copyright 1996-99,2004 Jonathan Leffler
-# Copyright 1999         Bill Rothanburg
-# Copyright 2002-03      IBM
-# Copyright 2004-14      Jonathan Leffler
+# File:        t33holdcurs.t
+# Description: Copyright 1996-2004 Jonathan Leffler
+# Copyright 1999      Bill Rothanburg
+# Copyright 2002-2003 IBM
+# Copyright 2004-2014 Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 #
 # Tests hold cursors in transactions
 

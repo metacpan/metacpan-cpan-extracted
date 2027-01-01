@@ -16,7 +16,10 @@ our @EXPORT = qw/test_addrvis test_addrvis_result parse_addrvis_result
                  get_addrvis_HEX_FIRST
                  get_addrvis_NDIG_USES_HEX
                  get_addrvis_USING_THREADS_SHARED
+
+                 getPkgVar verifConfig setPkgVar callPkgNew
                 /;
+our @EXPORT_OK = qw/$pkgname/;
 
 BEGIN{
   # Directly re-export the DDI functions so if they are constants
@@ -34,6 +37,7 @@ sub get_addrvis_dec_abbrs()   { $Data::Dumper::Interp::addrvis_dec_abbrs // oops
 #sub get_addrvis_HEX_FIRST()   { Data::Dumper::Interp::_ADDRVIS_HEX_FIRST() // oops}
 #sub get_addrvis_NDIG_USES_HEX()   { Data::Dumper::Interp::_ADDRVIS_NDIG_USES_HEX() // oops}
 
+our $pkgname = "Data::Dumper::Interp";
 
 sub parse_addrvis_result($) {
   my $input = shift;
@@ -96,6 +100,35 @@ sub test_addrvis($$$;$) {
   my ($arg, $exp_ndigits, $exp_value, $exp_shared_id) = @_;
   my $got = Data::Dumper::Interp::addrvis($arg);
   test_addrvis_result($got, $exp_ndigits, $exp_value, $exp_shared_id)
+}
+
+
+sub getPkgVar($) {
+  my ($varname) = @_;
+  no strict 'refs'; my $r = eval "\$${pkgname}::$varname"; die $@ if $@;
+  $r
+}
+sub verifConfig($;$) {
+  my ($varname, $exp_val) = @_;
+  # Check that the global Config variable and default object setting agree;
+  # If an expected value was given, check that it is the value.
+  my $r_var = getPkgVar($varname);
+  my $r_obj = visnew->$varname();
+  croak "\$${pkgname}::$varname=",u($r_var)," but visnew->$varname() returned ", u($r_obj)
+    unless u($r_var) eq u($r_obj);
+  if (@_ > 1) {
+    croak "\$${pkgname}::$varname=",u($r_var)," but ",u($exp_val)," was expected"
+      unless u($r_var) eq u($exp_val);
+  }
+  $r_var
+}
+sub setPkgVar($$) {
+  my ($varname, $value) = @_;
+  no strict 'refs'; eval "\$${pkgname}::$varname = \$value"; die $@ if $@;
+}
+sub callPkgNew(@) {
+  no strict 'refs'; my $r; eval "\$r = ${pkgname}->new(\@_)"; die $@ if $@;
+  $r
 }
 
 1;

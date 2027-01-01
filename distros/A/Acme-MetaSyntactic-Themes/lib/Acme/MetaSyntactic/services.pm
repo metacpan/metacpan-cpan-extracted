@@ -2,7 +2,7 @@ package Acme::MetaSyntactic::services;
 use strict;
 use Acme::MetaSyntactic::List;
 our @ISA = qw( Acme::MetaSyntactic::List );
-our $VERSION = '1.009';
+our $VERSION = '1.010';
 __PACKAGE__->init();
 
 our %Remote = (
@@ -55,6 +55,12 @@ Philippe "BooK" Bruhat.
 =head1 CHANGES
 
 =over 4
+
+=item *
+
+2026-12-31 - v1.010
+
+Updated from the source web site in Acme-MetaSyntactic-Themes version 1.058.
 
 =item *
 
@@ -610,6 +616,7 @@ aurora_cmgr
 aurp
 auth
 authentx
+authoritygate
 autobuild
 autocueds
 autocuelog
@@ -2987,6 +2994,7 @@ kademlia
 kadmin
 kali
 kana
+kaostransport
 kar2ouche
 ka_sddp
 kastenchasepad
@@ -3285,6 +3293,7 @@ mbap_s
 mbg_ctrl
 mbl_battd
 mbus
+m_bus_oms
 mc2studios
 mc3ss
 mcagent
@@ -4084,6 +4093,7 @@ oidsr
 oirtgsvc
 oktaauthenticat
 olhost
+ollama
 olsr
 olsv
 omabcastltkm
@@ -4375,6 +4385,7 @@ periscope
 permabit_cs
 perrla
 persona
+personal_agent
 personal_link
 personalos_001
 personnel
@@ -5739,6 +5750,7 @@ t5_straton
 tabula
 tacacs
 tacacs_ds
+tacacss
 tacnews
 tacticalauth
 taep_as_svc
@@ -6028,10 +6040,12 @@ ucs_isc
 u_dbap
 udpradio
 udp_sr_port
+udpstp
 udrawgraph
 udrive
 udt_os
 uec
+uet
 ufastro_instr
 ufmp
 ufsd
@@ -6387,6 +6401,7 @@ winshadow
 winshadow_hd
 wip_port
 wired
+witsnet
 wizard
 wkars
 wkstn_mon
@@ -6470,6 +6485,7 @@ x9_icue
 xaapi
 xact_backup
 xadmin
+xahaud
 xandros_cms
 xap_ha
 xaudio

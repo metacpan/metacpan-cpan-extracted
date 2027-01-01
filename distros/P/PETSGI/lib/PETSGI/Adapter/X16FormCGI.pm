@@ -4,6 +4,8 @@ use warnings;
 use CGI::Tiny;
 use Dispatch::Fu;
 use PETSGI::Target::X16;
+use PETSGI::HTTPRange qw(byte_range);
+use PETSGI::Materializer::File;
 # Opt-in adapter for form-capable applications. The existing GET-only
 # X16CGI adapter and its response contract remain unchanged.
 sub run {
@@ -29,7 +31,7 @@ sub run {
         elsif ($mode eq 'bad') {($status,$body)=(400,"INVALID PAGE\n")}
         else {
             my $desc;
-            if ($mode eq 'get') {$desc=$opt{get}->($page)}
+            if ($mode eq 'get') {$desc=$opt{get}->($page) unless $opt{meatloaf} && $ENV{PETSGI_IEC_CACHE}}
             else {
                 my $len=$c->content_length//0;
                 if ($len !~ /\A[0-9]+\z/ || $len<1 || $len>254 || ($c->content_type//'') !~ /\Aapplication\/x-www-form-urlencoded(?:\s*;.*)?\z/i) {
@@ -47,16 +49,28 @@ sub run {
                 }
             }
             if ($status==200) {
+                if ($mode eq 'get' && $opt{meatloaf} && $ENV{PETSGI_IEC_CACHE}) {
+                    my $cache=PETSGI::Materializer::File->new(root=>$ENV{PETSGI_IEC_CACHE},ttl=>30,max_entries=>1024);
+                    $body=$cache->get_or_create(key=>join("\0",'x16-form',$ENV{SCRIPT_NAME}//'',
+                        $ENV{REMOTE_ADDR}//'', $page,$unit),refresh=>($method eq 'GET' && !length($ENV{HTTP_RANGE}//'')),
+                        create=>sub {$opt{render}->($opt{get}->($page),$unit)});
+                } else {
                 $body=$opt{meatloaf} ? $opt{render}->($desc,$unit) : $opt{render}->($desc);
+                }
                 PETSGI::Target::X16::validate_prg($body,'basic',$opt{meatloaf}?5:4);
             }
         }
+        my %range_headers;
+        if ($opt{meatloaf} && $status==200 && $method =~ /\A(?:GET|HEAD)\z/) {
+            ($status,$body)=byte_range($method,$ENV{HTTP_RANGE},$ENV{HTTP_IF_RANGE},$body,\%range_headers);
+        }
         $c->set_response_status($status);
+        $c->add_response_header($_=>$range_headers{$_}) for sort keys %range_headers;
         $c->add_response_header('Cache-Control'=>'no-store');
         $c->add_response_header(Allow=>'GET, HEAD, POST') if $status==405;
-        $c->set_response_type($status==200?'application/octet-stream':'text/plain');
+        $c->set_response_type(($status==200 || $status==206)?'application/octet-stream':'text/plain');
         $c->add_response_header('Content-Disposition'=>'attachment; filename="screen.prg"') if $opt{meatloaf} && $status==200;
-        $c->add_response_header('Content-Length'=>length($body)) if $method eq 'HEAD';
+        $c->add_response_header('Content-Length'=>length($body)) if $method eq 'HEAD' && !$range_headers{'Content-Length'};
         $c->render(data=>$body);
     };
 }

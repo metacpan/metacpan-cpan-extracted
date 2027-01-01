@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::CustomDialect;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 1;
 
@@ -19,9 +19,29 @@ DBIx::QuickORM::Manual::CustomDialect - How to write a dialect of your own
 =head1 DESCRIPTION
 
 A dialect tells the ORM what one database can do and how to write SQL for it.
-This page shows how to change a shipped dialect, how to write one for another
-database, and which methods each needs. L<DBIx::QuickORM::Dialect> documents
-every method.
+Use the first of these that fits:
+
+=over 4
+
+=item 1.
+
+To change how the ORM works with a supported database, subclass the dialect of that database (L</CHANGING A SHIPPED DIALECT>).
+
+=item 2.
+
+For another database, use L<DBIx::QuickORM::Dialect::Generic> and set its options. You do not write a dialect (L<DBIx::QuickORM::Manual::Dialects/OTHER DATABASES>).
+
+=item 3.
+
+If the options are not enough, subclass L<DBIx::QuickORM::Dialect::Generic> (L</STARTING FROM THE GENERIC DIALECT>).
+
+=item 4.
+
+If the L<DBI> driver cannot list the tables and columns, or the ORM must create tables on that database, subclass L<DBIx::QuickORM::Dialect> (L</STARTING FROM THE BASE CLASS>).
+
+=back
+
+L<DBIx::QuickORM::Dialect> documents every method.
 
 =head1 CHANGING A SHIPPED DIALECT
 
@@ -77,11 +97,36 @@ You must provide the new dialect to the ORM constructor
 (L<DBIx::QuickORM/CONSTRUCTION>). Otherwise the original SQLite dialect is used,
 because the ORM chooses a dialect from the DBD driver of the connection.
 
-=head1 A DIALECT FOR ANOTHER DATABASE
+=head1 STARTING FROM THE GENERIC DIALECT
 
-Start from L<DBIx::QuickORM::Dialect>. This is a complete dialect that can read
-and write rows. It runs on SQLite, which stands in for a database that the ORM
-does not know:
+If the database's L<DBI> driver supports C<table_info()> and C<column_info()>,
+the generic dialect reads the schema through the driver, so you do not write the
+queries in L</METHODS YOU MUST DEFINE>. Subclass it, and override only what your
+database does differently:
+
+    package My::Dialect::DB2;
+    use parent 'DBIx::QuickORM::Dialect::Generic';
+
+    sub savepoint_sql { "SAVEPOINT $_[1] ON ROLLBACK RETAIN CURSORS" }
+
+    1;
+
+You can still pass its options when you use the subclass:
+
+    my $db2 = My::Dialect::DB2->new(
+        schema     => 'APP',
+        limit      => 'fetch',
+        savepoints => 1,
+    );
+
+    my $savepoint = $db2->savepoint_sql('one');    # 'SAVEPOINT one ON ROLLBACK RETAIN CURSORS'
+
+=head1 STARTING FROM THE BASE CLASS
+
+If the generic dialect does not fit, subclass L<DBIx::QuickORM::Dialect> and
+write the queries that read the tables yourself. This is a complete dialect that
+can read and write rows. It runs on SQLite, which stands in for a database that
+the ORM does not know:
 
     package My::Dialect::Tiny;
     use parent 'DBIx::QuickORM::Dialect';
@@ -148,31 +193,6 @@ Example of using it:
 With a real C<DBD::Tiny>, the C<drivers> argument makes the ORM choose this
 dialect for its handles.
 
-=head1 STARTING FROM THE GENERIC DIALECT
-
-If the database's L<DBI> driver supports C<table_info()> and C<column_info()>,
-subclass L<DBIx::QuickORM::Dialect::Generic> instead of the base class. Its
-C<scan()> reads the schema through the driver, so you do not write the queries
-in L</METHODS YOU MUST DEFINE>. Override only what your database does
-differently:
-
-    package My::Dialect::DB2;
-    use parent 'DBIx::QuickORM::Dialect::Generic';
-
-    sub savepoint_sql { "SAVEPOINT $_[1] ON ROLLBACK RETAIN CURSORS" }
-
-    1;
-
-You can still pass its options when you use the subclass:
-
-    my $db2 = My::Dialect::DB2->new(
-        schema     => 'APP',
-        limit      => 'fetch',
-        savepoints => 1,
-    );
-
-    my $savepoint = $db2->savepoint_sql('one');    # 'SAVEPOINT one ON ROLLBACK RETAIN CURSORS'
-
 =head1 METHODS YOU MUST DEFINE
 
 The version of each of these in the base class croaks or returns undef:
@@ -181,7 +201,7 @@ The version of each of these in the base class croaks or returns undef:
 
 =item * C<init_session()> - Sets up a new session, such as its time zone.
 
-=item * C<namespace()> - The current schema or database. The ORM does not connect without one.
+=item * C<namespace()> or C<namespace_sql()> - The current schema or database, or the SQL expression that gives it. The ORM does not connect without one.
 
 =item * C<datetime_format()> - The classes that read and write dates and times.
 
@@ -199,19 +219,31 @@ The base class has a default for each of these. Check that it suits your databas
 
 =item * Version - C<read_server_version()> runs C<SELECT version()>. Override it if the result does not start with the version number.
 
+=item * Scan cache - C<scan_key_columns()> returns an empty list. Name the settings that change which tables a session sees, such as a search path.
+
 =item * Quoting - C<quote_char()> returns a double quote.
+
+=item * C<HAVING> - C<having_number_sql()> returns the SQL of an aggregate as it is. Override it if your database does not compare a number with a bound value as numbers.
 
 =item * Row limits - C<limit_sql()> writes C<LIMIT> and C<OFFSET>.
 
 =item * Bulk inserts - C<bind_limit()> returns 999.
 
-=item * Transactions - C<begin_sql()> writes C<BEGIN>. C<supports_savepoints()> returns true, and C<supports_isolation()> returns false.
+=item * Transactions - C<begin_sql()> writes C<BEGIN>. C<supports_savepoints()> returns true, and C<supports_isolation()> returns false. If your database has isolation levels, see also C<isolation_levels()> and C<restates_isolation()>.
+
+=item * Locks - C<lock_select_sql()> adds no lock. PostgreSQL, MySQL, MariaDB, and Oracle add C<FOR UPDATE>, and SQL Server adds a table hint.
+
+=item * Upserts - C<supports_upsert()> returns false, so C<upsert()> reads the row first, then updates or inserts it. Return true if one statement can do both. C<upsert_sql()> adds C<ON CONFLICT ... DO UPDATE> to the C<INSERT>. Override it if your database has another clause. If it needs another statement, such as C<MERGE>, override C<upsert_write_sql()> and C<upsert_value_sql()>.
 
 =item * Generated keys - C<last_insert_id()> asks the driver.
 
-=item * Errors - C<error_kind()> reads the SQLSTATE, and C<native_error_kinds()> maps the database's own codes.
+=item * Temporary tables - C<temp_refused()> returns undef, which allows temporary tables and views. C<temp_ddl_transactional()> returns true, which means that a rollback undoes creating or dropping a temporary table.
 
-=item * Text - C<text_from_db()> and C<text_to_db()> are for a driver that exchanges bytes instead of characters.
+=item * Prepared statements - C<reruns_failed_statements()> returns true. Override it if the driver cannot run a prepared statement again after it failed. C<keeps_handles()> returns true. Override it if an open statement handle blocks other connections. C<rereads_types()> returns true. Override it if a prepared statement keeps the old type of a column whose type changed. C<commits_at_finish()> returns false. Override it if a write with C<RETURNING> is committed only at C<finish()>.
+
+=item * Errors - C<error_kind()> reads the SQLSTATE, and C<native_error_kinds()> maps the database's own codes. C<error_is_bytes()> returns false. Override it if the driver returns error texts as UTF-8 bytes.
+
+=item * Text - C<text_to_db()> prepares text for a driver that sends a string's internal bytes, and C<text_from_db()> is for a driver that returns bytes instead of characters.
 
 =back
 
@@ -226,7 +258,7 @@ Two roles hold behavior shared by several databases:
 
 =over 4
 
-=item * L<DBIx::QuickORM::Role::Dialect::Returning> - For a database with C<RETURNING> after the write.
+=item * L<DBIx::QuickORM::Role::Dialect::Returning> - For a database with C<RETURNING> after the write. If the database takes the clause in another place or form, override C<returning_write_sql()>.
 
 =item * L<DBIx::QuickORM::Role::Dialect::DriverTransactions> - For a database with no C<BEGIN> statement that works while the handle commits each statement. Transactions open and end through the driver instead.
 

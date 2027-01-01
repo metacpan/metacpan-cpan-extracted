@@ -4,6 +4,9 @@ use strict;
 use Data::Dumper;
 use Test::More;
 use File::Basename; # fileparse
+use File::Temp qw(tempdir);
+use File::Spec;
+use Cwd qw(getcwd);
 
 use Env qw($TEST_VERBOSE);
 
@@ -95,6 +98,72 @@ diag Dumper $module if $TEST_VERBOSE;
     ok($module->version('0.01'), 'Testing the version accessor');
 
     is($module->version, '0.01', 'Testing the version');
+}
+
+{
+    my $module = Module::Info::File->new_from_file('t/lib/Zero.pm');
+    is($module->version, '0', 'Testing a version of zero read from a file');
+}
+
+{
+    my $module = Module::Info::File->new_from_data(version => 0);
+    is($module->version, '0', 'Testing a version of zero given as data');
+}
+
+{
+    my $module = Module::Info::File->new_from_file('t/lib/Baz.pm');
+    ok($module->version(0), 'Testing the version accessor with zero');
+    is($module->version, '0', 'Testing the version set to zero');
+}
+
+# A file of the same name in the current directory must not be read
+{
+    my $cwd = getcwd();
+    my $dir = tempdir( CLEANUP => 1 );
+
+    open my $fh, '>', File::Spec->catfile($dir, 'Baz.pm') or die $!;
+    print {$fh} qq{package Baz;\n\n\$VERSION = '9.99';\n\n1;\n};
+    close $fh or die $!;
+
+    my $absolute = File::Spec->rel2abs('t/lib/Baz.pm');
+    my $module = Module::Info::File->new_from_file('t/lib/Baz.pm');
+
+    chdir $dir or die $!;
+
+    is($module->version, undef, 'Testing the version after changing directory');
+    is(Module::Info::File->new_from_file($absolute)->version, undef,
+        'Testing the version of a file outside the current directory');
+    is($module->file, 'Baz.pm', 'Testing that the file is still the basename');
+
+    chdir $cwd or die $!;
+}
+
+# Module::Info opens the file with two arguments, where the name can select a mode
+SKIP: {
+    skip 'needs a POSIX shell', 2 if $^O eq 'MSWin32';
+
+    my $dir    = tempdir( CLEANUP => 1 );
+    my $marker = File::Spec->catfile($dir, 'executed');
+    my $script = File::Spec->catfile($dir, 'Evil.pm');
+    my $victim = File::Spec->catfile($dir, 'victim');
+
+    my %files = (
+        $script       => qq{#!/bin/sh\ntouch "$marker"\n},
+        "$script|"    => qq{package Evil;\n\n1;\n},
+        $victim       => qq{precious\n},
+    );
+    while ( my ($file, $content) = each %files ) {
+        open my $fh, '>', $file or die $!;
+        print {$fh} $content;
+        close $fh or die $!;
+    }
+    chmod 0755, $script or die $!;
+
+    Module::Info::File->new_from_file("$script|");
+    ok(!-e $marker, 'Testing that a file name is not run as a command');
+
+    Module::Info::File->new_from_data( file => ">$victim" );
+    ok(-s $victim, 'Testing that a file name does not truncate a file');
 }
 
 done_testing();

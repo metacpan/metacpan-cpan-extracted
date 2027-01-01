@@ -1,0 +1,761 @@
+Vertigan-String 0.0.7
+
+INSTALLATION
+
+  cpanm Vertigan::String
+
+or, from this directory:
+
+  perl Makefile.PL
+  make
+  make test
+  make install
+
+NAME
+    Vertigan::String - A general-purpose string library
+
+VERSION
+    Version 0.0.7
+
+SYNOPSIS
+      use Vertigan::String;
+
+      # Encoding and decoding
+      my $pct  = encode('http',   'hello world');       # 'hello%20world'
+      my $html = encode('html',   '<b>');               # '&lt;b&gt;'
+      my $json = encode('json',   { name => 'Alice' }); # '{"name":"Alice"}'
+      my $b64  = encode('base64', $binary_data);
+      my $str  = decode('http',   $pct);                # 'hello world'
+
+      # Digests
+      my $hex  = digest('sha256_hex', 'some data');
+
+      # String utilities
+      my $ord  = ordinal(22);                           # "22nd"
+      my $pad  = zeropad(7, 3);                         # "007"
+      my $sing = get_single('leaves');                  # "leaf"
+      my @cols = split_csv(q{a,"b,c",d});               # ('a', 'b,c', 'd')
+      my $tok  = randchars(32);                         # 32-char random token
+      my $title = tc('convert to title-case')           # Convert to Title-Case
+
+      # Unicode / taint helpers
+      flagutf8(\$str);
+      untaint(\$val);
+
+DESCRIPTION
+    This used to be the soviet union of generic string handling tool boxes
+    but has now been split into Vertigan::Encode, Vertigan::Date,
+    Vertigan::SVG and Vertigan::HTML. It does have a few aces left up its
+    sleeve like "interpolate" - an interpolation function with infinitie
+    recursion or "tally", a measuring function capable of talking in
+    "scores" and "braces".
+
+    Grammar nerds will appreciate constructing professional title case using
+    "tc" or converting any plural noun into it's singular form with
+    "get_single".
+
+    The module requires Perl 5.16 or later and loads optional dependencies
+    (such as JSON and MIME::Base64) on demand, so only the modules actually
+    used by a given programme need to be installed.
+
+EXPORTS
+  Default exports
+    The following are imported automatically on "use Vertigan::String":
+
+      encode  decode  digest  safe
+
+  Optional exports
+    Request individually or via a tag:
+
+      use Vertigan::String qw(get_single split_csv zeropad ordinal flagutf8
+                              untaint lckeys keycut randchars erase html2txt
+                              interpolate dive tc ct_eq unicode_mode octets
+                              num2word tally tally_of get_date qr_svg encoded
+                              decoded);
+
+  Export tags
+      use Vertigan::String qw(:io);        # encode decode digest safe
+      use Vertigan::String qw(:utils);     # every optional function
+      use Vertigan::String qw(:util);      # alias for :utils
+      use Vertigan::String qw(:utf);       # flagutf8 encode decode unicode_mode octets
+      use Vertigan::String qw(:all);       # everything
+      use Vertigan::String qw(:default);   # same as the plain use default
+      use Vertigan::String qw(:std);       # same as :default
+      use Vertigan::String qw(:fatal);     # :default, with failures made fatal
+
+  The :fatal tag
+    ":fatal" may be added to any import list. In the importing package,
+    "encode", "decode", "encoded", "decoded", "digest", "randchars",
+    "num2word", "tally", "tally_of", "get_date" and "qr_svg" are replaced by
+    versions that croak at the caller's line, with the reason, whenever the
+    call reports an error; the error is not also logged. Only the names
+    imported are covered, so "qw(encode decode :fatal)" covers just those
+    two, and ":fatal" alone covers the defaults. Warnings stay warnings, the
+    other functions are unchanged, and calls by full name, such as
+    Vertigan::String::decode(...), are not covered.
+
+      use Vertigan::String qw(:default randchars :fatal);
+      my $key = decode('base32', $text);   # croaks if $text is not base32
+
+ERRORS
+    A problem is reported in one of three ways, all through
+    Vertigan::Logging, and the library never changes how that logging is set
+    up.
+
+    Misuse croaks
+        A call the programmer got wrong, such as an unknown "digest" method,
+        a wrong reference type, or a pattern that does not compile, croaks
+        at the caller's line with a message beginning with the function
+        name. These are mistakes in the code; fix the code rather than
+        testing for them.
+
+    Bad data is reported and returns false
+        Data that comes from outside and cannot be handled, such as input to
+        "decode" that is malformed, is reported once at the error level and
+        the call returns false with a bare "return": "undef" in scalar
+        context and an empty list in list context. Both are false, including
+        in "if (my @r = decode(...))". Read the reason with "last_error",
+        which Vertigan::Logging exports on request. Messages begin with the
+        function name, hold no secrets, and show outside text only cleaned
+        (control characters become "?") and cut to 40 characters; the
+        decoders for json, yaml and the like give a position, never the
+        input.
+
+    A caveat warns
+        A call that still works, but not as asked, reports a warning and
+        carries on.
+
+    A failed call yields no value, so inside a list or hash constructor it
+    shifts what follows. Assign it to a scalar first: "my $v = decode(...)".
+
+    Each function's failures, in full:
+
+    "encode", "decode", "encoded", "decoded", "safe", "erase", "split_csv",
+    "lckeys"
+        As "ERRORS" in Vertigan::Encode says.
+
+    "digest"
+        Croaks on an unknown method and on a plain hash or code reference as
+        input. Reports and returns false for an HMAC without a key.
+
+    "num2word", "tally", "tally_of"
+        Report and return undef for infinity and NaN. "tally" and "tally_of"
+        croak on an unknown mode.
+
+    "get_date", "qr_svg"
+        As Vertigan::Date and Vertigan::SVG say. "get_date" also croaks if
+        Vertigan::Date hasn't been loaded.
+
+    "randchars"
+        Croaks on a range that matches nothing or does not compile. Warns,
+        and carries on, when no secure random source exists (it uses "rand")
+        or the length is defined but not a positive whole number (it uses
+        8). Reports and returns false if the random source cannot be read,
+        and if there is no secure source and "fallback" is 0. Croaks on a
+        range with bytes, an unknown option, or an "encode" without bytes or
+        with a scheme it doesn't take.
+
+    "interpolate", "keycut", "flagutf8"
+        Croak on a pattern that does not compile, a bad first argument,
+        pattern or "dive" option, or an unsupported reference type, as each
+        entry says.
+
+    "html2txt"
+        As "html2txt" in Vertigan::HTML says.
+
+    "untaint", "zeropad", "ordinal", "get_single", "dive", "ct_eq"
+        Have no failure cases.
+
+CHARACTER MODE
+      use Vertigan qw(:Way);              # turns it on, for the whole program
+      Vertigan::String::unicode_mode(1);  # the same, by hand
+
+    A switch for the whole program, off unless something turns it on, that
+    makes text inside the program characters, with each library decoding it
+    where it comes in and encoding it where it goes out. See "CHARACTER
+    MODE" in Vertigan::Encode for what it changes. In this module it affects
+    "digest" (the message and key), and the functions that come from
+    Vertigan::Encode.
+
+FUNCTIONS
+  encode, decode, safe, octets, unicode_mode
+      my $pct  = encode('http', $text);             # see Vertigan::Encode
+      my $data = decode('json', $body, { error => \my $why });
+      my $log  = safe('log', $input);
+      my $raw  = octets($string);
+      my $was  = unicode_mode(1);
+
+    These, "erase", "split_csv" and "lckeys" pass the call on to the
+    function of the same name in Vertigan::Encode, which is loaded on the
+    first call to any of them: "encode" in Vertigan::Encode, "decode" in
+    Vertigan::Encode, "safe" in Vertigan::Encode, "octets" in
+    Vertigan::Encode and "unicode_mode" in Vertigan::Encode have the
+    details.
+
+    NB: A program that calls "chroot" or gives up its privileges after it
+    starts, or forks many workers, should load the module first, with "use
+    Vertigan::Encode ();": it may not be readable later, and workers then
+    share one copy.
+
+  encoded, decoded
+      my $html = encoded('html', $string);
+      my $b64  = encoded('base64', \@parts, '');   # the parts joined, then encoded
+      my $json = encoded('json', \%hash);
+      my $line = encoded('csv', \@fields);
+      my $data = decoded('json', \@chunks, { error => \my $why });
+
+    As "encode" and "decode", for one value that may also be given by
+    reference: "encoded, decoded" in Vertigan::Encode, to which the call is
+    passed on. To apply several encodings one after another, see "new" in
+    Vertigan::Encode.
+
+  untaint
+      untaint(\$scalar);
+
+    Removes the Perl taint flag from the referenced scalar by performing a
+    "/(.*)/s" match and reassigning the captured result, the standard idiom
+    for satisfying the taint checker. Modifies the scalar in place.
+
+    This function performs no validation. Ensure the value is safe before
+    calling it. This function is a no-op when Perl is not in taint mode
+    ("-T").
+
+   Arguments
+    "\$scalar"
+        A reference to the scalar to untaint. Modified in place.
+
+   Examples
+      die "bad input" unless $val =~ /^\d+$/;
+      untaint(\$val);
+
+      untaint(\$_) for @values;           # untaint all array elements
+      untaint(\$_) for values %params;    # untaint all hash values
+
+  flagutf8
+      flagutf8(\$scalar);
+      flagutf8(\@array);
+      flagutf8(\%hash);
+      flagutf8(\$s, \@arr, \%hash);
+
+    Sets the UTF-8 flag on strings in the referenced data structure(s)
+    without re-encoding the underlying bytes. Useful when Perl has
+    incorrectly treated valid UTF-8 bytes as Latin-1, which is common after
+    reading from databases or network streams that do not declare their
+    encoding.
+
+    Accepts scalar, array, and hash references. Nested structures are
+    traversed recursively. Under taint mode, affected scalars are untainted
+    before the flag is set. Croaks if passed any other reference type.
+
+    Only call this function when you are certain the bytes are already valid
+    UTF-8. Calling it on non-UTF-8 data will corrupt strings silently.
+    Prefer "Encode::decode('UTF-8', $str)" where possible, as it validates
+    the bytes.
+
+   Examples
+      my $str = "caf\xC3\xA9";
+      flagutf8(\$str);              # $str is now "caf\x{e9}"
+
+      my @words = ("caf\xC3\xA9", "na\xC3\xAFve");
+      flagutf8(\@words);            # ("caf\x{e9}", "na\x{ef}ve")
+
+      my %rec = (name => "Jos\xC3\xA9");
+      flagutf8(\%rec);              # (name => "Jos\x{e9}")
+
+      flagutf8(\$str, \@words, \%rec);   # multiple refs in one call
+      flagutf8(\%deep_hash);              # nested structures handled recursively
+
+  digest
+      my $hex = digest($algorithm, $input);
+      my $hex = digest($input);                       # defaults to sha256_hex
+      my $mac = digest($hmac_algorithm, $message, $key);  # keyed MAC
+
+    Computes a cryptographic digest of $input, or a keyed message
+    authentication code (HMAC) when an *_hmac algorithm is given. If
+    $algorithm is omitted, "sha256_hex" is used. An *unrecognised* algorithm
+    name is only treated as input when it is the sole argument (the
+    digest($input) convenience form); supplying an unknown method name
+    followed by further arguments croaks rather than hashing anything. A
+    plain (unblessed) hash or code reference as input croaks too.
+
+   Algorithms
+    Combine an algorithm name with an optional output suffix:
+
+      md5     md5_hex     md5_base64
+      sha1    sha1_hex    sha1_base64
+      sha256  sha256_hex  sha256_base64
+      sha384  sha384_hex  sha384_base64
+      sha512  sha512_hex  sha512_base64
+
+    Output suffixes:
+
+    (no suffix)
+        Raw binary bytes. Contains non-printable characters.
+
+    "_hex"
+        Lowercase hexadecimal string. Most common for storage and display.
+
+    "_base64"
+        Base64-encoded string. Compact; suitable for HTTP headers or cache
+        keys.
+
+   Keyed MACs (HMAC)
+    For message authentication (proving a message was produced by a holder
+    of a shared secret, and detecting tampering) use an HMAC algorithm.
+    These take the message followed by the key as the last argument:
+
+      my $mac = digest($hmac_algorithm, $message, $key);
+
+    Available HMAC algorithms (each with the same "_hex" / "_base64" output
+    suffixes as above):
+
+      sha1_hmac    sha1_hmac_hex    sha1_hmac_base64
+      sha256_hmac  sha256_hmac_hex  sha256_hmac_base64
+      sha384_hmac  sha384_hmac_hex  sha384_hmac_base64
+      sha512_hmac  sha512_hmac_hex  sha512_hmac_base64
+
+    The key is always the final argument; a missing or undefined key reports
+    an error and returns false rather than computing an HMAC with an empty
+    key. Everything between the algorithm name and the key is treated as the
+    message, using the same input forms (plain scalars, scalar ref, array
+    ref) as plain digests. An HMAC is not the same as "digest('sha256', $key
+    . $message)": the HMAC construction is resistant to length-extension
+    attacks and is the correct primitive for signing cookies, verifying
+    webhooks, JWT "HS256", TOTP, and similar.
+
+   Input forms
+    Plain scalar or list of scalars
+        Concatenated before hashing. For HMAC, the final argument is the key
+        and the rest form the message.
+
+    Scalar reference "\$str"
+        Hashed without copying; useful for large strings.
+
+    Array reference "\@parts"
+        Elements concatenated before hashing.
+
+   Examples
+      digest('sha256_hex', 'Hello, World!')   # explicit algorithm
+      digest('Hello, World!')                 # default sha256_hex
+      digest('md5_hex', $data)
+      digest('sha256_hex', \$big_string)      # no copy
+      digest('sha256_hex', \@parts)           # array ref
+      digest('md5_hex', $uid, $session)       # multiple args concatenated
+
+      digest('sha256_hmac', $payload, $key)         # raw HMAC-SHA256 bytes
+      digest('sha256_hmac_hex', $payload, $key)     # hex HMAC, e.g. cookie sig
+      digest('sha1_hmac', $counter, $secret)        # raw HMAC-SHA1, e.g. TOTP
+      digest('sha512_hmac_base64', \@parts, $key)   # message from array ref
+
+      digest('sha384_hex', $der_cert)               # SHA-384, e.g. to pin a certificate
+
+   Notes
+    Digest::MD5 and Digest::SHA are loaded on demand. MD5 and SHA-1 are for
+    checksums and cache keys; use "sha256", "sha384" or "sha512" for
+    security- sensitive purposes. For HMAC, "sha256_hmac" or stronger is
+    recommended; "sha1_hmac" is provided chiefly for protocols that mandate
+    it (e.g. RFC 6238 TOTP).
+
+    A digest is of bytes. A message or key holding a character above 0xFF,
+    such as decoded text or a literal under "use utf8", is hashed as its
+    UTF-8 encoding, and so, in "CHARACTER MODE", is any string with Perl's
+    UTF-8 flag on; a scalar reference passed in is not changed. Any other
+    string is hashed as it stands, so without the mode "\x{e9}" is the
+    single byte 0xE9, not its UTF-8 encoding. Encode text first
+    ("encode('utf8', $text)") when the same text must always give the same
+    digest, whatever characters it holds.
+
+  ct_eq
+      if (ct_eq($given, $expected)) { ... }   # 1 if the same, 0 if not
+
+    Compares two strings in constant time: returns 1 if they are identical
+    and 0 if not. The time taken depends only on their lengths, never on
+    where they first differ, so comparing a submitted MAC, token or code
+    with the right one tells an attacker nothing about how much of it was
+    right. Strings of different lengths return 0 at once, and so does undef,
+    which equals nothing, not even undef. Characters are compared, so decode
+    both strings the same way first.
+
+  qr_svg
+      my $svg = qr_svg($uri, { level => 'H', module => 8, margin => 2 });
+
+    A QR code as an SVG image: "qr_svg" in Vertigan::SVG, which has the
+    details. Vertigan::SVG is loaded on the first call.
+
+  get_date
+      use Vertigan::Date;                       # at startup
+      my $ymd = get_date('ymd');
+
+    Dates are in Vertigan::Date, which exports "get_date" by default; see
+    "get_date" in Vertigan::Date. The one here only passes the call on, for
+    code that imports it from this module by name, and croaks unless
+    Vertigan::Date has been loaded. It isn't loaded for you, because it has
+    to be loaded at startup, before any thread is made, for "strptime" to be
+    safe in a threaded Perl.
+
+  zeropad
+      my $str = zeropad($value, $length);
+      my $str = zeropad($value, $length, $pad_char);
+
+    Left-pads $value with $pad_char (default '0') until its length reaches
+    $length (default 2). Returns $value unchanged if it is already at or
+    beyond $length, so a $length of 0 never pads. A multi-character
+    $pad_char is repeated and cut to fit exactly. Works on any string, not
+    just numbers.
+
+   Examples
+      zeropad(7)           # "07"
+      zeropad(7,  3)       # "007"
+      zeropad(7,  3, ' ')  # "  7"
+      zeropad(42, 3)       # "042"
+      zeropad(100, 3)      # "100"  (already length 3)
+      zeropad('ab', 5)     # "000ab"
+      zeropad(7,  4, 'ab') # "aba7"
+
+  ordinal
+      my $str = ordinal($n);
+
+    Returns $n as an ordinal string. Handles the irregular 11th/12th/13th
+    correctly. Returns "0th" for zero or undef.
+
+   Examples
+      ordinal(1)    # "1st"
+      ordinal(2)    # "2nd"
+      ordinal(3)    # "3rd"
+      ordinal(4)    # "4th"
+      ordinal(11)   # "11th"
+      ordinal(12)   # "12th"
+      ordinal(21)   # "21st"
+      ordinal(22)   # "22nd"
+      ordinal(101)  # "101st"
+
+   num2word
+      my $words = num2word(42);                # "forty-two"
+      my $words = num2word(1234567);           # "one million two hundred thirty-four thousand five hundred sixty-seven"
+      my $words = num2word(-19);               # "negative nineteen"
+      my $words = num2word(0);                 # "zero"
+
+    Converts an integer into its English cardinal word representation, using
+    American-style short scales up to quintillions without inserting "and"
+    before tens or ones. Compound numbers between 21 and 99 are hyphenated,
+    undefined or zero inputs return "zero", and negative values are prefixed
+    with "negative". Infinity and NaN report an error and return undef.
+
+    NB: Input values are truncated with int(), so fractional parts are
+    silently discarded. Values exceeding native 64-bit integer limits (above
+    ~9.22 quintillion) may lose precision or format in scientific notation
+    rather than converting cleanly.
+
+   tally
+      my $str = tally(25);                     # "a score, two brace, and one"
+      my $str = tally(11084, 'eclectic');      # "a myriad, seven gross, three score, a dozen, and two brace"
+      my $str = tally(1729, 'duodecimal');     # "a great gross and one"
+      my $str = tally(87, 'vigesimal');        # "four score and seven"
+      my $str = tally(135, 'bakers');          # "a long hundred, a baker's dozen, and two"
+      say tally($n), ' eggs';                  # "no eggs" when $n is below 1
+
+    Decomposes an integer into a natural-language counting phrase using
+    traditional or mixed-radix grouping units, joined with commas and a
+    final "and". Any number below 1 (zero, a fraction, a negative number)
+    and undef return "no". Infinity and NaN report an error and return
+    undef. The optional second argument selects the unit table
+    (case-insensitive, defaulting to "eclectic"): "eclectic" (myriad, great
+    gross, gross, score, dozen, brace), "duodecimal" (great gross, gross,
+    dozen), "vigesimal" (twenty-score, score), or "bakers" (great gross,
+    long hundred, baker's dozen).
+
+    Unit counts of 1 are rendered as "a", counts from 2 to 99 are spelled
+    out as English words via "num2word", and counts of 100 or more remain as
+    digits. An unknown mode argument croaks.
+
+    NB: Input values are truncated with int(), so fractional parts are
+    silently discarded. Because "tally" relies on Perl's standard integer
+    representation, values exceeding native 64-bit integer limits may lose
+    precision or format in scientific notation rather than decomposing
+    cleanly.
+
+   tally_of
+      my $str = tally_of(20);                       # "a score of"
+      my $str = tally_of(25);                       # "a score, two brace, and one"
+      my $str = tally_of(24, 'duodecimal');         # "two dozen"
+      my $str = tally_of(20, undef, 'times');       # "a score of times"
+      my $str = tally_of(12, undef, 'times');       # "a dozen times"
+      my $str = tally_of(25, undef, 'times');       # "a score, two brace, and one times"
+      my $str = tally_of(1, undef, 'times');        # "one time"
+      my $str = tally_of(0, undef, 'times');        # "no times"
+      say 'Downloaded ', tally_of($n), ' times.';   # correct unless $n is 1
+
+    "tally" for use in front of a noun: takes the same number and mode, and
+    returns the same words with "of" added where English needs it. Give the
+    plural noun as a third argument and it is added too, made singular by
+    "get_single" when the number is 1; for a noun of several words, that is
+    its last word.
+
+    The last part of the tally decides. A number takes no "of" (a score and
+    five times), nor does "dozen" (three dozen times). A single unit of any
+    other kind does (a score of times, a myriad of times, a baker's dozen of
+    eggs), and so do several "gross", "great gross", "long hundred" or
+    "brace" (two gross of eggs), but not several of the rest (four score
+    times). Anything that "tally" croaks on or reports, it does too.
+
+  get_single
+      my $singular = get_single($word);
+
+    Converts an English plural noun to its singular form using a
+    comprehensive rule-based approach. Handles irregular forms ("feet",
+    "geese", "mice"), classical Latin and Greek plurals ("alumni", "cacti",
+    "phenomena"), "-ves" plurals ("leaves" to "leaf"), "-men" words, and the
+    common suffix rules for "-ies", "-oes", "-ses", "-xes", and "-es".
+
+    A curated exceptions list prevents words that look like plurals ("news",
+    "mathematics", proper nouns) from being incorrectly singularised. Words
+    with no distinct plural form ("deer", "fish", "sheep", "series") are
+    returned unchanged. The function is case-sensitive and handles single
+    words only.
+
+   Examples
+      get_single('cats')        # "cat"
+      get_single('fries')       # "fry"
+      get_single('leaves')      # "leaf"
+      get_single('knives')      # "knife"
+      get_single('boxes')       # "box"
+      get_single('sandwiches')  # "sandwich"
+      get_single('potatoes')    # "potato"
+      get_single('people')      # "person"
+      get_single('children')    # "child"
+      get_single('cacti')       # "cactus"
+      get_single('alumni')      # "alumnus"
+      get_single('phenomena')   # "phenomenon"
+      get_single('criteria')    # "criterion"
+      get_single('sheep')       # "sheep"    (unchanged)
+      get_single('news')        # "news"     (exception, not a plural)
+
+  randchars
+      my $str = randchars();
+      my $str = randchars($length);
+      my $str = randchars($length, $range);
+      my $raw = randchars($length, { bytes => 1 });   # bytes, not characters
+      my $tok = randchars(32, { bytes => 1, encode => 'url64' });   # as text
+      my $key = randchars(32, { bytes => 1, fallback => 0 });       # never from rand
+
+    Generates a random string of $length characters (default 8) drawn from
+    the pool defined by $range (default "a-zA-Z0-9\-\_"). A $length that is
+    missing, zero, or not a positive whole number also gives 8 characters,
+    so a bad length can never produce an empty string; a defined length that
+    is not a positive whole number also warns (an undefined one does not). A
+    $range that matches no ASCII character, or does not compile, croaks.
+
+    $range is interpreted as a POSIX character-class expression (as written
+    inside "[...]" in a regex): ranges, negations, and literal characters
+    can be combined freely. Only ASCII (chr(0)-chr(127)) is considered.
+
+    Randomness comes from "/dev/urandom", or from Crypt::URandom where that
+    is missing (for example on Windows), and every character in the pool is
+    equally likely. With neither source available it warns and falls back to
+    Perl's "rand", which is not suitable for secrets; with "fallback => 0"
+    it reports an error and returns false instead (see "Fallback"). If the
+    source cannot be read, it reports an error and returns false.
+
+   Examples
+      randchars()                       # "aB3_kZ9q" (8 chars, default range)
+      randchars(32)                     # 32 chars from the default range
+      randchars(16, 'a-z0-9')           # lowercase alphanumeric
+      randchars(6,  '0-9')              # 6-digit PIN
+      randchars(8,  '0-9A-F')           # uppercase hex
+      randchars(20, 'a-zA-Z0-9!@#$%')   # mixed with symbols
+      randchars(12, { bytes => 1 })     # 12 random bytes: a GCM nonce, say
+      randchars(32, { bytes => 1, encode => 'url64' })   # a 43-character token
+
+   Bytes
+    With "{ bytes => 1 }" as the last argument, $length random bytes are
+    returned (every value 0 to 255), from the same source: for nonces, salts
+    and keys that are bytes rather than text. A range doesn't go with it and
+    croaks, as does an unknown option. With no secure random source it falls
+    back to "rand", with a warning, as character mode does; give "fallback
+    => 0" for nonces, salts and keys, where a predictable value is worse
+    than none. A source that can't be read reports an error and returns
+    false.
+
+    "encode" gives the bytes as text instead, encoded as "encode" in
+    Vertigan::Encode would: "url64", "base64" (with no line break at the
+    end), "phc64", "base32", "base16" or "crypt64". For a token to put in a
+    URL, cookie or header, "url64" is the usual choice: 32 bytes (256 bits)
+    become 43 characters of "[A-Za-z0-9_-]". "encode" without "bytes", or
+    with any other scheme, croaks.
+
+   Fallback
+      my $nonce = randchars(12, { bytes => 1, fallback => 0 });
+      defined $nonce or die "no secure random source\n";
+
+    "fallback" says what happens when neither "/dev/urandom" nor
+    Crypt::URandom is there. It is on by default: the result comes from
+    Perl's "rand", with a warning. "fallback => 0" reports an error instead
+    ("randchars: no secure random source (/dev/urandom or Crypt::URandom),
+    and fallback is off") and returns false, "undef" or an empty list, in
+    either mode; with ":fatal" that croaks. It makes no difference when
+    there is a secure source. Vertigan::Auth's "randtoken" uses it.
+
+  split_csv
+      my @fields = split_csv($line);
+
+    One CSV line as a list of its fields: "split_csv" in Vertigan::Encode.
+
+   erase
+      my $clean = erase('squeeze', $s);        # collapse whitespace and trim
+      my $clean = erase('\d+', $s);            # any non-preset arg is a regexp
+
+    Removes a preset class of content, or every match of a pattern, from a
+    string: "erase" in Vertigan::Encode, which has the presets.
+
+   html2txt
+      my $txt = html2txt($html, { wrap => 72, links => 'footnote' });
+
+    Simple HTML as plain text: "html2txt" in Vertigan::HTML, which has the
+    details. Vertigan::HTML is loaded on the first call.
+
+   tc
+      my $title = tc('text to title-case');         # Title-case one string
+      my $t = tc('the end of the road');            # The End of the Road
+      my $t = tc($s, { keep => 'AT&T' });           # Keep word as written
+      my $t = tc($s, { keep => [qw(NASA eBay)] });  # Keep several words
+      my $t = tc($s, { nolower => 1 });             # Skip all-caps lowercasing
+
+    Expects a character string (decode bytes first). Undef is treated as ''.
+    The whole string is treated as one title; leading and trailing
+    whitespace is trimmed, and a string with no lowercase letters is
+    lowercased first.
+
+    Takes a string and an optional options hash reference, in that order;
+    returns the title-cased string.
+
+   keep
+    Takes a word or an array reference of words, each restored exactly as
+    written after every other rule has run. Words match case-insensitively
+    as whole words, may contain spaces, and longer entries are tried first,
+    so "AT&T", "eBay", "C++" and "New York" all work. Keeping a short common
+    word such as "in" rewrites every occurrence of it.
+
+   nolower
+    Takes a true value to skip the initial lowercasing of a title with no
+    lowercase letters. Words are then left as typed, apart from small words:
+    "NASA LAUNCHES ROCKET TO THE MOON" becomes "NASA LAUNCHES ROCKET to the
+    MOON". To protect specific acronyms in all-caps input, use "keep"
+    instead.
+
+   interpolate
+      my $out = interpolate(\%vars, $string);       # returns interpolated copy
+      my @out = interpolate(\%vars, @strings);      # list in, list out
+      my $out = interpolate(\%vars, @strings);      # list in, joined scalar out
+      interpolate(\%vars, \@strings);               # array ref: edits in place
+      interpolate(\%vars, $s, { keep    => 1 });    # leave unknown %name as text
+      interpolate(\%vars, $s, { sigil   => '$' });  # $name instead of %name
+      interpolate(\%vars, $s, { nested  => '.' });  # %a.b reads $vars{a}{b}
+      interpolate(\%vars, $s, { pattern => qr/\{(\w+)\}/ });  # $1 is the name
+      interpolate(\%vars, $s, { dive    => \&lookup });        # your lookup sub
+
+    Replaces each %name in the strings with $vars{name} and returns the
+    result; the hashref is always first, and a trailing hashref is options.
+    A list in returns a list, or the strings joined in scalar context; an
+    array ref is edited in place and returned. An unresolved name becomes
+    the empty string, or is left as written under "keep". "nested" lets a
+    name span a separator and looks it up with "dive", walking hashes and
+    arrays one segment at a time; a literal top-level key containing the
+    separator ($vars{'a.b'}) is preferred over descending. Under "keep", a
+    path that runs past a plain value keeps the rest as text, so with "user
+    => 'bob'", "%user.com" gives "bob.com".
+
+    "pattern" (a string or "qr//") replaces the default match and must
+    capture the name as $1; use "\K" to leave text before the name
+    unreplaced. "dive" replaces the lookup: it is called as "$dive->(\%vars,
+    $name)" and returns the value, or undef for a miss, which "keep" then
+    handles. "sigil" and "nested" shape only the defaults they would
+    otherwise build. It croaks if the first argument is not a hash
+    reference, "pattern" is neither a string nor a "qr//" regexp (or a
+    string that does not compile), or "dive" is not a code reference.
+
+    NB:
+
+    "pattern" is a live regexp: never build it from untrusted input. An
+    array ref argument modifies the caller's array. A value that is itself a
+    reference interpolates as Perl's stringification (HASH(0x...)).
+
+   dive
+      my $v = dive(\%vars, 'db.host');           # $vars{db}{host}
+      my $v = dive(\%vars, 'items.0.name');      # array element 0, then name
+      my $v = dive(\%vars, 'loop.first');        # flat key, if it exists
+      my $v = dive(\%vars, 'db/host', '/');      # another separator
+      my $v = dive(\%vars, 'user.com', '.', 1);  # 'bob.com' when user is 'bob'
+      my $v = dive(\@rows, '2.id');              # an array at the root
+
+    Walks a nested structure one separator-delimited segment at a time,
+    reading hashes by key and arrays by an all-digit segment, and returns
+    the value it reaches; undef means the path does not exist or leads to an
+    undefined value. The separator defaults to ".". A top-level key equal to
+    the whole name is preferred over descending, so flat compound keys can
+    sit beside nested data. With a true fourth argument, a path that runs
+    past a plain value keeps the rest as text, which is how "interpolate"'s
+    "keep" turns "%user.com" into "bob.com"; a path into an undefined value,
+    or into a reference that is not a hash or an array, is a miss either
+    way. A miss returns an explicit undef, so a lookup is always exactly one
+    value and is safe in a list or hash.
+
+   keycut
+      my $val = keycut(\%opts, 'paths');           # extract key, no default
+      my $val = keycut(\%opts, 'paths', 'relative'); # extract key with default
+
+    Extracts a single key from a hash reference, removes it from the hash,
+    and returns its value. If the key does not exist the supplied default is
+    returned instead ("undef" when no default is given). It croaks if the
+    first argument is not a hash reference.
+
+    The destructive behaviour is intentional: it lets a function claim the
+    options it understands and then pass the now-smaller hash on to another
+    function without forwarding keys that the callee does not expect.
+
+      sub my_func {
+          my %opt     = %{ pop() };
+          my $mode    = keycut(\%opt, 'mode',   'fast');
+          my $verbose = keycut(\%opt, 'verbose', 0);
+          # %opt now contains only keys that my_func did not recognise
+          other_func(\%opt);
+      }
+
+    Arguments
+
+    "\%hash"
+        A reference to the hash to operate on. The hash is modified in
+        place.
+
+    $key
+        The key to extract.
+
+    $default (optional)
+        Value to return when $key is absent. Defaults to "undef".
+
+    Return value
+
+    The value that was stored under $key, or $default if the key was not
+    present. Returns "undef" when the key is absent and no default was
+    supplied.
+
+   lckeys
+      my $ref = lckeys(\%opts);           # or a flat hash, in list context
+
+    A copy of a hash with its keys case-folded: "lckeys" in
+    Vertigan::Encode.
+
+AUTHOR
+    Steven Vertigan. "steve@vertigan.au"
+
+ACKNOWLEDGEMENTS
+    *   Ikegami <https://stackoverflow.com/users/589924/ikegami>
+
+    *   Larry Wall, The PerlPort Team, and a host of others too numerous to
+        mention.
+
+LICENSE
+    This library is free software. You may distribute it under the same
+    terms as Perl itself.
+
+
+Generated by setup-cpan-build. Delete this line to keep your own version.

@@ -1,6 +1,6 @@
 # Santa's Good List
 
-An X16-first PETSGI Christmas demonstration. Santa can add, read and update
+A PETSGI Christmas demonstration for X16, C128, C64 and PET. Santa can add, read and update
 fictional children. A record has a name and up to two optional toys.
 Two separate confirmations mark a record ready. Saving a changed letter
 resets both confirmations. There is no delete operation in the application.
@@ -11,7 +11,7 @@ Get http://89.40.31.51/downloads/PETSGI-SANTA.zip, extract into a fresh
 writable device-8 folder, and keep PETSGI-SANTA.PRG beside x16net.bin.
 In X16 For All Time, choose the R49 serial-network overlay, -serialcard,
 65C02 at 8 MHz, 2048 KiB banked RAM. Run and accept the default URL:
-http://89.40.31.51/cgi-bin/x16/serialcard/santa.cgi.
+http://petsgi.org/x16/santa.
 
 * Arrow keys highlight a child. Return retrieves the letter.
 * A adds a child. E edits from the letter. Up/Down change fields,
@@ -30,6 +30,32 @@ The seeded names are fictional demonstration records (including Will).
 This public plain HTTP demonstration is intentionally shared. Never supply
 real children, addresses, personal details or private information.
 No user authentication or sessions are provided. The limit is 250 children.
+
+## Native C128 BASIC 7 (Meatloaf)
+
+Use the 40/80-display selector before loading, in native C128 mode:
+
+    LOAD"HTTP://PETSGI.ORG/ML/C128/SANTA",8
+    RUN
+
+Or enter LOAD"ML:C128SANTA",8 followed by RUN. Replace 8
+with the device number of your Meatloaf. Both displays use native color
+and character-art Christmas trees. 40 columns show a compact ledger,
+selected letter and totals. 80 columns show a 12-row ledger, side-by-side
+letter preview and workshop counts. The selected row includes [--],
+[X-] or [XX] for the two independent checks. Return opens a letter;
+A adds, E edits, C checks, W displays the colored workshop progress bar,
+F searches the current two-page snapshot, N/P turns pages, R refreshes,
+and Q quits. On the native IEC form, Return accepts a field, DEL erases,
+HOME clears, LEFT cancels, and Y/N confirms/cancels the transaction.
+
+The data, nonce/revision checks and write receipt are shared with the
+other platforms. Use fictional records only. No REU is required. For the
+optional cache use the separate /ml/c128/santa/CACHE.PRG URL. The cache
+keeps its performance-oriented assembly renderer, adds a decorative
+tree on full list redraws, and uses the same existing form transactions.
+For the fullest festive presentation use the ordinary Santa root.
+No firmware or protocol changes.
 
 ## Deploy on shared hosting
 

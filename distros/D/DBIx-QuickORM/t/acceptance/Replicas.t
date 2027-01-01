@@ -246,6 +246,11 @@ do_for_all_dbs {
         my $copy = $part->handle('posts')->replica->find(1, db => 0);
         is($n, 1, "with db => 0 the cached row comes back without a query");
         ok(!exists $copy->row_data->{user_id}, "as the partial copy");
+        my $titled = $part->handle('posts')->replica->fields(['title']);
+        is($titled->find(1)->row_data,             {id => 1, title => 'p1'}, "With fields() a cached row that has those fields is a hit");
+        is($n,                                     1,                        "without a query");
+        is($titled->find(1, cache => 0)->row_data, {id => 1, title => 'p1'}, "A read of the replica selects only those fields");
+        is($n,                                     2,                        "with one query");
         my $whole = $part->find(posts => 1);                                               # held, so the row cache keeps the full row
         $n = 0;
         $part->handle('posts')->replica->find(1);

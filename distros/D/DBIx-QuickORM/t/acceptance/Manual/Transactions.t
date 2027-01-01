@@ -109,7 +109,7 @@ do_for_pg {
         my ($dsn, $user, $pass) = ($db->connect_string, $db->username, $db->password);
         my @begins;
         $dbh->{Callbacks} = {
-            prepare => sub { push @begins => $_[1] if $_[1] =~ m/^BEGIN/; return },
+            prepare_cached => sub { push @begins => $_[1] if $_[1] =~ m/^BEGIN/; return },
         };
 
         $orm->txn(sub { $orm->insert(users => {name => 'Kim'}) });    # read committed: the default
@@ -129,18 +129,16 @@ do_for_pg {
             sub { $orm->handle('users')->count },
         );
 
-        delete $dbh->{Callbacks};
-        is(\@begins, ['BEGIN ISOLATION LEVEL READ COMMITTED', 'BEGIN ISOLATION LEVEL REPEATABLE READ', 'BEGIN'], "each transaction states its level; 'server' sends a plain BEGIN");
-        is($total,   1,                                                                                          "the block's value comes back");
-        my $level = sub { scalar $_[0]->connection->dbh->selectrow_array('SHOW transaction_isolation') };
-        is($strict->txn(sub { $level->($strict) }), 'serializable', "the ORM's default level applies");
-
-        # The session's level
         my $plain = DBIx::QuickORM->new(
             connect   => sub { DBI->connect($dsn, $user, $pass, {RaiseError => 1}) },
             isolation => 'server',                                                      # the ORM leaves the session's level alone
         );
 
+        delete $dbh->{Callbacks};
+        is(\@begins, ['BEGIN ISOLATION LEVEL READ COMMITTED', 'BEGIN ISOLATION LEVEL REPEATABLE READ', 'BEGIN'], "each transaction states its level; 'server' sends a plain BEGIN");
+        is($total,   1,                                                                                          "the block's value comes back");
+        my $level = sub { scalar $_[0]->connection->dbh->selectrow_array('SHOW transaction_isolation') };
+        is($strict->txn(sub { $level->($strict) }), 'serializable', "the ORM's default level applies");
         is($level->($strict), 'serializable',   "outside a transaction the session is at the ORM's level");
         is($level->($plain),  'read committed', "'server' leaves the level the session started at");
     }
@@ -152,12 +150,12 @@ do_for_pg {
     # The first run reads the row, then another session changes it before the update: under SERIALIZABLE a serialization failure.
     my $watch = on_execute { $other->do("UPDATE posts SET views = 100 WHERE title = 'Hello'") if $_[0] =~ m/^UPDATE/ && !$updates++ };
     $dbh->{Callbacks} = {
-        prepare => sub { push @begins => $_[1] if $_[1] =~ m/^BEGIN/; return },
+        prepare_cached => sub { push @begins => $_[1] if $_[1] =~ m/^BEGIN/; return },
     };
 
     use DBIx::QuickORM::Value qw/sql/;
 
-    my $post_id = $orm->handle('posts')->only->field('id');
+    my $post_id = $orm->handle('posts')->one->field('id');
 
     $orm->txn(
         isolation => 'serializable',    # a conflicting write is a serialization failure
@@ -178,6 +176,23 @@ do_for_pg {
     is(\@begins,                                                  ['BEGIN ISOLATION LEVEL SERIALIZABLE', 'BEGIN ISOLATION LEVEL SERIALIZABLE'], "every attempt began at the level asked for");
     is($post->field('views'),                                     102,                                                                          "the retry committed 101; sql() then added one");
     is($orm->find(posts => $post_id, cache => 0)->field('views'), 102,                                                                          "in the database too");
+
+    # WRITING A ROW THAT YOU READ BEFORE THE TRANSACTION STARTED
+    {
+        my $post = $orm->find(posts => $post_id);
+
+        $orm->txn(sub {
+            my $ok = eval { $post->update({views => 5}); 1 };                # croaks: $post is not canonical here
+            $post->cas_update({views => 5}) or die "Changed elsewhere\n";    # writes only if views still matches the value last fetched into $post
+        });
+
+        $orm->txn(sub {
+            $post->refresh;                                                  # canonical again
+            $post->update({views => 6});
+        });
+
+        is($orm->find(posts => $post_id, cache => 0)->field('views'), 6, "cas_update wrote, and so did update after a refresh");
+    }
 
     # CANONICAL ROWS ACROSS TRANSACTIONS
     {
@@ -215,24 +230,7 @@ do_for_pg {
         ok(!$gone,   "a row written in a rolled back transaction is not canonical");
         ok(!$stale,  "nor one updated in a rolled back savepoint");
         is($names->()->[-1],                                          'Kim', "Jo's write is gone");
-        is($orm->find(posts => $post_id, cache => 0)->field('views'), 102,   "and so is the savepoint's update");
-    }
-
-    # WRITING A ROW THAT YOU READ BEFORE THE TRANSACTION STARTED
-    {
-        my $post = $orm->find(posts => $post_id);
-
-        $orm->txn(sub {
-            my $ok = eval { $post->update({views => 5}); 1 };                # croaks: $post is not canonical here
-            $post->cas_update({views => 5}) or die "Changed elsewhere\n";    # writes only if views still matches the value last fetched into $post
-        });
-
-        $orm->txn(sub {
-            $post->refresh;                                                  # canonical again
-            $post->update({views => 6});
-        });
-
-        is($orm->find(posts => $post_id, cache => 0)->field('views'), 6, "cas_update wrote, and so did update after a refresh");
+        is($orm->find(posts => $post_id, cache => 0)->field('views'), 6,     "and so is the savepoint's update");
     }
 };
 

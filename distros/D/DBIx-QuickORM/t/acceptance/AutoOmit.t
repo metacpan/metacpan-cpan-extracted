@@ -50,8 +50,7 @@ do_for_all_dbs {
     $dbh->do(q{INSERT INTO docs (id, title, body) VALUES (1, 'one', '{"n":1}')});
     $dbh->do("INSERT INTO tagged (id, tag, uniq, owner_id, note) VALUES (1, 't', 'u', 1, 'n')");
 
-    # MariaDB declares JSON as text, so the type is named for every backend.
-    my %types = (docs => {body => 'JSON'}, keyless => {body => 'JSON'}, tagged => {map { $_ => '+My::Test::AutoText' } qw/tag uniq owner_id/});
+    my %types = (tagged => {map { $_ => '+My::Test::AutoText' } qw/tag uniq owner_id/});
     my $orm   = DBIx::QuickORM->new(dbh => $dbh, types => \%types, auto_omit => {types => ['JSON']});
     my $map   = $orm->db_map;
 

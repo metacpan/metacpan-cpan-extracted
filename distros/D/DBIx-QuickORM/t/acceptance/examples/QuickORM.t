@@ -115,6 +115,19 @@ do_for_pg {
     ok($id, "the database generated an id");
     is($status, 'draft', "the column default");
 
+    # INSERTING MANY ROWS
+    {
+        my $count = $orm->insert_many(
+            users => [
+                {name => 'Hal'},
+                {name => 'Ida'},
+            ],
+            count => 1,
+        );    # 2
+
+        is($count, 2, "insert_many counts the rows");
+    }
+
     # FETCHING
     {
         my $user = $orm->find(users => $id);    # by primary key, returns undef when no row has that key
@@ -177,6 +190,44 @@ do_for_pg {
         my $gone = $draft->was_deleted;    # true
 
         ok($gone, "deleted");
+    }
+
+    # FOLLOWING FOREIGN KEYS
+    {
+        my $author = $post->follow_fk('users')->one;      # the user that posts.user_id points at
+        my @posts  = $author->follow_fk('posts')->all;    # the posts that point at this user
+
+        my $next = $author->insert_fk('posts', {title => 'Another'});    # user_id is filled in
+
+        is($author->field('name'),              'Alice Smith', "the post's author");
+        is([map { $_->field('title') } @posts], ['Hello'],     "the author's posts");
+        is($next->field('user_id'),             $id,           "the new post links to the author");
+        $next->delete;                                                   # later examples count the posts
+    }
+
+    # INSERTING OR UPDATING
+    {
+        # inserts the user, or updates the user that has this email
+        my $ann = $orm->upsert(
+            users => {
+                email => 'ann@example.com',
+                name  => 'Ann',
+            },
+            by => ['email'],
+        );
+
+        # finds the user that has this email, or inserts the user
+        my $same = $orm->find_or_insert(
+            users => {
+                email => 'ann@example.com',
+                name  => 'Someone',
+            },
+            by => ['email'],
+        );
+
+        is($same->field('id'),   $ann->field('id'), "the same row");
+        is($same->field('name'), 'Ann',             "which keeps its name");
+        $ann->delete;    # later examples read the users with an email
     }
 
     # INFLATION
@@ -314,6 +365,24 @@ do_for_pg {
         }
 
         is(scalar(@{[$posts->all]}), 1, "the one post");
+    }
+
+    # CONDITIONS
+    {
+        my $posts = $orm->handle('posts');
+        my $users = $orm->handle('users');
+
+        my @some   = $posts->where({views => {'>='  => 10, '<' => 100}})->all;    # both conditions
+        my @perl   = $posts->where({title => {-like => 'Perl%'}})->all;
+        my @listed = $posts->where({id    => [1, 2, 3]})->all;                    # IN (...)
+        my @mailed = $users->where({email => {'!=' => undef}})->all;              # IS NOT NULL
+        my @either = $posts->where([{status => 'draft'}, {views => 0}])->all;     # an arrayref is OR
+
+        is([map { $_->field('title') } @listed], bag { item 'Hello'; etc }, "a list of keys");
+        is(\@some,                               [],                        "no post has 10 to 99 views");
+        is(\@perl,                               [],                        "no title starts with Perl");
+        is([map { $_->field('name') } @mailed],  ['Alice Smith'],           "only Alice has an email");
+        ok(scalar(@either), "drafts and posts without views");
     }
 
     # BULK UPDATE
@@ -742,11 +811,16 @@ do_for_pg {
 
     # insert_many
     {
-        my $rows  = $orm->insert_many(users => [{name => 'Ola'}, {name => 'Pia'}]);
+        # these two work on every database
+        $orm->insert_many(users => [{name => 'Ola'}, {name => 'Pia'}]);
         my $count = $orm->insert_many(users => [{name => 'Rae'}, {name => 'Sol'}], count => 1);    # 2
 
-        is(scalar(@$rows), 2, "two rows");
-        is($count,         2, "the count");
+        # getting rows back without giving their keys needs a database with RETURNING
+        my $rows = $orm->insert_many(users => [{name => 'Tam'}, {name => 'Uma'}], read_back => 'full');
+
+        is($orm->handle('users')->where({name => ['Ola', 'Pia']})->count, 2,              "void context");
+        is($count,                                                        2,              "the count");
+        is([map { $_->field('name') } @$rows],                            ['Tam', 'Uma'], "the new rows");
     }
 
     # upsert
@@ -757,6 +831,8 @@ do_for_pg {
         $ann = $orm->upsert(users => {email => 'ann@example.com', name => 'Ann B'}, by => ['email']);
 
         is($ann->field('name'), 'Ann B', "the stored row was updated");
+
+        use DBIx::QuickORM::Value qw/sql/;
 
         my $post = $orm->insert(posts => {user_id => $ann->field('id'), title => 'Hello'});
         my $id   = $post->field('id');
@@ -770,21 +846,17 @@ do_for_pg {
         my $stored = $orm->find(posts => $id);
         is([$stored->field('title'), $stored->field('views')], ['Hi', 1], "the title changed once, the views went up once");
 
-        my $row = $orm->upsert(
-            users  => {email => 'ann@example.com', name => 'Ann'},
-            by     => ['email'],
-            update => [],
-            retry  => 2,
-        );
-        is($row->field('name'), 'Ann B', "with update => [] and retry, the stored row is returned unchanged");
-
         $orm->delete_row(posts => $stored);
         my $ann_id = $ann->field('id');
         {
             # its own ORM, so forgetting the table's rows does not touch rows held by later examples
             my $orm = DBIx::QuickORM->new(credentials => {dsn => $dsn, user => $user, pass => $pass});
 
-            $orm->upsert(users => {email => 'ann@example.com', name => 'Ann'}, by => ['email'], update => {id => sql('users.id + 1000')});
+            $orm->upsert(
+                users  => {email => 'ann@example.com', name => 'Ann'},
+                by     => ['email'],
+                update => {id => sql('users.id + 1000')},
+            );
 
             my $moved = $orm->find(users => $ann_id + 1000);
             ok($moved, "in void context, the conflict moved the row to a new key");
@@ -816,6 +888,8 @@ do_for_pg {
 
         is($ann->field('name'), 'Anne', "update_row");
         ok($done, "the compare matched");
+
+        use DBIx::QuickORM::Value qw/sql/;
 
         # on MySQL, $moved has no id
         my $moved = $orm->update_row(users => $ann, {id => sql('id + 1000')}, read_back => 'off');
@@ -888,11 +962,12 @@ do_for_pg {
 
     # insert_fk
     {
-        my $one  = $orm->insert_fk(users => $author, 'posts', {title => 'One'});
-        my $more = $orm->insert_many_fk(users => $author, 'posts', {title => 'A'}, {title => 'B'});
+        my $one   = $orm->insert_fk(users => $author, 'posts', {title => 'One'});
+        my $count = $orm->insert_many_fk(users => $author, 'posts', count => 1, {title => 'A'}, {title => 'B'});    # 2
 
-        is($one->field('user_id'),                $id,        "insert_fk");
-        is([map { $_->field('user_id') } @$more], [$id, $id], "insert_many_fk");
+        is($one->field('user_id'),                                                     $id, "insert_fk");
+        is($count,                                                                     2,   "insert_many_fk");
+        is($orm->handle('posts')->where({user_id => $id, title => ['A', 'B']})->count, 2,   "both rows point at the user");
     }
 
     # handle
@@ -971,7 +1046,9 @@ do_for_pg {
     # temp_tables
     {
         my @names = $orm->temp_tables;
+        my $count = $orm->temp_tables;
         is(\@names, [qw/mine popular scratch/], "temp_tables");
+        is($count,  3,                          "in scalar context");
     }
 
     # temp

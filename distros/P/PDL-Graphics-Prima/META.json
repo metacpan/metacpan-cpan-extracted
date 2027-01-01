@@ -56,6 +56,6 @@
       },
       "x_IRC" : "irc://irc.perl.org/#pdl"
    },
-   "version" : "0.222",
+   "version" : "0.223",
    "x_serialization_backend" : "JSON::PP version 4.04"
 }

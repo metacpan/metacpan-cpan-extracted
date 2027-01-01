@@ -1,13 +1,17 @@
-#   @(#)$Id: TechSupport.pm,v 2015.2 2015/08/27 02:28:24 jleffler Exp $
+#!/usr/bin/env perl
 #
-#   Technical Support Tools for Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
+# vim: set ts=4 sw=4 et:
 #
-#   Copyright 2000-01 Informix Software Inc
-#   Copyright 2002-03 IBM
-#   Copyright 2004-15 Jonathan Leffler
+# File:        TechSupport.pm
+# Description: Technical Support Tools for DBD::Informix
 #
-#   You may distribute under the terms of either the GNU General Public
-#   License or the Artistic License, as specified in the Perl README file.
+# Copyright 2000-2001 Informix Software Inc
+# Copyright 2002-2003 IBM
+# Copyright 2004-2015 Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
+#
+# You may distribute under the terms of either the GNU General Public
+# License or the Artistic License, as specified in the Perl README file.
 
 {
     package DBD::Informix::TechSupport;
@@ -20,8 +24,8 @@
     @ISA = qw(Exporter);
     @EXPORT = qw(print_versions bug_report it_works);
 
-    $VERSION = "2018.1031";
-    $VERSION = "0.97002" if ($VERSION =~ m%[:]VERSION[:]%);
+    our $VERSION = '2026.1231';
+    $VERSION = '2020.0101' if ($VERSION =~ m%[:]VERSION[:]%);
 
     use Config;
     use DBI;
@@ -313,30 +317,28 @@ use DBD::Informix::TechSupport;
 
 =head1 DESCRIPTION
 
-This document describes how to obtain technical support for
-Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
-(which is also known as DBD::Informix).
+This document describes how to obtain technical support for DBD::Informix.
 It also describes how to use the Perl module to report information to
 any of technical support channels.
 
 =head1 IBM INFORMIX TECHNICAL SUPPORT
 
-Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
-is not officially supported by IBM Informix Technical Support.
+DBD::Informix is not officially supported by IBM Informix Technical Support,
+nor is it supported by HCL Informix Technical Support.
 If you are using a supported configuration, they will route problem
 reports to the maintenance team listed below.
 
-This release is supported by Jonathan Leffler <dbd.informix@gmail.com>.
+This release is supported by Jonathan Leffler <jonathan.leffler@gmail.com>.
 You may also report your bugs via the CPAN resolution tracking system:
 
     http://rt.cpan.org/
 
-Such bug reports can be sent by email to <bug-DBD-Informix@rt.cpan.org>
+Such bug reports can be sent by email to <bug-DBD-Informix@rt.cpan.org>;
 they also get sent to dbd.informix@gmail.com, etc.
 
 Under normal circumstances, you will receive a response (but not
-necessarily a solution) by the end of the next working day (California
-time, California holiday schedule).
+necessarily a solution) by the end of the next working day (Colorado
+time, Colorado holiday schedule).
 
 =head1 OTHER SUPPORT
 
@@ -350,19 +352,19 @@ weekends.
 
 =head1 CONFIGURATIONS SUPPORTED
 
-We normally only support Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31)
+We normally only support the latest version of DBD::Informix
 if you are using certain supported versions of ESQL/C or Client SDK:
 
 =over 2
 
 =item *
 
-Client SDK Version 3.00 (ESQL/C 3.00) or later
+Client SDK Version 4.10 or later
 
 =back
 
-You may use Perl Version 5.008001, but you should ideally be using Perl
-Version 5.026002 or a later, stable version of Perl.
+You may use Perl Version 5.010002, but you should ideally be using a
+much newer version Perl.
 
 You must be using DBI Version 1.607 or later.  You should ideally
 be using DBI Version 1.642 or later.
@@ -370,29 +372,6 @@ be using DBI Version 1.642 or later.
 If you are using some other version of ESQL/C, or some other version
 of Perl or DBI, you must use the other support channels documented
 above.
-
-=head1 OTHER CONFIGURATIONS WHICH PROBABLY WORK
-
-Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31) is believed to work with all versions of ESQL/C and ClientSDK
-from ESQL/C 5.00.UC1 upwards.
-However, you may run into problems with shared libraries if you use
-versions of ESQL/C which are not explicitly supported.
-This is sometimes because of problems with the way ESQL/C handles
-either its own shared libraries or other (system) libraries.
-If you run into such problems, you can consider editing the library
-list (see the fix_hpux_syslibs and fix_aix_netstub functions in
-Makefile.PL for illustrations), or you can build a statically linked
-Perl executable (see Notes/static.build).
-
-At various times, DBD::Informix has been tested with both OnLine and
-SE at most versions from 5.00 upwards.
-
-DBD::Informix will probably work with most versions of Perl from
-5.008001 upwards (subject to using an appropriate version of DBI), but
-you should aim to use 5.026002 until there is a later stable version available.
-
-DBD::Informix currently requires DBI version 1.607; it will not accept earlier
-versions.  You should be using at least DBI version 1.642.
 
 =head1 USING THE DBD::Informix::TechSupport Module
 
@@ -424,7 +403,7 @@ builds it (classes B, C, D) and tests it (classes C, D).
 =head2 Using it_works
 
 This generates the information needed for a report that you have managed
-to get Informix Database Driver for Perl DBI Version 2018.1031 (2018-10-31) working.
+to get DBD::Informix working.
 
     it_works;
 

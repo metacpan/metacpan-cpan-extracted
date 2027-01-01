@@ -2,9 +2,9 @@ package DBIx::QuickORM::Source::Table::Temp;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
-use Carp qw/croak/;
+use Carp qw/croak confess/;
 use Scalar::Util qw/weaken/;
 
 use parent 'DBIx::QuickORM::Source::Table';
@@ -96,14 +96,7 @@ Returns the kind of the temporary source as a string, C<table> or C<view>.
 
 sub init {
     my $self = shift;
-    croak "'orm' is required"                unless $self->{+ORM};
-    croak "'kind' must be 'table' or 'view'" unless ($self->{+KIND} // '') =~ m/^(?:table|view)\z/;
-    $self->SUPER::init();
-
-    my $record = $self->{+DB_MAP}->table_ref($self->{+TABLE});
-    croak "The table '$self->{+TABLE}' is not a temporary table or view" unless $record->{temp};
-    $self->{+RECORD} = $record;
-
+    $self->{+RECORD} = $self->{+DB_MAP}->table_ref($self->{+TABLE});
     $self->{+CONNECTION} //= $self->{+ORM}->connection;
     weaken($self->{+CONNECTION});
 }
@@ -164,10 +157,12 @@ Returns true while the table or view exists for the ORM's current connection.
 
 =cut
 
-sub name { $_[0]->{+TABLE} }
+sub name       { $_[0]->{+TABLE} }
+sub _temporary { $_[0]->{+TABLE} }
 
 sub handle {
     my $self = shift;
+    croak "handle() takes no arguments. Put a condition in where(), such as \$temp->handle->where({id => 1})" if @_;
     $self->_check;
     return $self->{+ORM}->handle($self);
 }
@@ -234,7 +229,7 @@ B<NOTES:>
 
 =item 1.
 
-C<pk()>, C<select_fields()>, and C<from_sql()> croak once the temporary table or view has ended. That way a handle made before then never reads another table.
+C<table()>, C<field_records()>, C<pk()>, C<select_fields()>, and C<from_sql()> croak once the temporary table or view has ended. That way a handle made before then never reads or writes another table.
 
 =back
 
@@ -242,6 +237,8 @@ C<pk()>, C<select_fields()>, and C<from_sql()> croak once the temporary table or
 
 =cut
 
+sub table         { my $self = shift; $self->_check; $self->SUPER::table(@_) }
+sub field_records { my $self = shift; $self->_check; $self->SUPER::field_records(@_) }
 sub pk            { my $self = shift; $self->_check; $self->SUPER::pk(@_) }
 sub select_fields { my $self = shift; $self->_check; $self->SUPER::select_fields(@_) }
 sub from_sql      { my $self = shift; $self->_check; $self->SUPER::from_sql(@_) }
@@ -250,14 +247,14 @@ sub _check {
     my $self = shift;
     my ($name, $kind) = @{$self}{+TABLE, +KIND};
     my $conn = $self->{+CONNECTION};
-    croak "The temporary $kind '$name' belonged to a connection the ORM has since replaced (after a fork or reconnect), which took it along" unless $conn && $self->{+ORM}->connection == $conn;
+    confess "The temporary $kind '$name' is gone, because the ORM replaced the connection that it belonged to (after a fork or a reconnect)" unless $conn && $self->{+ORM}->connection == $conn;
 
     my $now = $self->{+DB_MAP}->table_ref($name);
     return $conn if $now && $now == $self->{+RECORD};
 
     my $reason = $now                  ? "it was replaced by another temporary table or view of the same name"                                : $conn->temp_gone($name) // 'dropped';
     my $again  = $self->{+FROM_HANDLE} ? ". For a new one, call temp_$kind(rebuild => 1) on its handle, or temp_$kind() there with arguments" : '';
-    croak "The temporary $kind '$name' no longer exists: $reason$again";
+    confess "The temporary $kind '$name' no longer exists: $reason$again";
 }
 
 1;

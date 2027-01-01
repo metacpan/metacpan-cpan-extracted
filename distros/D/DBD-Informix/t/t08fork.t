@@ -1,10 +1,10 @@
 #!/usr/bin/perl
 #
-#   @(#)$Id: t08fork.t,v 2014.1 2014/04/21 06:38:37 jleffler Exp $
+# File:        t08fork.t
+# Description: Ensure that child processes cannot use parental database handles
 #
-#   Ensure that child processes cannot use parental database handles
-#
-#   Copyright 2003-14 Jonathan Leffler
+# Copyright 2003-2014 Jonathan Leffler
+# Copyright 2026      HCL Technologies Ltd.  All rights reserved.
 
 use DBD::Informix::TestHarness;
 use strict;

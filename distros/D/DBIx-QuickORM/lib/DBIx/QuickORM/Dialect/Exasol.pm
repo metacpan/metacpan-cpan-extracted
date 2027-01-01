@@ -2,12 +2,13 @@ package DBIx::QuickORM::Dialect::Exasol;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 use Carp qw/croak/;
 
 use parent 'DBIx::QuickORM::Dialect';
 use DBIx::QuickORM::Registry::Dialect;
+use DBIx::QuickORM::Util qw/is_sql/;
 use Role::Tiny::With qw/with/;
 # DriverTransactions supplies begin_root(), commit_root(), rollback_root(), init_session_level() and
 # reset_session_level().
@@ -56,6 +57,8 @@ This dialect keeps most defaults of L<DBIx::QuickORM::Dialect>. It differs from 
 
 =item * Exasol has no C<RETURNING>. A generated key is read from the identity column's counter, inside a transaction.
 
+=item * A C<DELETE> that Exasol cannot prepare is sent as a C<MERGE>, which deletes the same rows.
+
 =item * Exasol has no unique or check constraints, no C<CREATE INDEX>, no temporary tables or views, and no binary type.
 
 =item * Errors are classified by their SQLSTATE or message.
@@ -64,15 +67,7 @@ This dialect keeps most defaults of L<DBIx::QuickORM::Dialect>. It differs from 
 
 =item 3.
 
-The dialect uses only plain DBI calls, so any DBI driver for Exasol works. It is tested through L<DBD::ODBC>.
-
-=item 4.
-
-Through L<DBD::ODBC>, add C<CHARACTERDISPLAYSIZE=2> to the DSN. Without it, the ODBC driver's buffers are too small for two kinds of values, and fetching one fails with "String data, right truncated": a C<TIMESTAMP> value whose precision is not 6, and text close to its column's length that holds characters outside the Basic Multilingual Plane, such as emoji.
-
-=item 5.
-
-Through L<DBD::ODBC>, do not add C<ENCODING=UTF-8> to the DSN. The driver refuses it, and text is Unicode without it.
+The dialect uses only plain DBI calls, except for one attribute that C<init_session()> sets on a handle of L<DBD::ODBC>. So any DBI driver for Exasol works. The dialect is tested through L<DBD::ODBC>.
 
 =back
 
@@ -110,9 +105,11 @@ The DSN parts:
 
 =item * C<EXASCHEMA> - The schema the session opens in.
 
-=item * C<CHARACTERDISPLAYSIZE=2> - Required. See note 4 above. Note 5 says why the DSN has no C<ENCODING>.
+=item * C<CHARACTERDISPLAYSIZE=2> - Required. Without it, the ODBC driver's buffers are too small for some values, and fetching such a value fails with "String data, right truncated". This happens with a C<TIMESTAMP> whose precision is not 6. It also happens with text that almost fills its column and holds characters outside the Basic Multilingual Plane, such as emoji.
 
 =back
+
+Do not add C<ENCODING=UTF-8>. The driver refuses it, and text is Unicode without it.
 
 =head1 ATTRIBUTES AND METHODS
 
@@ -145,11 +142,12 @@ in a second statement.
 
     my $returning = $exasol->supports_returning_insert;    # 0
 
-=item $bool = $dialect->supports_temp_views
+=item $why = $dialect->temp_refused
 
-Returns false. Exasol has no temporary tables or views.
+Returns a string that says why the ORM cannot make temporary tables or views
+on Exasol.
 
-    my $views = $exasol->supports_temp_views;    # 0
+    my $why = $exasol->temp_refused;    # 'Exasol has no temporary tables or views'
 
 =item $n = $dialect->bind_limit
 
@@ -170,10 +168,13 @@ Exasol's ODBC driver crashes on a statement with more than 32767 binds. Above 10
 =item $bool = $dialect->reruns_failed_statements
 
 Returns false. Exasol's ODBC driver refuses to run a prepared statement again
-after it failed, so the ORM prepares a failed statement again the next time.
+after it failed, so the ORM prepares its statements again after an error.
+After a transaction collision, it prepares only the failed statement again.
 The dialect returns false whatever driver reaches Exasol. With a driver that
-can run a failed statement again, the cost is one extra prepare after each
-failure.
+can run a failed statement again, the cost is one extra prepare of each
+statement after an error.
+
+    my $reruns = $exasol->reruns_failed_statements;    # 0
 
 =back
 
@@ -182,7 +183,7 @@ failure.
 sub db_type_keys             { ('exasol', 'any') }
 sub reruns_failed_statements { 0 }
 sub supports_savepoints      { 0 }
-sub supports_temp_views      { 0 }
+sub temp_refused             { 'Exasol has no temporary tables or views' }
 sub bind_limit               { 10000 }
 
 sub no_isolation_error {
@@ -220,10 +221,114 @@ sub limit_sql {
 
 =over 4
 
+=item $sql = $dialect->counted_write_sql(\%table, $sql)
+
+Exasol cannot prepare a C<DELETE> that compares a placeholder with anything
+but C<=>. For such a C<DELETE>, returns a C<MERGE> that deletes the same rows.
+Returns any other write unchanged.
+
+    my $users = $orm->db_map->table_ref('users');
+    my $same  = $dialect->counted_write_sql($users, 'DELETE FROM "users" WHERE "id" = ?');    # unchanged
+    my $merge = $dialect->counted_write_sql($users, 'DELETE FROM "users" WHERE "id" < ?');
+    # MERGE INTO "users" "t" USING (SELECT ROWID AS "row" FROM "users" WHERE "id" < ?
+    # ) "gone" ON "t".ROWID = "gone"."row" WHEN MATCHED THEN DELETE
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+A C<MERGE> takes about 5 milliseconds longer than a C<DELETE>. So a C<DELETE> stays as it is when all its conditions have the form C<"id" = ?>, are joined by C<AND>, and compare no C<BOOLEAN> field, since Exasol can prepare that.
+
+=back
+
+=item $bool = $dialect->supports_upsert(\%table, $map, \@updates)
+
+=item $bool = $dialect->supports_upsert(\%table, $map, \@updates, \%row)
+
+=item $sql = $dialect->upsert_value_sql($field)
+
+=item ($head, $tail) = $dialect->upsert_write_sql(\%table, \@fields, \@rows, \@by, \@updates)
+
+Exasol writes an upsert as one C<MERGE>. C<supports_upsert()> returns false
+for a view, and for a row that gives a value with C<sql()>. C<upsert()> then
+reads the row first.
+
+    my $name = $dialect->upsert_value_sql('name');    # "_qorm_new"."new name"
+    my ($head, $tail) = $dialect->upsert_write_sql($users, ['id', 'name'], ['(?, ?)'], ['id'], [['name', $name]]);
+    # $head:
+    # MERGE INTO "users"
+    #     USING (WITH "rows" ("new id", "new name") AS (SELECT ?, ? FROM DUAL)
+    #         SELECT CAST("new id" AS DECIMAL(18,0)) AS "new id",
+    #             CAST("new name" AS VARCHAR(50) UTF8) AS "new name" FROM "rows") "_qorm_new"
+    #     ON ("users"."id" = "_qorm_new"."new id")
+    #     WHEN MATCHED THEN UPDATE SET "name" = "_qorm_new"."new name"
+    #     WHEN NOT MATCHED THEN INSERT ("id", "name")
+    #         VALUES ("_qorm_new"."new id", "_qorm_new"."new name")
+    # $tail is empty
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Exasol treats a placeholder in this C<SELECT> as text, and cannot compare text with every type, such as C<HASHTYPE>. So each value is cast to the type of its field.
+
+=back
+
+=back
+
+=cut
+
+sub upsert_value_sql { '"_qorm_new".' . $_[0]->quote_identifier("new $_[1]") }
+
+# The SELECTs of all rows must have the same types, which an sql() value can break, and they refuse sql('DEFAULT').
+sub supports_upsert {
+    my $self = shift;
+    my ($t, undef, undef, $row) = @_;
+    return 0 if $t->{view};
+    return $row && (grep { is_sql($_) } values %{$row->{values}}) ? 0 : 1;
+}
+
+# Exasol takes every placeholder in the SELECT as text, and does not compare text to some types, such as HASHTYPE. So each
+# value is cast to the type of its field.
+sub upsert_write_sql {
+    my $self = shift;
+    my ($t, $names, $rows, $by, $updates) = @_;
+    my $new  = join ' UNION ALL ' => map { 'SELECT ' . substr($_, 1, -1) . ' FROM DUAL' } @$rows;
+    my $as   = join ', '          => map { $self->quote_identifier("new $_") } @$names;
+    my $to   = sub { my ($name, $sql) = @_; my $type = $t->{fields}->{$name}->{db_type}; defined $type ? "CAST($sql AS $type)" : undef };
+    my $cast = join ', '          => map { my $n = $self->quote_identifier("new $_"); my $c = $to->($_, $n); $c ? "$c AS $n" : $n } @$names;
+    $updates = [map { my ($name, $sql) = @$_; [$name, ($sql eq '?' ? $to->($name, $sql) : undef) // $sql] } @$updates];
+    return ($self->_merge_sql($t, '', qq{(WITH "rows" ($as) AS ($new) SELECT $cast FROM "rows") "_qorm_new"}, $names, $by, $updates), '');
+}
+
+sub counted_write_sql {
+    my $self = shift;
+    my ($t, $sql) = @_;
+
+    my $name = $self->quote_identifier($t->{name});
+    my ($where) = $sql =~ m/^DELETE FROM \Q$name\E WHERE (.*\?.*?);?\s*\z/s or return $sql;
+
+    my $fields = $t->{fields};
+    my $equal  = join '|' => map { quotemeta $self->quote_identifier($_) } grep { $fields->{$_}->{affinity} ne 'boolean' } keys %$fields;
+    return $sql if $where =~ m/\A(?:(?:$equal) = \?|AND|[() ])+\z/;
+
+    # The line break ends a comment that the condition may hold.
+    return qq{MERGE INTO $name "t" USING (SELECT ROWID AS "row" FROM $name WHERE $where\n) "gone" ON "t".ROWID = "gone"."row" WHEN MATCHED THEN DELETE};
+}
+
+=pod
+
+=over 4
+
 =item $dialect->init_session($dbh, $time_zone)
 
 Sets the session's time zone, the formats of dates and timestamps, and the
-format of 16-byte C<HASHTYPE> values, each with C<ALTER SESSION>.
+format of 16-byte C<HASHTYPE> values, each with C<ALTER SESSION>. On a handle
+of L<DBD::ODBC>, it also sets C<odbc_putdata_start>.
 
     $dialect->init_session($dbh, 'UTC');
 
@@ -241,6 +346,10 @@ Dates read as C<YYYY-MM-DD>, and timestamps as C<YYYY-MM-DD HH24:MI:SS.FF6>. A C
 
 A 16-byte C<HASHTYPE> reads as a UUID, such as C<550e8400-e29b-41d4-a716-446655440000>, which is how the UUID type stores its values. Other sizes read as hex.
 
+=item 3.
+
+C<odbc_putdata_start> is set to 8000001, so that L<DBD::ODBC> sends every text whole. When DBD::ODBC 1.61 sends a long text in pieces, Exasol's ODBC driver can store the text of an earlier row, without an error.
+
 =back
 
 =back
@@ -256,6 +365,9 @@ my @SESSION = (
 sub init_session {
     my $self = shift;
     my ($dbh, $time_zone) = @_;
+    # When DBD::ODBC 1.61 sends a long value in pieces and the statement runs again, Exasol's driver stores the value of
+    # the first run. This makes DBD::ODBC send each value whole. The longest VARCHAR takes 8,000,000 bytes.
+    $dbh->{odbc_putdata_start} = 8_000_001 if $dbh->{Driver}->{Name} eq 'ODBC';
     $dbh->do("ALTER SESSION SET $_") for 'TIME_ZONE = ' . $self->quote_literal($time_zone), @SESSION;
     return;
 }
@@ -275,12 +387,7 @@ opened none.
 
 =cut
 
-sub namespace {
-    my $self  = shift;
-    my ($dbh) = @_;
-    my ($ns)  = $dbh->selectrow_array('SELECT CURRENT_SCHEMA');
-    return $ns;
-}
+sub namespace_sql { 'CURRENT_SCHEMA' }
 
 sub read_server_version {
     my $class     = shift;
@@ -325,7 +432,7 @@ sub last_insert_id {
     my $self = shift;
     my ($dbh, $table, $field) = @_;
     return undef if $dbh->{AutoCommit};
-    my ($id) = $dbh->selectrow_array($IDENTITY_SQL, undef, $table, $field);
+    my ($id) = $dbh->selectrow_array($dbh->prepare_cached($IDENTITY_SQL), undef, $table, $field);
     return $id;
 }
 
@@ -409,14 +516,7 @@ my @MESSAGE_KIND = (
 sub error_kind {
     my $self = shift;
     my (undef, $state, $errstr) = @_;
-    return $STATE_KIND{$state} if defined($state) && $STATE_KIND{$state};
-    return undef unless defined $errstr;
-
-    for my $pair (@MESSAGE_KIND) {
-        return $pair->[1] if $errstr =~ $pair->[0];
-    }
-
-    return undef;
+    return $STATE_KIND{$state // ''} // $self->_kind_from_text($errstr, \@MESSAGE_KIND);
 }
 
 =pod
@@ -485,11 +585,7 @@ written: Exasol always refuses the change. Croaks for any other action.
 
 =item ($db_type, $check) = $dialect->enum_column($column, $enum, \@values)
 
-=item $sql = $dialect->create_table_as_sql($name, $select_sql, temp => 1)
-
-=item @sql = $dialect->drop_sql($name, $kind, \%spec, temp => 1)
-
-Each croaks, naming what Exasol lacks: generated columns, collations, enum types and checks, and temporary tables.
+Each croaks, naming what Exasol lacks: generated columns, collations, and enum types and checks.
 
     my $ok = eval { $exasol->generated_sql('"a" + 1'); 1 };    # croaks
 
@@ -507,17 +603,15 @@ sub fk_action_sql {
     return '' if lc($action // '') =~ m/^(?:restrict|no action)\z/;
     croak "Exasol has no foreign key actions, so 'on_delete' and 'on_update' can only be 'restrict' or 'no action'";
 }
-sub generated_sql       { croak "Exasol has no generated columns" }
-sub collate_sql         { croak "Exasol has no collations, so a column cannot take 'collate'" }
-sub create_enum_sql     { croak "Exasol has no enum types or check constraints, so a column cannot be an enum" }
-sub enum_column         { croak "Exasol has no enum types or check constraints, so a column cannot be an enum" }
-sub create_table_as_sql { croak "Exasol has no temporary tables" }
-sub drop_sql            { croak "Exasol has no temporary tables or views" }
+sub generated_sql   { croak "Exasol has no generated columns" }
+sub collate_sql     { croak "Exasol has no collations, so a column cannot take 'collate'" }
+sub create_enum_sql { croak "Exasol has no enum types or check constraints, so a column cannot be an enum" }
+sub enum_column     { croak "Exasol has no enum types or check constraints, so a column cannot be an enum" }
 
 sub create_table_sql {
     my $self = shift;
     my ($name, $spec, %opts) = @_;
-    croak "Exasol has no temporary tables" if $opts{temp};
+    $self->_refuse_temp if $opts{temp};
 
     my @columns = grep { !exists $_->{sql} } @{$spec->{columns}};
     croak "Exasol has no unique constraints, so the table '$name' cannot have a unique key" if @{$spec->{uniques} // []} || grep { $_->{unique} } @columns;
@@ -549,7 +643,6 @@ sub index_sql {
 
 These return the scan queries. They read C<EXA_ALL_TABLES>, C<EXA_ALL_VIEWS>,
 C<EXA_ALL_COLUMNS>, and C<EXA_ALL_CONSTRAINT_COLUMNS> in C<CURRENT_SCHEMA>.
-Each croaks if given the name of a temporary object, since Exasol has none.
 
     my $rows = $dbh->selectall_arrayref($dialect->pk_sql($dbh));    # [['users', 'id'], ...]
 
@@ -580,8 +673,6 @@ A foreign key to a table in another schema is left out.
 =cut
 
 sub tables_sql {
-    my $self = shift;
-    $self->_no_temp(@_);
     return <<"    EOT";
         SELECT TABLE_NAME, NULL
           FROM EXA_ALL_TABLES
@@ -594,8 +685,6 @@ sub tables_sql {
 }
 
 sub fields_sql {
-    my $self = shift;
-    $self->_no_temp(@_);
     return <<"    EOT";
         SELECT COLUMN_TABLE, COLUMN_NAME, COLUMN_TYPE, NULL,
                CASE WHEN COLUMN_DEFAULT IS NOT NULL OR COLUMN_IDENTITY IS NOT NULL THEN 1 END,
@@ -606,8 +695,6 @@ sub fields_sql {
 }
 
 sub pk_sql {
-    my $self = shift;
-    $self->_no_temp(@_);
     return <<"    EOT";
         SELECT CONSTRAINT_TABLE, COLUMN_NAME
           FROM EXA_ALL_CONSTRAINT_COLUMNS
@@ -617,15 +704,9 @@ sub pk_sql {
     EOT
 }
 
-sub unique_sql {
-    my $self = shift;
-    $self->_no_temp(@_);
-    return 'SELECT NULL, NULL, NULL FROM DUAL WHERE FALSE';
-}
+sub unique_sql { 'SELECT NULL, NULL, NULL FROM DUAL WHERE FALSE' }
 
 sub fk_sql {
-    my $self = shift;
-    $self->_no_temp(@_);
     return <<"    EOT";
         SELECT CONSTRAINT_TABLE, CONSTRAINT_NAME, COLUMN_NAME, REFERENCED_TABLE, REFERENCED_COLUMN
           FROM EXA_ALL_CONSTRAINT_COLUMNS
@@ -634,12 +715,6 @@ sub fk_sql {
            AND REFERENCED_SCHEMA = CURRENT_SCHEMA
       ORDER BY CONSTRAINT_TABLE, CONSTRAINT_NAME, ORDINAL_POSITION
     EOT
-}
-
-sub _no_temp {
-    my $self = shift;
-    my (undef, $temp) = @_;
-    croak "Exasol has no temporary tables or views" if defined $temp;
 }
 
 # Exasol names a text type with its character set, as in 'VARCHAR(20) UTF8'. The set is not part of the type.

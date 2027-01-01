@@ -84,6 +84,10 @@ counterparts.  The default method always returns C<Set::Object>
 objects, preserving previous behaviour and not second guessing the
 nature of your derived L<Set::Object> class.
 
+As the method drops a leading C<Set::Object> argument as its invocant,
+the imported C<set> function is a plain constructor instead, so that
+C<set(set(), "foo")> returns a set of two members (RT #93516).
+
 =head2 C<weak_set()>
 
 Return a new C<Set::Object::Weak>, filled with C<@members>.  You have
@@ -131,6 +135,45 @@ order.
 
 Note that the elements of a C<Set::Object> in list context are returned
 sorted - C<@$set> - so using the C<members> method is much faster.
+The sorted list is cached until the set is modified.
+
+=head2 key_by( [I<code>] )
+
+Make the set compare its reference members by the string returned by
+I<code>, called with the member as its only argument, instead of by
+their address.  Of the members with the same key, the set keeps the
+one inserted first.  C<includes>, C<remove> and the set operations
+then find a member by any object with the same key.  Members already
+in the set are re-inserted, so duplicates by key are dropped.
+Returns the set.
+
+  my $set = set({ hello => 1 }, { hello => 1 })->key_by(sub { $_[0]{hello} });
+  print $set->size;  # 1
+
+  # use overloaded stringification as the identity
+  $set->key_by(sub { "$_[0]" });
+
+The key is computed on insertion, so modifying a member in a way that
+changes its key leaves the set inconsistent.  The key function must
+return a defined value.  Scalar members are always compared as
+strings.  New sets returned by the set operations of a keyed set use
+the same key function.  Serialization (L</SERIALIZATION>) does not
+store the key function.
+
+C<key_by(undef)> makes the set compare by address again.
+
+=head2 key_function
+
+Returns the key function of the set, or C<undef>.
+
+=head2 each
+
+Returns the next member of the set, or C<undef> after the last one,
+which also resets the iteration.  Like the C<each> of L<Set::Scalar>:
+
+  while (defined(my $member = $set->each)) { ... }
+
+The iteration runs over the members the set had at its first call.
 
 =head2 size
 
@@ -490,7 +533,12 @@ This benchmark compares the unsorted members method, against the sorted @$ list 
 
 =head1 THREAD SAFETY
 
-This module is not thread-safe.
+Like other Perl data, sets are cloned for each new thread: a thread
+works on its own copy of a set, with its own copies of the members.
+Weak sets and keyed sets stay weak and keyed in the copy.
+
+Sets can not be shared with L<threads::shared>; using a shared set
+dies.
 
 =head1 AUTHOR
 
@@ -542,9 +590,28 @@ require AutoLoader;
 
 @EXPORT_OK = qw( ish_int is_int is_string is_double blessed reftype
 		 refaddr is_overloaded is_object is_key set weak_set );
-$VERSION = '1.43';
+$VERSION = '2.0';
 
 bootstrap Set::Object $VERSION;
+
+# The set method treats a leading Set::Object as its invocant, so export
+# a plain constructor function as set() instead (RT #93516).
+sub import {
+    my $class = shift;
+    if ($class eq __PACKAGE__ or $class eq 'Set::Object::Weak') {
+	my $callpkg = caller;
+	@_ = grep {
+	    my $is_set = $_ eq 'set' || $_ eq '&set';
+	    if ($is_set) {
+		no strict 'refs';
+		*{"${callpkg}::set"} = sub { $class->new(@_) };
+	    }
+	    !$is_set;
+	} @_;
+    }
+    unshift @_, $class;
+    goto &Exporter::import;
+}
 
 # Preloaded methods go here.
 
@@ -605,8 +672,9 @@ sub intersection
    my $s = shift;
    my $rem = $s->set($s->members);
 
-   while ($s = shift)
+   while (@_)
    {
+       $s = shift;
        if (!ref $s) {
 	   $s = $rem->new($s);
        }
@@ -614,6 +682,7 @@ sub intersection
        croak("Tried to form intersection between Set::Object & "
 	     .(ref($s)||$s)) unless UNIVERSAL::isa($s, __PACKAGE__);
 
+       $s = $rem->_keyed($s);
        $rem->remove(grep { !$s->includes($_) } $rem->members);
    }
 
@@ -654,8 +723,10 @@ sub difference
 
    my $s;
    if ( $r ) {
+       $s1 = $s2->_keyed($s1);
        $s = $s2->set( grep { !$s1->includes($_) } $s2->members );
    } else {
+       $s2 = $s1->_keyed($s2);
        $s = $s1->set( grep { !$s2->includes($_) } $s1->members );
    }
    $s;
@@ -759,7 +830,7 @@ use overload
 			      tie %h, $self->tie_hash_pkg, [], $self;
 			      \%h },
    '@{}'  =>		sub { my $self = shift;
-			      my @h = {};
+			      my @h = ();
 			      tie @h, $self->tie_array_pkg, [], $self;
 			      \@h },
    'bool'  =>		sub { 1 },
@@ -778,10 +849,15 @@ sub tie_array_pkg { "Set::Object::TieArray" };
       Scalar::Util::weaken($tie->[1]);
       return $tie;
   }
-  # note the sort here
+  # note the sort here. It is cached until the set changes, otherwise
+  # iterating over @$set would sort for every element (RT #90070).
   sub promote {
       my $self = shift;
-      @{$self->[0]} = sort $self->[1]->members;
+      my $gen = $self->[1]->_generation;
+      if (!defined $self->[2] or $self->[2] != $gen) {
+	  @{$self->[0]} = sort $self->[1]->members;
+	  $self->[2] = $gen;
+      }
       return $self->[0];
   }
   sub commit {
@@ -852,19 +928,21 @@ sub tie_array_pkg { "Set::Object::TieArray" };
   }
   sub SPLICE {
       my $self = shift;
+      my $array = $self->promote;
       my @rv;
       # perl5--
-      if ( @_ == 1 ) {
-	  splice @{$self->promote}, $_[0];
+      if ( @_ == 0 ) {
+	  @rv = splice @$array;
       }
-      elsif ( @_ == 2 ) {
-	  splice @{$self->promote}, $_[0], $_[1];
+      elsif ( @_ == 1 ) {
+	  @rv = splice @$array, $_[0];
       }
       else {
-	  splice @{$self->promote}, $_[0], $_[1], @_;
+	  my ($offset, $length) = splice @_, 0, 2;
+	  @rv = splice @$array, $offset, $length, @_;
       }
       $self->commit;
-      @rv;
+      wantarray ? @rv : $rv[-1];
   }
 }
 
@@ -1092,6 +1170,14 @@ sub as_string_callback {
     }
 }
 
+sub each {
+    my $self = shift;
+    my $iter = $self->_iterator || $self->_iterator([ $self->members ]);
+    return shift @$iter if @$iter;
+    $self->_iterator(undef);
+    return undef;
+}
+
 sub elements {
     my $self = shift;
     return $self->members(@_);
@@ -1109,11 +1195,34 @@ sub member {
 
 sub set {
     local $@;
+    my $keyfn;
     if (eval { $_[0]->isa(__PACKAGE__) }) {
-    	shift;
+	my $self = shift;
+	$keyfn = $self->key_function if ref $self;
     }
-    __PACKAGE__->new(@_);
+    return __PACKAGE__->new(@_) unless $keyfn;
+    my $set = __PACKAGE__->new->key_by($keyfn);
+    $set->insert(@_);
+    $set;
 }
+
+# $other, or a copy of it keyed like $self, for lookups by $self's keys
+sub _keyed {
+    my ($self, $other) = @_;
+    my $keyfn = $self->key_function;
+    return $other if !$keyfn or ($other->key_function || 0) == $keyfn;
+    $self->set($other->members);
+}
+
+sub key_by {
+    my $self = shift;
+    my @members = $self->members;
+    $self->_set_key_function(shift);
+    $self->clear;
+    $self->insert(@members);
+    $self;
+}
+
 sub weak_set {
     my $self = __PACKAGE__->new();
     $self->weaken;

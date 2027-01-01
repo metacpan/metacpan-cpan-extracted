@@ -15,7 +15,7 @@ use YAML::Tiny;
 
 use Role::Tiny;
 
-our $VERSION = '2.6.7';
+our $VERSION = '2.6.8';
 
 ########################################################################
 sub cmd_add_plugin {

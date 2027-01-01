@@ -1,3 +1,11 @@
+# 0.005001
+
+- Fix: stop depending on a long-standing Perl bug where lexical variables in if/elsif blocks aren't destroyed until the enclosing scope ends.
+
+# 0.005000
+
+- New feature: give paths on the command line to limit fixup commits to those files only. Thanks to Ivan Shapovalov for the idea and Daniel Lange for the implementation.
+
 # 0.004007
 
 - Use the `--no-prefix` option for calls to `git diff` so that git-autofixup works regardless the configured values of the relatively new diff.srcPrefix and diff.dstPrefix variables, added in Git 2.45.0, as well as the older diff.noPrefix and diff.mnemonicPrefix.

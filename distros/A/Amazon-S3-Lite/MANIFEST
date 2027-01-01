@@ -6,6 +6,7 @@ lib/Amazon/S3/Lite/Lifecycle.pm
 lib/Amazon/S3/Lite/Lock.pm
 lib/Amazon/S3/Lite/Lock/Guard.pm
 lib/Amazon/S3/Lite/Logger.pm
+lib/Amazon/S3/Lite/Notification.pm
 lib/Amazon/S3/Lite/Policies.pm
 Makefile.PL
 MANIFEST			This list of files
@@ -17,5 +18,6 @@ t/02-put-bucket-website.t
 t/03-lock.t
 t/04-bucket-tagging.t
 t/05-bucket-lifecycle.t
+t/06-bucket-notification.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

@@ -81,7 +81,7 @@ fu-compare - Find the common sequences between two files
 
 =head1 VERSION
 
-version 1.7.2
+version 1.7.3
 
 =head1 SYNOPSIS
 

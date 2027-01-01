@@ -92,8 +92,8 @@ sub column_type_checks {
     }
 }
 
-# The MySQL family stores and reports a boolean as tinyint(1), and MariaDB a json as longtext.
-my %REPORTED = (mysql => {boolean => 1, bool => 1}, mariadb => {boolean => 1, bool => 1, json => 1});
+# The MySQL family stores and reports a boolean as tinyint(1).
+my %REPORTED = (mysql => {boolean => 1, bool => 1}, mariadb => {boolean => 1, bool => 1});
 
 # The column types a database says it has, without the ones that only its own tables use. The help tables of MySQL and
 # MariaDB mix types with topics about types, so they are not used here.

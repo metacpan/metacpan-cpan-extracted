@@ -12,6 +12,9 @@ use Praxo::Json ();
 use Praxo::Candidate::Options ();
 use Praxo::Candidate::Errors ();
 use Praxo::Candidate::Tools ();
+use Praxo::Candidate::Model ();
+use Praxo::Candidate::RegistrySnapshot ();
+use Praxo::Lifecycle ();
 
 my $run_sequence = 0;
 
@@ -213,8 +216,10 @@ sub _wrap_middleware {
 sub _execute {
     my ($options, $session, $prompt) = @_;
     my $max_steps = ($options->{max_steps} // 0) > 0 ? $options->{max_steps} : 8;
-    my $run_id = 'run-' . time() . '-' . (++$run_sequence);
+    my $run_id = Praxo::Lifecycle::new_id();
     return Praxo::ExecutionCorrelation::_run_scope($run_id, $session->{id}, sub {
+    return Praxo::Lifecycle::with_run(
+        $options->{lifecycle_observer}, $run_id, $session->{id}, sub {
     my @messages = @{ $session->{messages} // [] };
     if (length($options->{system_prompt} // '')) {
         unshift @messages, Praxo::Models::message_text(
@@ -248,22 +253,7 @@ sub _execute {
         for $step (1 .. $max_steps) {
             Praxo::Execution::check_deadline();
             Praxo::Candidate::Tools::_check_cancelled($options);
-            Praxo::Candidate::Tools::_authorize($options, Praxo::Models::action(
-                kind => 'model.generate', session_id => $session->{id},
-            ));
-            if ($options->{context}) {
-                my ($compacted, $context_ok) = $options->{context}->compact(\@messages);
-                Praxo::Errors::praxo_error('AGENT_CONTEXT_BUDGET', 'context budget')
-                    unless $context_ok;
-                @messages = @$compacted;
-            }
-            my $request = Praxo::Models::request(
-                messages => \@messages,
-                tools => $options->{tools} ? $options->{tools}->specs() : [],
-                tool_choice => $options->{tool_choice},
-            );
-            Praxo::Execution::check_deadline();
-            my $response = _generate($options, $request);
+            my $response = _model_step($options, $session->{id}, \@messages);
             Praxo::Execution::check_deadline();
             Praxo::Candidate::Tools::_check_cancelled($options);
             $usage = Praxo::Models::usage_plus($usage, $response->{usage} // {});
@@ -389,6 +379,7 @@ sub _execute {
     }
     return $result;
     });
+    });
 }
 
 sub _emit_stream {
@@ -449,14 +440,24 @@ sub _generate {
                         $handler->($delta);
                     });
                 };
-                return _validate_response($model->generate_stream($req, $wrapped));
+                return Praxo::Lifecycle::span('modelAttempt', sub {
+                    my $response = _validate_response($model->generate_stream($req, $wrapped));
+                    Praxo::Execution::check_deadline();
+                    Praxo::Candidate::Tools::_check_cancelled($options);
+                    return $response;
+                });
             });
         };
     } else {
         $base = sub {
             my ($req) = @_;
             return Praxo::Candidate::Boundary::call('model.generate', sub {
-                return _validate_response($model->generate($req));
+                return Praxo::Lifecycle::span('modelAttempt', sub {
+                    my $response = _validate_response($model->generate($req));
+                    Praxo::Execution::check_deadline();
+                    Praxo::Candidate::Tools::_check_cancelled($options);
+                    return $response;
+                });
             });
         };
     }
@@ -491,26 +492,5 @@ sub _copy {
     }
     return $value;
 }
-
-package Praxo::Candidate::RegistrySnapshot;
-
-use strict;
-use warnings;
-use Praxo::Errors ();
-
-sub new {
-    my ($class, $tools, $specs) = @_;
-    my @sorted = sort { $a->{name} cmp $b->{name} } @$specs;
-    return bless { tools => $tools, specs => \@sorted }, $class;
-}
-
-sub get {
-    my ($self, $name) = @_;
-    Praxo::Errors::praxo_error('TOOL_NOT_FOUND', 'tool is not registered')
-        unless exists $self->{tools}{$name};
-    return $self->{tools}{$name};
-}
-
-sub specs { $_[0]->{specs} }
 
 1;

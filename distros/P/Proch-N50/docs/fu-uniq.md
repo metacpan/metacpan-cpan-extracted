@@ -27,37 +27,61 @@ Key features:
 - **-k**, **--keepname**
 
     Use the name of the first occurrence of each unique sequence as the cluster name.
-    This is useful for maintaining meaningful identifiers. Default: ON
+    Existing `;size=N;` annotations are removed from the label and replaced with
+    the combined abundance. This option is enabled by default; use
+    `--nokeepname` to generate names from the prefix and counter instead.
 
 - **-m**, **--min-size** _N_
 
     Only output sequences that appear at least N times. This helps filter out
-    rare sequences or potential sequencing errors. Default: 0 (no filtering)
+    rare sequences or potential sequencing errors. Default: 0 (no filtering).
 
 - **--size-as-comment**
 
-    Add size information as a comment rather than part of the sequence name.
-    This affects the format of the output headers. Default: OFF
+    Add size information as a comment (tab-separated) rather than as part of the
+    sequence name. Default: OFF.
 
     Example with option OFF:
         >seq1;size=10;
     Example with option ON:
-        >seq1    size=10;
+        >seq1	size=10;
 
 ## Output Formatting
 
 - **-p**, **--prefix** _STR_
 
-    Prefix for sequence names when not using --keepname. Default: 'seq'
+    Prefix for sequence names when not using `--keepname`. Default: `seq`.
 
 - **-s**, **--separator** _STR_
 
-    Character(s) to separate prefix from sequence number. Default: '.'
+    Character(s) to separate prefix from sequence number. Default: `.`.
 
 - **-w**, **--line-width** _N_
 
     Width for wrapping FASTA sequence lines. Use 0 for single-line sequences.
-    Default: 80
+    Default: 80.
+
+## Other Options
+
+- **--quiet**
+
+    Suppress debug/progress messages.
+
+- **--debug**
+
+    Enable debug output.
+
+- **--citation**
+
+    Print citation information and exit.
+
+- **--version**
+
+    Print version information and exit.
+
+- **--help**
+
+    Display this help page and exit.
 
 # EXAMPLES
 
@@ -89,8 +113,8 @@ Add size as comment:
 # NOTES
 
 - Memory usage scales with the number of unique sequences
-- Sequence comparison is case-insensitive
-- Size annotations in input files (;size=N;) are respected and combined
+- Sequence comparison is case-insensitive; output sequences are uppercase
+- Size annotations in input headers (`;size=N;`) are respected and combined
 
 # MODERN ALTERNATIVE
 

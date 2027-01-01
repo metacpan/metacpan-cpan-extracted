@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Glossary;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 =pod
 
@@ -14,9 +14,8 @@ DBIx::QuickORM::Manual::Glossary - The terms the DBIx::QuickORM documentation us
 
 =head1 DESCRIPTION
 
-This page defines the words the documentation uses with a meaning of its own
-in QuickORM, in alphabetical order. Each entry links to the page that covers
-the topic in depth.
+This page lists, in alphabetical order, the terms that have a special meaning
+in this documentation. Each entry links to the page that explains the topic.
 
 =head1 TERMS
 
@@ -41,15 +40,22 @@ every field asked for. See L<DBIx::QuickORM::Manual::Caching/HOW LONG ROWS STAY 
 The copy of a row's data that the ORM treats as current, also called the
 canon. A row object is canonical while it holds this copy, even if the
 database has changed since, and stale once another copy replaces it.
-C<is_canon()> on a row tells you whether it is canonical, and
-L</enforce_canon> decides whether you can write it when it is not. See
+C<is_canon()> on a row returns true if the row is canonical. By default, the
+ORM refuses to write a stale row (L</enforce_canon>). See
 L<DBIx::QuickORM::Manual::Caching>.
 
 =head2 common name
 
-A name for what a column is used for, such as C<json>, C<uuid> or
-C<indexed_text>. A type lists the common names it looks for, and a dialect has a
-column type for each that it knows. See L<DBIx::QuickORM::Manual::Dialects/"COLUMN TYPES">.
+A name for a kind of column that means the same on every database, such as
+C<json>, C<uuid>, or C<indexed_text>. Each L</dialect> has its own column type
+for a common name. For example, C<json> is C<jsonb> on PostgreSQL. See
+L<DBIx::QuickORM::Manual::Dialects/"COLUMN TYPES">.
+
+=head2 component
+
+One table of a join, with its name in that join. The name is the table name,
+unless you pass C<as> to C<join()>. Write a field of a join as
+C<component.field>, such as C<author.name>. See L<DBIx::QuickORM::Manual::Joins>.
 
 =head2 computed field
 
@@ -80,17 +86,26 @@ See L<DBIx::QuickORM::Manual::Values>.
 
 =head2 deleted row
 
-A row object whose row the ORM knows is gone from the database. That happens
-when you delete it, when C<delete()> on a handle with
-C<< mark_deleted => 1 >> removes its row (only under the default C<Identity>
-L</lookup table>), or when the ORM tries to read the row and does not find it.
-C<was_deleted()> on the row returns true. See L<DBIx::QuickORM::RowState>.
+A row object for a row that is no longer in the database, as far as the ORM
+knows. C<was_deleted()> on it returns true. This happens in one of these ways:
+
+=over 4
+
+=item * You delete it with C<delete()> on the row, or with C<delete_row()> on the ORM.
+
+=item * You call C<< delete(mark_deleted => 1) >> on a handle that matches its row. This works only with the default L</lookup table>, C<Identity>.
+
+=item * The ORM reads the row by its primary key, such as in C<refresh()>, and the row is not there. A handle that finds no row does not count.
+
+=back
+
+See L<DBIx::QuickORM::RowState>.
 
 =head2 dialect
 
-The object that holds what QuickORM needs to know about one database: how to
-quote names, which features the database supports, how to write its SQL, and
-how to L</scan> its schema. See L<DBIx::QuickORM::Manual::Dialects>.
+The object for one kind of database, such as PostgreSQL or SQLite. The ORM uses
+it to quote names, to write SQL, to L</scan> the schema, and to check which
+features the database supports. See L<DBIx::QuickORM::Manual::Dialects>.
 
 =head2 elective table
 
@@ -99,11 +114,11 @@ not croak. See L<DBIx::QuickORM::Manual::ScanOverrides/"TABLES THAT MAY BE MISSI
 
 =head2 enforce_canon
 
-An ORM option, also accepted by the write methods, that stops writes from
-stale row data. It is on by default, so C<update()> and C<delete()> croak for
-row data that is not the L</canonical copy>. Inside a transaction the ORM's
-setting is ignored, and only C<< enforce_canon => 0 >> passed to the write
-call turns the check off. See L<DBIx::QuickORM::Manual::Caching/ENFORCE_CANON>.
+An option of the ORM and of the write methods. It is on by default, so
+C<update()> and C<delete()> croak for row data that is not the
+L</canonical copy>. The check is about the copy, not about its fields. Inside a
+transaction the ORM's setting is ignored, and only C<< enforce_canon => 0 >>
+passed to the write call turns the check off. See L<DBIx::QuickORM::Manual::Caching/ENFORCE_CANON>.
 
 =head2 handle
 
@@ -114,22 +129,13 @@ delete the rows it matches. See L<DBIx::QuickORM::Handle>.
 
 =head2 key_lost
 
-A row whose primary key is unknown. This happens when the ORM cannot learn the
-key stored by the database:
+A row whose primary key is NULL or not known to the ORM. Reading a primary key
+field, fetching, updating, or deleting such a row croaks.
 
-=over 4
-
-=item * A write set the key with C<sql()> and the database cannot return it.
-
-=item * An insert wrote no row and no key was known.
-
-=item * On MySQL, an insert left out a key that has no C<AUTO_INCREMENT>.
-
-=back
-
-After that, reading a primary key field, fetching, updating, or deleting the
-row will croak. See
-L<DBIx::QuickORM::Manual::ReadBack/READING THE KEY>.
+For example, a write set the key with C<sql()>, and the database cannot return
+it. L<DBIx::QuickORM::Manual::ReadBack/READING THE KEY> and
+L<DBIx::QuickORM::Manual::ReadBack/INSERTS THAT REPORT NO ROW> list the other
+causes.
 
 =head2 lookup table
 
@@ -143,7 +149,7 @@ named by the ORM's C<lookup> argument:
 
 =item * C<Scoped> - It caches nothing. Inside a transaction, it refuses writes from row data read outside that transaction, and from rolled-back row data.
 
-=item * C<Unchecked> - It caches nothing and checks nothing, so it has no safety net.
+=item * C<Unchecked> - It caches nothing and does not check whether row data is current, so it has no safety net.
 
 =back
 
@@ -152,9 +158,10 @@ L<DBIx::QuickORM::LookupTable>.
 
 =head2 map
 
-The ORM's record of the tables, fields, primary keys, and foreign keys it
-knows about, built by the L</scan>, built from an L</ORM class>'s schema by C<offline()>, or given to C<new()> as C<db_map>. C<db_map()> on the ORM returns it. See
-L<DBIx::QuickORM::Map>.
+The tables, fields, primary keys, and foreign keys that the ORM knows about.
+The ORM builds the map with the L</scan>. C<offline()> builds it from the code
+of an L</ORM class> instead, and you can also pass a map to C<new()> as
+C<db_map>. C<db_map()> on the ORM returns it. See L<DBIx::QuickORM::Map>.
 
 =head2 markers
 
@@ -212,17 +219,33 @@ come from L<DBIx::QuickORM::Role::Row>.
 
 =head2 row state
 
-Facts the ORM keeps about each row data hash, stored outside the hash. They are
-also called the row metadata. They say whether the row was deleted, was built by
-L</vivify> and not inserted yet, was read or written in a transaction that
-rolled back, or has lost its key (L</key_lost>). C<is_in_db()> and
-C<was_deleted()> on a row object read them. See L<DBIx::QuickORM::RowState>
-and L<DBIx::QuickORM::Manual::RowData/"WHAT THE ORM KEEPS ABOUT A HASH">.
+Something that the ORM remembers about a row, but does not store in its
+L</row data>:
+
+=over 4
+
+=item * The row was deleted. C<was_deleted()> on the row returns true.
+
+=item * The row is not in the database yet (L</vivify>). C<is_in_db()> on the row returns false.
+
+=item * The row was read or written in a transaction that rolled back.
+
+=item * The ORM does not know the primary key of the row (L</key_lost>).
+
+=back
+
+See L<DBIx::QuickORM::RowState> and
+L<DBIx::QuickORM::Manual::RowData/"DELETED AND ROLLED-BACK ROW DATA">.
 
 =head2 scan
 
-When the ORM is built without a map, it reads the tables, columns, keys, and
-foreign keys from the database. That is the scan, and it builds the L</map>. See
+Reading the tables, columns, keys, and foreign keys from the database. The
+result is the L</map>. If you pass a map to C<new()>, the ORM does not scan.
+
+A process scans each database once, when an ORM first connects to it. A second
+ORM uses the same scan, so it does not know a table that was created later. To
+scan again, pass C<< rescan => 1 >> to C<new()>. An in-memory SQLite or DuckDB
+database is scanned again by each C<new()>. See
 L<DBIx::QuickORM::Manual::ScanOverrides>.
 
 =head2 schema building

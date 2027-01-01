@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::TempTables;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 =pod
 
@@ -19,6 +19,12 @@ or a query, and use them like any table. It also covers the database's own
 views, which the scan finds and you query like tables.
 
 =head1 TEMPORARY TABLES
+
+C<temp_table()> currently works on PostgreSQL, MySQL, MariaDB, SQLite, and
+DuckDB. C<temp_view()> works on the same databases, except that MySQL and
+MariaDB have no temporary views. Other dialects may add support later. Both
+methods croak on the other databases, and with the generic dialect
+(L<DBIx::QuickORM::Manual::Dialects/TEMPORARY TABLES AND VIEWS>).
 
 See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
 documentation uses. C<$id> is a user's id.
@@ -72,7 +78,7 @@ B<NOTES:>
 
 =item 1.
 
-Import C<:temp> with a C<use> statement of its own, after any DSL blocks in the package.
+Import C<:temp> with a C<use> statement of its own, after any other DSL blocks in the package. Importing it removes the other DSL keywords, such as C<orm> and C<table>, from the package.
 
 =item 2.
 
@@ -160,17 +166,13 @@ B<NOTES:>
 
 =item 1.
 
-C<temp_table()> on the same handle returns the same object, even after its table is dropped. Pass C<< rebuild => 1 >> to create the table again.
+The handle keeps one table and one view. C<temp_table()> and C<temp_view()> return the same object each time, even after the table or view is dropped. Pass C<< rebuild => 1 >> to create it again.
 
 =item 2.
 
-C<temp_view()> on the same handle also returns the same object, even after its view is dropped. Pass C<< rebuild => 1 >> to create the view again.
-
-=item 3.
-
 If you call a modifier such as C<where()> on the handle, the new handle does not keep the table.
 
-=item 4.
+=item 3.
 
 C<temp_table()> croaks on a handle in C<async>, C<aside>, or C<forked> mode. C<sync()> returns a copy of the handle without the mode.
 
@@ -211,7 +213,19 @@ In an ORM class, C<enum 'mood'> in a column uses the values of the class's named
 
 =item 3.
 
-C<identity> is an identity on PostgreSQL 10+, C<AUTO_INCREMENT> on MySQL and MariaDB (the column must be a key), and a temporary sequence on DuckDB. On SQLite it is the rowid when the column is the sole C<integer> primary key. On SQLite, an identity column outside the primary key is numbered by a trigger and a helper table. An identity column in the primary key must be its sole C<integer> column.
+C<identity> numbers the rows. Each database does it in its own way:
+
+=over 4
+
+=item * PostgreSQL 10 and later - With an identity column.
+
+=item * MySQL and MariaDB - With C<AUTO_INCREMENT>. The column must be a key.
+
+=item * DuckDB - With a temporary sequence.
+
+=item * SQLite - In the primary key, the column must be the only one, and its type must be C<integer>. It is then the rowid. Outside the primary key, a trigger and a helper table number the rows.
+
+=back
 
 =item 4.
 
@@ -287,7 +301,7 @@ B<NOTES:>
 
 =item 1.
 
-MySQL and MariaDB have no temporary views, so C<temp_view()> croaks there. On Oracle, SQL Server, Firebird, and Exasol, both C<temp_table()> and C<temp_view()> croak (L<DBIx::QuickORM::Manual::Dialects/TEMPORARY TABLES AND VIEWS>).
+MySQL and MariaDB have no temporary views, so C<temp_view()> croaks there.
 
 =item 2.
 
@@ -305,6 +319,10 @@ Pass C<pk> to set the view's primary key.
 
 =head1 LIFETIME
 
+A temporary table or view lasts until you drop it, until a rollback undoes its
+creation (L</TRANSACTIONS>), or until the connection that made it ends. The ORM
+does not drop it when its object goes out of scope.
+
     my $again = $orm->temp($scores->name);
     $again->drop;
 
@@ -318,31 +336,27 @@ B<NOTES:>
 
 =item 1.
 
-A temporary table or view belongs to the connection that made it, and lasts until dropped or until that connection ends. Nothing is dropped when an object goes out of scope.
+In a long-running process, drop what you no longer need. Drop views before the tables they read.
 
 =item 2.
 
-In a long-running process, drop what you no longer need. Drop views before the tables they read.
+Once a temporary table or view is gone, C<handle()> and C<drop()> on its object croak, and C<is_live()> returns false. C<< $orm->handle($name) >> croaks too. A handle made before the drop croaks as well, even when a newer table took the name.
 
 =item 3.
 
-Once a temporary table or view is gone, C<handle()> and C<drop()> on its object croak, and C<is_live()> returns false. C<< $orm->handle($name) >> croaks too. A handle made before the drop croaks as well, even when a newer table took the name.
+PostgreSQL refuses to drop a table that a temporary view reads. SQLite and DuckDB drop it, and the view then fails when you use it.
 
 =item 4.
 
-If you drop a table that a temporary view reads, the database decides what happens. PostgreSQL refuses. SQLite and DuckDB leave a view that fails when used.
+A forked child cannot use the parent's temporary tables and views. The child opens its own connection where it can (not with a given C<dbh>, an in-memory SQLite database, or DuckDB).
 
 =item 5.
 
-A forked child cannot use the parent's temporary tables and views. The child opens its own connection where it can (not with a given C<dbh>, an in-memory SQLite database, or DuckDB).
+C<aside> and C<forked> queries run on a second connection, so they croak on a temporary table or view.
 
 =item 6.
 
-C<aside> and C<forked> queries run on a second connection, so they croak on a temporary table or view.
-
-=item 7.
-
-Dropping a temporary table or view through the ORM also drops the prepared statements that name it, so a new table or view under that name can safely use other column types. If you drop and create the table again with SQL on the C<dbh>, the old statements stay, and PostgreSQL refuses them once a column's type has changed ("cached plan must not change result type").
+Drop a temporary table or view through the ORM, not with SQL on the C<dbh>. C<drop()> also removes the prepared statements that name it. If you drop the table with SQL and create it again with other column types, PostgreSQL refuses some of those statements ("cached plan must not change result type"). Others return wrong values, because they read them by the old type.
 
 =back
 

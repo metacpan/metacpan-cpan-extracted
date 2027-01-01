@@ -1,8 +1,6 @@
 Working Versions of DBD::Informix
 =================================
 
-@(#)$Id: Working.Versions,v 2015.1 2015/08/26 06:14:49 jleffler Exp $
-
 This file documents combinations of machine, operating system, Perl, DBI,
 DBD::Informix and Informix-ESQL/C which have been reported as working,
 along with the date, name and email address of the person notifying me of
@@ -1216,3 +1214,4 @@ Working Versions of DBD::Informix
     <Z_NOTES>         Optional Notes </Z_NOTES>
 </WORKING_VERSION>
 
+Copyright 2026 HCL Technologies Ltd.  All rights reserved.

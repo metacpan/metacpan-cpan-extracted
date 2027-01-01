@@ -1,3 +1,24 @@
+Thu Dec 31 15:36:49 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.5.0-1]:
+	* release-notes.md: 1.5.0
+	* release-notes/release-notes-1.5.0.md: new
+
+	[1.5.0]:
+	* VERSION: bump
+
+	[code]:
+	* deps.mk: generated
+	* lib/Amazon/S3/Lite/Notification.pm.in: new
+	- put_bucket_notification, delete_bucket_notification
+	* lib/Amazon/S3/Lite.pm.in
+	- with Amazon::S3::Lite::Notification, pod
+
+	[tests]:
+	* t/06-bucket-notification.t: new
+
+
+
 Sun Dec 27 19:20:20 2026  Rob Lauer  <rclauer@gmail.com>
 
 	[1.4.0]:

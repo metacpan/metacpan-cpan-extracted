@@ -17,8 +17,7 @@ do_for_all_dbs {
     $dbh->do("CREATE TABLE people (id INTEGER NOT NULL PRIMARY KEY, name VARCHAR(20), bio VARCHAR(100), prefs $json)");
     $dbh->do("CREATE TABLE notes (msg VARCHAR(20))");
 
-    # MariaDB reports JSON columns as longtext, so prefs is given its type.
-    my $orm = DBIx::QuickORM->new(dbh => $dbh, omit => {people => ['bio']}, types => {people => {prefs => 'JSON'}});
+    my $orm = DBIx::QuickORM->new(dbh => $dbh, omit => {people => ['bio']});
 
     my $stored = sub { $dbh->selectrow_array("SELECT $_[0] FROM people WHERE id = ?", undef, $_[1]) };
 
@@ -174,11 +173,11 @@ do_for_all_dbs {
         is($stale->field('name'), 'txn', "leaving the row unchanged");
 
         my $slim = DBIx::QuickORM::Row->new(orm => $orm, table => 'people', row_data => {id => 3});
-        like(dies { $slim->cas_update({name => 'x'}) },               qr/^The 'cas' field 'name' is not in the row data/,               "A compared field the row does not hold croaks");
-        like(dies { $row->cas_update('x') },                          qr/^cas_update\(\) needs a hashref of changes/,                   "Changes must be a hashref");
-        like(dies { $row->cas_update({name => 'x'}, auto_cas => 1) }, qr/^cas_update\(\) takes only the 'cas' and 'read_back' options/, "and only cas and read_back are taken");
-        like(dies { $row->cas_update({name => 'x'}, cas => []) },     qr/^cas_update\(\) needs a field to compare/,                     "An empty cas list croaks");
-        like(dies { $row->cas_update({}) },                           qr/^update_row\(\) needs a hashref of at least one change/,       "Empty changes croak as empty changes");
+        like(dies { $slim->cas_update({name => 'x'}) },               qr/^The 'cas' field 'name' is not in the row data/,                                   "A compared field the row does not hold croaks");
+        like(dies { $row->cas_update('x') },                          qr/^cas_update\(\) needs a hashref of at least one change/,                           "Changes must be a hashref");
+        like(dies { $row->cas_update({name => 'x'}, auto_cas => 1) }, qr/^Unknown argument\(s\) to cas_update\(\): auto_cas\. It takes: cas, read_back at/, "and only cas and read_back are taken");
+        like(dies { $row->cas_update({name => 'x'}, cas => []) },     qr/^cas_update\(\) needs a field to compare/,                                         "An empty cas list croaks");
+        like(dies { $row->cas_update({}) },                           qr/^cas_update\(\) needs a hashref of at least one change/,                           "Empty changes croak");
         $stale->delete(enforce_canon => 0);
     };
 
@@ -317,8 +316,9 @@ do_for_all_dbs {
         is($row->field('msg'), 'hi',  "A row without a primary key reads what it has");
         is($row->pk,           undef, "and has no pk");
         for my $action (qw/update cas_update delete refresh is_canon/) {
-            my @args = $action =~ m/update/ ? ({msg => 'x'}) : ();
-            like(dies { $row->$action(@args) }, qr/^Cannot $action a row without a primary key \(table 'notes'\)/, "$action croaks");
+            my @args = $action =~ m/update/ ? ({msg => 'x'})      : ();
+            my $what = $action =~ m/_/      ? "call $action() on" : $action;
+            like(dies { $row->$action(@args) }, qr/^Cannot \Q$what\E a row without a primary key \(table 'notes'\)/, "$action croaks");
         }
 
         my $partial = DBIx::QuickORM::Row->new(orm => $orm, table => 'people', row_data => {name => 'x'});

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::ScanOverrides;
 use strict;
 use warnings;
 
-our $VERSION = '0.000041';
+our $VERSION = '0.000042';
 
 1;
 
@@ -79,7 +79,7 @@ C<override> takes any argument of C<new()> except the connection arguments.
                 # no type: the JSON text in and out
                 prefs => undef,
 
-                # no class: stays DateTime, with a format hint that drops fractional seconds
+                # no class: stays DateTime. A DateTime is written without its fractional seconds
                 created => {
                     format => sub {
                         my ($text) = @_;
@@ -122,15 +122,19 @@ Give a type as a name (C<JSON> is C<DBIx::QuickORM::Type::JSON>), as C<+Full::Cl
 
 =item 2.
 
-The hashref form takes C<class>, C<format>, and C<generate>. Without C<class> the field keeps its type.
+A hashref takes the keys C<class>, C<format>, and C<generate>, and the ORM croaks if it has any other key. Without C<class>, the field keeps its type.
 
 =item 3.
 
-The C<generate> key controls when the type generates a value for a key field that you leave out of an insert (L<DBIx::QuickORM::Manual::Keys>).
+C<format> is a sub that changes the text sent to the database. It gets the text returned by C<deflate()> on the type, and returns the text to send instead. The ORM calls it for values in inserts, updates, and C<where()>. It is not called when a field is read, for a value sent as given (such as a date given as text), or for a binary field (L<DBIx::QuickORM::Manual::Types/"REGISTERING TYPES">).
 
 =item 4.
 
-Either form replaces the field's hints. The ORM croaks if the hashref has any other key.
+The C<generate> key controls when the type generates a value for a key field that you leave out of an insert (L<DBIx::QuickORM::Manual::Keys>).
+
+=item 5.
+
+If you pass C<new()> a C<db_map>, an entry in C<types> also removes the C<format> and C<generate> that the map holds for the field.
 
 =back
 
@@ -141,7 +145,7 @@ Use C<type_options> to set hints for every field of a type:
     my $orm = DBIx::QuickORM->new(
         credentials  => \%credentials,
         type_options => {
-            DateTime => {format => sub { $_[0] =~ s/\.\d+//r }},    # drops fractional seconds on every DateTime field
+            DateTime => {format => sub { $_[0] =~ s/\.\d+//r }},    # write no fractional seconds, on every DateTime field
         },
     );
 
@@ -221,6 +225,8 @@ C<Boolean> also claims C<tinyint(1)> fields on MySQL and MariaDB, and C<bit> fie
 
 The ORM sets the session time zone when it connects. The default is C<UTC>.
 
+    use DateTime;
+
     my $ny = DBIx::QuickORM->new(
         credentials => \%credentials,
         time_zone   => 'America/New_York',    # or tz => ...
@@ -254,39 +260,44 @@ B<NOTES:>
 
 =item 1.
 
-The session time zone matters for timestamps with a time zone (such as C<users.created> on PostgreSQL). Their values come back in the session zone, and a DateTime with no zone is taken to be in the session zone.
+The session time zone matters for timestamps with a time zone (such as C<users.created> on PostgreSQL). If you write a DateTime with no zone, it is taken to be in the session zone.
 
 =item 2.
 
-A DateTime with a zone keeps its instant, whatever the session zone.
+PostgreSQL, MySQL, and MariaDB return such a value in the session zone. Other databases may return it in another zone (L<DBIx::QuickORM::Type::DateTime/"Fields with a time zone">).
 
 =item 3.
 
-Dates and timestamps without a zone are wall-clock values. They are written and read as they are, never converted.
+If you write a DateTime with a zone to such a field, it keeps its instant, whatever the session zone. In a field without a time zone, its date and time are stored as they are, and the zone is lost.
 
 =item 4.
 
-On MySQL and MariaDB, C<TIMESTAMP> is the zoned type and C<DATETIME> is the wall-clock type. During the hour that a daylight saving zone repeats, a C<TIMESTAMP> may read back an hour off.
+Dates and timestamps without a zone are wall-clock values. They are written and read as they are, never converted.
 
 =item 5.
 
-SQLite has no session time zone.
+On MySQL and MariaDB, C<TIMESTAMP> is the zoned type and C<DATETIME> is the wall-clock type. During the hour that a daylight saving zone repeats, a C<TIMESTAMP> may read back an hour off.
 
 =item 6.
 
-A named zone on MySQL and MariaDB needs the server's time zone tables. An offset such as C<+05:30> always works there. DuckDB takes names only.
+SQLite and SQL Server have no session time zone.
 
 =item 7.
 
-To show local times, keep the default C<UTC> and convert for display: C<< $value->datetime->set_time_zone($zone) >>.
+A named zone on MySQL and MariaDB needs the server's time zone tables. An offset such as C<+05:30> always works there. DuckDB takes names only.
 
 =item 8.
+
+To show local times, keep the default C<UTC> and convert for display: C<< $value->datetime->set_time_zone($zone) >>.
+
+=item 9.
 
 The ORM croaks if you give both C<time_zone> and C<tz>.
 
 =back
 
-L<DBIx::QuickORM::Manual::Dialects/"TIME ZONES"> and L<DBIx::QuickORM::Type::DateTime> have the details per database.
+For the session time zone on each database, see
+L<DBIx::QuickORM::Manual::Dialects/"TIME ZONES">.
 
 =head1 FIELDS SELECTED BY DEFAULT
 
@@ -351,7 +362,7 @@ After a read that leaves fields out, C<update()> can croak on a row object you f
 
 =head1 FOREIGN KEYS
 
-This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
+The examples in this section use the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
 
     # comments.user_id holds a users.id, but declares no foreign key
     my $orm = DBIx::QuickORM->new(
@@ -369,8 +380,6 @@ This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> do
     my @with_authors = $orm->handle('comments')->join('users')->all;
 
 In an ORM class:
-
-This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
 
     orm {
         table comments => sub {
@@ -394,7 +403,7 @@ For a one-off call, the C<via> argument adds the link without declaring a key (L
 
 =head1 PRIMARY KEYS
 
-This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
+The examples in this section use the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
 
     # a view has no primary key the database can report
     my $orm = DBIx::QuickORM->new(
@@ -405,8 +414,6 @@ This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> do
     my $popular = $orm->find(popular_posts => $post_id);
 
 In an ORM class:
-
-This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
 
     orm {
         view popular_posts => sub { pk 'id' };
@@ -430,7 +437,7 @@ The ORM croaks if C<pks> is given for a table that already has a primary key, or
 
 =item 4.
 
-After a write to the base table of a view, row objects you already fetched from the view still hold the old values, and C<find()> on the view can return the old values too while the row is cached. Call C<refresh()> on the ones that must be current.
+After you write to a table that a view reads, row objects from that view still hold the old values. C<find()> on the view can return the old values too, while that row is still in the row cache (L<DBIx::QuickORM::Manual::Caching/"HOW LONG ROWS STAY IN CACHE">). Call C<refresh()> on a row object that must be current.
 
 =back
 

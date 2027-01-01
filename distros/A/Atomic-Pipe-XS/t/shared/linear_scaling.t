@@ -20,8 +20,13 @@ skip_all 'timing test; set EXTENDED_TESTING=1 to run under AUTOMATED_TESTING'
 skip_all 'on GNU/Hurd, timing is dominated by a timer-tick wait each time the pipe fills' if $^O eq 'gnu';
 
 my $SMALL = 2 * 1024 * 1024;
-my $LARGE = 16 * 1024 * 1024;
 my $BOUND = 32;    # 8x the data; quadratic would be ~64x
+
+sub print_text {
+    my ($w, $text) = @_;
+    my $off = 0;
+    $off += syswrite($w->wh, $text, 65536, $off) while $off < length $text;
+}
 
 my %CASES = (
     # One huge multi-part message: reassembly must not rebuild it per part.
@@ -46,11 +51,26 @@ my %CASES = (
             }
         },
     },
+    # One line that arrives in many small reads. With larger ones, pure Perl stays
+    # under the bound even if each read searches the whole line again.
+    mixed_long_line => {
+        mixed     => 1,
+        read_size => 4096,
+        write     => sub { my ($w, $n) = @_; print_text($w, ('l' x ($n - 1)) . "\n") },
+    },
+    # One line whose last bytes could each start a frame. The reader looks at them
+    # one by one, and must not search the whole line again for each.
+    mixed_frame_starts => {
+        mixed => 1,
+        small => 128 * 1024,
+        write => sub { my ($w, $n) = @_; print_text($w, ('l' x ($n * 15 / 16)) . ("\x0E" x ($n / 16))) },
+    },
 );
 
 sub time_read {
     my ($case, $bytes) = @_;
     my ($r, $w) = Atomic::Pipe->pair($case->{mixed} ? (mixed_data_mode => 1) : ());
+    $r->read_size($case->{read_size}) if $case->{read_size};
 
     my $start = time;
     my $pid   = fork // die "fork: $!";
@@ -81,11 +101,15 @@ for my $name (sort keys %CASES) {
     local $SIG{ALRM} = sub { die "timed out: reading is far from linear\n" };
     alarm 120;
     my ($small, $large) = (9**9, 9**9);
-    for (1 .. 3) {
-        my $s = time_read($case, $SMALL);
-        my $l = time_read($case, $LARGE);
+    for my $run (1 .. 10) {
+        my $bytes = $case->{small} // $SMALL;
+        my $s = time_read($case, $bytes);
+        my $l = time_read($case, 8 * $bytes);
         $small = $s if $s < $small;
         $large = $l if $l < $large;
+
+        # Other programs can slow down a run, so measure again before it fails.
+        last if $run >= 3 && $large < $BOUND * $small;
     }
     alarm 0;
 
