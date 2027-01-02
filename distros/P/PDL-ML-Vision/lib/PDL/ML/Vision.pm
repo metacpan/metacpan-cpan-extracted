@@ -7,11 +7,11 @@ use Carp qw(croak);
 use PDL::ML;
 use PDL::ML::Vision::Transforms;
 
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 
 my %BACKENDS = (
     pdl    => 'PDL::ML::Vision::Transforms',
-    opencv => 'PDL::ML::Vision::OpenCV',
+    opencv => 'PDL::Transform::OpenCV',
 );
 
 sub _try_require {
@@ -59,6 +59,92 @@ sub transforms {
     return 'PDL::ML::Vision::Transforms';
 }
 
+sub imread {
+    my ($class, $path) = @_;
+    if (!defined $path && defined $class && -f $class) {
+        $path = $class;
+    }
+    croak 'imread requires an existing file path'
+        unless defined $path && length $path && -f $path;
+
+    # 1. Pure-Perl PNM (P6 RGB / P5 grayscale) fast path
+    if ($path =~ /\.(?:ppm|pgm|pnm)\z/i) {
+        return _read_pnm($path);
+    }
+
+    # 2. OpenCV Imgcodecs if installed
+    if (_try_require('PDL::OpenCV::Imgcodecs')) {
+        return PDL::OpenCV::Imgcodecs::imread($path, PDL::OpenCV::Imgcodecs::IMREAD_COLOR());
+    }
+
+    # 3. Core PDL::IO::Pic (rpic)
+    if (_try_require('PDL::IO::Pic')) {
+        my $img = PDL::IO::Pic::rpic($path);
+        return $img;
+    }
+
+    croak "Cannot decode '$path': install PDL::OpenCV or netpbm (for PDL::IO::Pic), or use PPM/PGM";
+}
+
+sub imwrite {
+    my ($class, $path, $img) = @_;
+    if (ref($path) && eval { $path->isa('PDL') }) {
+        $img  = $path;
+        $path = $class;
+    }
+    croak 'imwrite requires a file path and PDL ndarray'
+        unless defined $path && length $path && ref($img) && eval { $img->isa('PDL') };
+
+    if ($path =~ /\.(?:ppm|pgm|pnm)\z/i) {
+        return _write_pnm($path, $img);
+    }
+    if (_try_require('PDL::OpenCV::Imgcodecs')) {
+        return PDL::OpenCV::Imgcodecs::imwrite($path, $img);
+    }
+    if (_try_require('PDL::IO::Pic')) {
+        PDL::IO::Pic::wpic($img, $path);
+        return 1;
+    }
+    croak "Cannot encode '$path': install PDL::OpenCV or netpbm (for PDL::IO::Pic), or use PPM/PGM";
+}
+
+sub _read_pnm {
+    my ($path) = @_;
+    open my $fh, '<:raw', $path or croak "Cannot open '$path': $!";
+    local $/;
+    my $raw = <$fh>;
+    close $fh;
+
+    my ($magic, $w, $h, $maxval, $rest) =
+        $raw =~ /\A(P[56])\s+(?:#[^\n]*\n\s*)*(\d+)\s+(?:#[^\n]*\n\s*)*(\d+)\s+(?:#[^\n]*\n\s*)*(\d+)\s(.*)\z/s;
+    croak "Invalid PNM header in '$path'" unless defined $magic && $maxval == 255;
+
+    my $c = ($magic eq 'P6') ? 3 : 1;
+    my $expected = $c * $w * $h;
+    croak "Truncated PNM payload in '$path'" unless length($rest) >= $expected;
+    my $p = PDL->zeroes(PDL::byte(), $c, $w, $h);
+    ${ $p->get_dataref } = substr($rest, 0, $expected);
+    $p->upd_data;
+    return ($c == 1) ? $p->slice('(0),:,:')->sever : $p;
+}
+
+sub _write_pnm {
+    my ($path, $img) = @_;
+    my $b = $img->byte->sever;
+    my ($magic, $w, $h);
+    if ($b->ndims == 3 && $b->dim(0) == 3) {
+        ($magic, $w, $h) = ('P6', $b->dim(1), $b->dim(2));
+    } elsif ($b->ndims == 2) {
+        ($magic, $w, $h) = ('P5', $b->dim(0), $b->dim(1));
+    } else {
+        croak 'PNM imwrite requires a 2D (W, H) or 3D (3, W, H) ndarray';
+    }
+    open my $fh, '>:raw', $path or croak "Cannot write '$path': $!";
+    print {$fh} "$magic\n$w $h\n255\n", ${ $b->get_dataref };
+    close $fh;
+    return 1;
+}
+
 1;
 
 __END__
@@ -69,20 +155,22 @@ PDL::ML::Vision - Vision transforms, pluggable CV backends (OpenCV/PDL), and mod
 
 =head1 DESCRIPTION
 
-Provides TorchVision-style ndarray transforms in L<PDL::ML::Vision::Transforms>,
-model loading via L<PDL::ML>, and a pluggable backend registry designed so
-optional native computer-vision backends such as C<PDL::ML::Vision::OpenCV>
-(image/video I/O, color-space conversion, bicubic/affine warps, classical CV)
-slot cleanly into the C<PDL::ML::Vision::*> namespace.
+Reads and writes images, loads models with L<PDL::ML>, and keeps a list of
+backend packages for image processing. The transforms that prepare an image for a
+model are in L<PDL::ML::Vision::Transforms>.
 
 =head1 SYNOPSIS
 
+  use strict;
+  use warnings;
+  use PDL;
   use PDL::ML::Vision;
   use PDL::ML::Vision::Transforms qw(compose resize normalize);
 
+  my $img_cwh = sequence(byte, 3, 256, 256);
   my $pipe = compose(
-      resize(224, 224),
-      normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
+      sub { resize($_[0], 224, 224) },
+      sub { normalize($_[0], mean => [0.485, 0.456, 0.406], std => [0.229, 0.224, 0.225]) },
   );
   my $out = $pipe->($img_cwh);
 
@@ -90,37 +178,158 @@ slot cleanly into the C<PDL::ML::Vision::*> namespace.
 
 =head2 backends
 
-  my @available = PDL::ML::Vision->backends;
+=for ref
+<<<<<<< HEAD
 
-Returns the sorted list of installed backend names (for example C<'pdl'>, and
-C<'opencv'> when L<PDL::ML::Vision::OpenCV> from L<PDL::OpenCV> is installed).
+my @available = PDL::ML::Vision->backends;
+
+  my @available = PDL::ML::Vision->backends;
+=======
+>>>>>>> upstream/main
+
+List the backends that are installed.
+
+=for usage
+
+    my @names = PDL::ML::Vision->backends;
+
+Returns the names in alphabetical order. C<pdl> is
+L<PDL::ML::Vision::Transforms>, and C<opencv> is C<PDL::Transform::OpenCV>. This
+loads the package of every backend that it finds.
 
 =head2 backend
 
+=for ref
+<<<<<<< HEAD
+
+my $pkg = PDL::ML::Vision->backend; # prefers 'opencv', falls back to 'pdl' my $pdl = PDL::ML::Vision->backend('pdl'); # explicit pure-PDL backend
+
   my $pkg = PDL::ML::Vision->backend;           # prefers 'opencv', falls back to 'pdl'
   my $pdl = PDL::ML::Vision->backend('pdl');    # explicit pure-PDL backend
+=======
+>>>>>>> upstream/main
 
-Returns the package name of the requested vision backend, or auto-selects
-C<opencv> if installed and falls back to C<pdl>. Croaks if an explicitly named
-backend is unknown or not installed.
+Load a backend and return the name of its package.
+
+=for usage
+
+    my $package = PDL::ML::Vision->backend;
+    my $package = PDL::ML::Vision->backend('pdl');
+
+Without a name, this is C<opencv> if it is installed, and C<pdl> otherwise. Dies
+if the named backend is unknown or cannot be loaded.
 
 =head2 register_backend
 
-  PDL::ML::Vision->register_backend(custom => 'My::Vision::Backend');
+=for ref
+<<<<<<< HEAD
 
-Registers an additional vision backend package under C<$name>.
+PDL::ML::Vision->register_backend(custom => 'My::Vision::Backend');
+
+  PDL::ML::Vision->register_backend(custom => 'My::Vision::Backend');
+=======
+>>>>>>> upstream/main
+
+Add a backend.
+
+=for usage
+
+    PDL::ML::Vision->register_backend(custom => 'My::Vision::Backend');
+
+The arguments are a name and a package. The package is not loaded until it is
+needed. A backend with the same name is replaced. Returns 1, and dies if the name
+or the package is missing.
 
 =head2 load_model
 
-  my $model = PDL::ML::Vision->load_model('resnet50.onnx', device => 'cuda');
+=for ref
+<<<<<<< HEAD
 
-Loads a vision model via L<PDL::ML/load>, forwarding any options.
+my $model = PDL::ML::Vision->load_model('resnet50.onnx', device => 'cuda');
+
+  my $model = PDL::ML::Vision->load_model('resnet50.onnx', device => 'cuda');
+=======
+>>>>>>> upstream/main
+
+Load a model with L<PDL::ML>.
+
+=for usage
+
+    my $model = PDL::ML::Vision->load_model('resnet50.onnx', device => 'cuda');
+
+The options are passed to the C<load> method of L<PDL::ML>, and its result is
+returned. Dies if the path or URI is missing.
 
 =head2 transforms
 
-  my $t_pkg = PDL::ML::Vision->transforms;  # 'PDL::ML::Vision::Transforms'
+=for ref
+<<<<<<< HEAD
 
-Returns the default transforms package name.
+my $t_pkg = PDL::ML::Vision->transforms; # 'PDL::ML::Vision::Transforms'
+
+  my $t_pkg = PDL::ML::Vision->transforms;  # 'PDL::ML::Vision::Transforms'
+=======
+>>>>>>> upstream/main
+
+Return the name of the package with the transforms.
+
+=for usage
+
+    my $package = PDL::ML::Vision->transforms;
+
+This is always C<PDL::ML::Vision::Transforms>, whatever backends there are.
+
+=head2 imread
+
+=for ref
+
+Read an image file.
+
+=for usage
+
+    my $image = PDL::ML::Vision->imread('photo.ppm');
+
+The ending of the name decides how the file is read:
+
+=over 4
+
+=item C<.ppm>, C<.pgm>, and C<.pnm>
+
+Read in Perl. The result is a C<byte> ndarray of dimensions (3, width, height)
+for colour, with red first, or (width, height) for grey. The first row of the
+image is at height 0. Only the binary formats P6 and P5 with a largest value of
+255 are supported.
+
+=item Others
+
+Read by C<PDL::OpenCV::Imgcodecs> if it is installed, as a colour image with the
+channels in the order of OpenCV: blue, green, red. Otherwise read by C<rpic> of
+L<PDL::IO::Pic>, and returned as it comes from there.
+
+=back
+
+Dies if the file does not exist or cannot be decoded.
+
+=head2 imwrite
+
+=for ref
+
+Write an image file.
+
+=for usage
+
+    PDL::ML::Vision->imwrite('photo.ppm', $image);
+
+For names that end in C<.ppm>, C<.pgm>, or C<.pnm>, the image has the dimensions
+(3, width, height) or (width, height), and it dies otherwise. Colour images are
+written as P6 and grey ones as P5, whatever the ending is. The values are
+converted to C<byte> without scaling, so multiply an image between 0 and 1 by 255
+first. Returns 1.
+
+Other files are written by C<PDL::OpenCV::Imgcodecs> if it is installed, which
+expects blue first, and its result is returned. Otherwise C<wpic> of
+L<PDL::IO::Pic> writes them. Dies if neither is installed, or if the path or the
+ndarray is missing.
 
 =head1 STATUS
 

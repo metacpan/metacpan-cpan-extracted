@@ -41,6 +41,8 @@ use ExtUtils::MakeMaker qw(prompt WriteMakefile);
 
 my %prereq = (
         'IO::Socket'        => 0,
+        # The Socket in Strawberry Perl has no IPv6, but one from CPAN does
+        'Socket'            => $^O eq 'MSWin32' ? '2.043' : '1.94',
         'File::Spec'        => 0,
         'File::HomeDir'     => 0,
 );
@@ -55,8 +57,8 @@ my %SSH_PREREQ = (
     },
 
     2 => {
-        'CryptX'            => '0.032',
-        'Crypt::Curve25519' => '0.05',
+        'CryptX'            => '0.081',
+        'Crypt::Curve25519' => '0.07',
     },
 );
 
@@ -65,6 +67,7 @@ $SSH_PREREQ{3} = { map %{$SSH_PREREQ{$_}}, 1..2 };
 my $p = do {
 	if( caller ) { 3 }
 	else {
+		warn_deprecated();
 		prompt_for_protocol();
 		}
 	};
@@ -87,6 +90,23 @@ MSG
 		print "\n";
 		}
 	}
+
+BEGIN {
+use ExtUtils::MM_Any;
+no warnings qw(redefine);
+
+# get rid of the warning about README.pod, because I'm using it.
+# It's also in INSTALL.SKIP
+sub ExtUtils::MM_Any::libscan {
+    my($self,$path) = @_;
+
+    my($dirs,$file) = ($self->splitpath($path))[1,2];
+    return '' if grep /^(?:RCS|CVS|SCCS|\.svn|_darcs)$/,
+                     $self->splitdir($dirs), $file;
+
+    return $path;
+	}
+}
 
 use File::Spec::Functions qw(catfile);
 
@@ -134,7 +154,7 @@ my %WriteMakefile = (
 			},
 		},
 
-	'clean' => { FILES => "$dist-*" },
+	'clean' => { FILES => "$dist-[0-9]* $dist-v[0-9]*" },
 	);
 
 sub arguments { \%WriteMakefile }
@@ -156,6 +176,14 @@ sub do_it {
 	eval "require $minimum_perl;" or die $@;
 
 	WriteMakefile( %$arguments );
+	}
+
+sub warn_deprecated {
+	warn <<'MSG';
+*** Net::SSH::Perl is deprecated. Don't use it for new code.
+*** Use Net::OpenSSH instead: https://metacpan.org/pod/Net::OpenSSH
+
+MSG
 	}
 
 sub prompt_for_protocol {

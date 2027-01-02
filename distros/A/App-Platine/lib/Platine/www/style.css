@@ -1,0 +1,95 @@
+/* One page for the phone and the laptop: fixed sizes for texts and buttons, only the layout changes with the width */
+
+/* Colours: the browser chooses, from the setting (light or dark) of the phone or of the laptop */
+
+:root
+{
+  color-scheme: light dark; scrollbar-color: var(--field) var(--page);
+  --text: #1c2733; --info: #51606f; --link: #1F3A5F; --current: #a4501c;
+  --page: #fff; --player: #EEF2F7; --line: #d5dde6; --row: #edf1f5; --field: #b9c5d1;
+}
+
+@media (prefers-color-scheme: dark)
+{
+  :root
+  {
+    --text: #e3e9ef; --info: #a3b1bf; --link: #a9cbee; --current: #f2a56f;
+    --page: #14191f; --player: #1d252e; --line: #36424e; --row: #27303a; --field: #55636f;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body
+{
+  margin: 0; height: 100vh; height: 100dvh;
+  display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  font: 1.0625rem/1.4 system-ui, sans-serif; color: var(--text); background: var(--page);
+}
+
+a, button { color: var(--link); text-decoration: none; }
+button { font: inherit; background: none; border: 0; padding: 0; margin: 0; text-align: left; cursor: pointer; touch-action: manipulation; }
+img { display: block; }
+input { font: inherit; color: inherit; background: var(--page); }
+
+.icon { flex: none; border-radius: 50%; }
+.icon img, .icon svg { display: block; width: 2.75rem; height: 2.75rem; border-radius: 50%; }
+.icon svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.icon svg .full { fill: currentColor; }
+.icon svg text { fill: currentColor; stroke: none; font-weight: 700; text-anchor: middle; }
+.icon svg.pause { stroke-width: 3.6; }
+.icon svg.folder { color: var(--info); }
+header .icon svg.play, aside .icon svg.pause { background: var(--link); color: var(--page); }
+.icon.folder img { border-radius: 4px; object-fit: contain; }
+
+header { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .5rem .75rem; border-bottom: 1px solid var(--line); }
+header h1 { flex: 1 1 8rem; min-width: 0; margin: 0; font-size: 1.0625rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+header form { flex: 1 1 100%; }
+header input { width: 100%; height: 2.5rem; padding: 0 .75rem; border: 1px solid var(--field); border-radius: 6px; }
+
+main { overflow: auto; padding: .5rem .75rem; }
+main > .cover { width: min(60%, 16rem); margin: .25rem auto .5rem; }
+.cover { border-radius: 6px; }
+
+ul { list-style: none; margin: 0; padding: 0; }
+li { display: flex; gap: .75rem; align-items: center; min-height: 3.25rem; padding: .2rem 0; border-bottom: 1px solid var(--row); }
+.name { flex: 1; min-width: 0; padding: .4rem 0; overflow-wrap: anywhere; }
+.name small { display: block; color: var(--info); }
+li.on .name { font-weight: 600; color: var(--current); }
+.info { color: var(--info); }
+details { padding: .75rem 0; }
+details img { display: inline-block; max-width: 100%; width: 12rem; margin: .5rem .5rem 0 0; }
+
+aside { border-top: 1px solid var(--line); background: var(--player); padding: .5rem .75rem; }
+aside .cover { display: none; }
+#title, #artist { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 1.4em; }
+#title { font-weight: 600; }
+#artist { font-size: .9rem; color: var(--info); }
+.slider { display: flex; gap: .5rem; align-items: center; font-size: .85rem; color: var(--info); }
+.slider input { flex: 1; min-width: 0; height: 1.75rem; margin: 0; accent-color: var(--link); }
+.slider span { min-width: 2.6rem; font-variant-numeric: tabular-nums; }
+.slider span:last-child { text-align: right; }
+.buttons { display: grid; grid-template-columns: repeat(6, 1fr); gap: .35rem; justify-items: center; }
+
+.login { padding: 1rem; }
+.login input, .login button { display: block; margin: .75rem 0; height: 2.75rem; padding: 0 1rem; border: 1px solid var(--field); border-radius: 6px; }
+
+/* Low screen (phone turned sideways): the list keeps some room */
+
+@media (max-height: 30rem) and (max-width: 49.99rem) { #volume, .more { display: none; } }
+
+/* Laptop: list on the left, player on the right */
+
+@media (min-width: 50rem)
+{
+  body { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 22rem; max-width: 80rem; margin: 0 auto; }
+  header { grid-column: 1 / 3; flex-wrap: nowrap; }
+  header form { flex: 0 1 20rem; }
+  aside { overflow: auto; border: 0; border-left: 1px solid var(--line); padding: 1.25rem; }
+  aside .cover { display: block; width: 100%; margin-bottom: 1rem; }
+  main > .cover.playing { display: none; }
+  #title, #artist { white-space: normal; }
+  .slider { margin: .75rem 0; }
+  li button:hover, li a:hover { text-decoration: underline; }
+}

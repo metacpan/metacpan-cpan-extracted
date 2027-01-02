@@ -9,5 +9,7 @@ lib/PDL/ML/RAG.pm
 lib/PDL/ML/RAG/VectorStore.pm
 t/02-vectorstore.t
 xt/faiss-vectorstore.t
+.perlcriticrc
+xt/01-critic.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

@@ -7,7 +7,7 @@ my $H    = 7.25  * 72;
 
 my $pdf = PeGS::PDF->new(
 	{
-	file => "/Users/brian/Desktop/reference.pdf",
+	file => "two_refs.pdf",
 	'x'  => $W,
 	'y'  => $H,
 	}

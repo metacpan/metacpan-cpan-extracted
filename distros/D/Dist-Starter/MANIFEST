@@ -22,13 +22,13 @@ share/templates/perl-dist-eummcpf/{{distname}}/MANIFEST
 share/templates/perl-dist-eummcpf/{{distname}}/MY.pm
 share/templates/perl-dist-eummcpf/{{distname}}/README
 share/templates/perl-dist-eummcpf/{{distname}}/t/basic.t
-share/templates/perl-dist-eummcpf/{{distname}}/t/critic.t
 share/templates/perl-dist-eummcpf/{{distname}}/t/load.t
+share/templates/perl-dist-eummcpf/{{distname}}/xt/critic.t
+share/templates/perl-dist-eummcpf/{{distname}}/xt/kwalitee.t
 share/templates/perl-dist-eummcpf/{{distname}}/{{main_module_file}}
 share/templates/perl-dist-eummcpf/{{distname}}/{{main_module_podfile}}
 t/api.t
 t/context.t
-t/critic.t
 t/data/context.yml
 t/data/expected/basic/Foo-Bar-Baz/.perlcriticrc
 t/data/expected/basic/Foo-Bar-Baz/.perltidyrc
@@ -43,8 +43,9 @@ t/data/expected/basic/Foo-Bar-Baz/MANIFEST
 t/data/expected/basic/Foo-Bar-Baz/MY.pm
 t/data/expected/basic/Foo-Bar-Baz/README
 t/data/expected/basic/Foo-Bar-Baz/t/basic.t
-t/data/expected/basic/Foo-Bar-Baz/t/critic.t
 t/data/expected/basic/Foo-Bar-Baz/t/load.t
+t/data/expected/basic/Foo-Bar-Baz/xt/critic.t
+t/data/expected/basic/Foo-Bar-Baz/xt/kwalitee.t
 t/data/expected/share/Baz-Bar-Foo/.perlcriticrc
 t/data/expected/share/Baz-Bar-Foo/.perltidyrc
 t/data/expected/share/Baz-Bar-Foo/.proverc
@@ -58,10 +59,13 @@ t/data/expected/share/Baz-Bar-Foo/MANIFEST
 t/data/expected/share/Baz-Bar-Foo/MY.pm
 t/data/expected/share/Baz-Bar-Foo/README
 t/data/expected/share/Baz-Bar-Foo/t/basic.t
-t/data/expected/share/Baz-Bar-Foo/t/critic.t
 t/data/expected/share/Baz-Bar-Foo/t/load.t
+t/data/expected/share/Baz-Bar-Foo/xt/critic.t
+t/data/expected/share/Baz-Bar-Foo/xt/kwalitee.t
 t/data/templates/perl-dist-eumm/{{distname}}/.gitinore
 t/data/templates/perl-dist-mb/.gitinore
 t/load.t
+xt/critic.t
+xt/kwalitee.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

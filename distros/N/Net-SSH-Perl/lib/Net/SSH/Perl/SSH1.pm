@@ -59,7 +59,7 @@ sub _disconnect {
     my $ssh = shift;
     my $packet = $ssh->packet_start(SSH_MSG_DISCONNECT);
     $packet->put_str("@_") if @_;
-    $packet->send;
+    eval { $packet->send };    # the connection might already be closed
     $ssh->{session} = {};
     for my $key (qw( _cmd_stdout _cmd_stderr _cmd_exit )) {
         $ssh->{$key} = "";
@@ -83,6 +83,7 @@ sub _login {
     my $user = $ssh->{config}->get('user');
     croak "No user defined" unless $user;
 
+    local $ssh->{_timeout} = $ssh->{config}->get('connect_timeout') || undef;
     $ssh->debug("Waiting for server public key.");
     my $packet = Net::SSH::Perl::Packet->read_expect($ssh, SSH_SMSG_PUBLIC_KEY);
 
@@ -163,6 +164,7 @@ sub _login {
 
     Net::SSH::Perl::Packet->read_expect($ssh, SSH_SMSG_SUCCESS);
     $ssh->debug("Received encryption confirmation.");
+    $ssh->{_timeout} = undef;
 
     $packet = $ssh->packet_start(SSH_CMSG_USER);
     $packet->put_str($user);
@@ -228,15 +230,16 @@ sub _setup_connection {
         $ssh->debug("Requesting pty.");
         my($packet);
         $packet = $ssh->packet_start(SSH_CMSG_REQUEST_PTY);
-        my($term) = $ENV{TERM} =~ /(\S+)/;
+        my $term = $ENV{TERM} // '';
         $packet->put_str($term);
         my $foundsize = 0;
         if (eval "require Term::ReadKey") {
             my @sz = Term::ReadKey::GetTerminalSize($ssh->sock);
             if (defined $sz[0]) {
                 $foundsize = 1;
-                $packet->put_int32($sz[0]); # width
+                # the height is first here, unlike in SSH2
                 $packet->put_int32($sz[1]); # height
+                $packet->put_int32($sz[0]); # width
                 $packet->put_int32($sz[2]); # xpix
                 $packet->put_int32($sz[3]); # ypix
             }
@@ -258,6 +261,7 @@ sub cmd {
     my $ssh = shift;
     my $cmd = shift;
     my $stdin = shift;
+    $ssh->_warn_unless_encoded($cmd, $stdin);
 
     $ssh->_setup_connection;
 
@@ -283,15 +287,15 @@ sub cmd {
 
     unless ($ssh->handler_for(SSH_SMSG_STDOUT_DATA)) {
         $ssh->register_handler(SSH_SMSG_STDOUT_DATA,
-            sub { $ssh->{_cmd_stdout} .= $_[1]->get_str });
+            sub { $_[0]{_cmd_stdout} .= $_[1]->get_str });
     }
     unless ($ssh->handler_for(SSH_SMSG_STDERR_DATA)) {
         $ssh->register_handler(SSH_SMSG_STDERR_DATA,
-            sub { $ssh->{_cmd_stderr} .= $_[1]->get_str });
+            sub { $_[0]{_cmd_stderr} .= $_[1]->get_str });
     }
     unless ($ssh->handler_for(SSH_SMSG_EXITSTATUS)) {
         $ssh->register_handler(SSH_SMSG_EXITSTATUS,
-            sub { $ssh->{_cmd_exit} = $_[1]->get_int32 });
+            sub { $_[0]{_cmd_exit} = $_[1]->get_int32 });
     }
 
     $ssh->debug("Entering interactive session.");
@@ -321,7 +325,7 @@ sub shell {
     $ssh->register_handler(SSH_SMSG_EXITSTATUS, sub {});
 
     $ssh->debug("Entering interactive session.");
-    $ssh->_start_interactive(0);
+    $ssh->_with_raw_terminal( sub { $ssh->_start_interactive(0) } );
 
     $ssh->_disconnect;
 }
@@ -329,6 +333,7 @@ sub shell {
 sub open2 {
     my $ssh = shift;
     my($cmd) = @_;
+    $ssh->_warn_unless_encoded($cmd);
 
     require Net::SSH::Perl::Handle::SSH1;
 
@@ -368,7 +373,8 @@ sub _start_interactive {
 
     my $s = IO::Select->new;
     $s->add($ssh->{session}{sock});
-    $s->add(\*STDIN) unless $sent_stdin;
+    # Windows can wait only for sockets
+    $s->add(\*STDIN) unless $sent_stdin || $^O eq 'MSWin32';
 
     CLOOP:
     $ssh->{_cl_quit_pending} = 0;
@@ -384,11 +390,17 @@ sub _start_interactive {
             }
             elsif ($a == \*STDIN) {
                 my $buf;
-                sysread STDIN, $buf, 8192;
-                ($buf) = $buf =~ /(.*)/s;  ## Untaint data. Anything allowed.
-                my $packet = $ssh->packet_start(SSH_CMSG_STDIN_DATA);
-                $packet->put_str($buf);
-                $packet->send;
+                my $len = sysread STDIN, $buf, 8192;
+                if ($len) {
+                    ($buf) = $buf =~ /(.*)/s;  ## Untaint data. Anything allowed.
+                    my $packet = $ssh->packet_start(SSH_CMSG_STDIN_DATA);
+                    $packet->put_str($buf);
+                    $packet->send;
+                }
+                elsif (defined $len || !($!{EAGAIN} || $!{EINTR})) {
+                    # It's always ready at the end of the file, so stop watching it
+                    $s->remove(\*STDIN);
+                }
             }
         }
 
@@ -437,6 +449,11 @@ __END__
 =head1 NAME
 
 Net::SSH::Perl::SSH1 - SSH1 implementation
+
+=head1 DEPRECATED
+
+B<This module is part of Net::SSH::Perl, which is deprecated.> Use
+L<Net::OpenSSH> instead.
 
 =head1 SYNOPSIS
 

@@ -7,7 +7,7 @@ use B ();
 use Carp qw(croak);
 use JSON::PP ();
 
-our $VERSION = '0.017';
+our $VERSION = '0.018';
 
 my %OPENAPI_TYPE_MAP = (
   OBJECT  => 'object',
@@ -248,13 +248,65 @@ normalization of Gemini OpenAPI 3.0 uppercase types and C<nullable>.
 
 =head1 METHODS
 
-=head2 new(schema => \%schema, max_depth => 32)
+=head2 new
+
+=for ref
+<<<<<<< HEAD
 
 Compiles and normalizes a schema hashref.
 
-=head2 validate($data)
+Compiles and normalizes a schema hashref.
+=======
+>>>>>>> upstream/main
+
+Make a validator from a schema.
+
+<<<<<<< HEAD
+=for ref
 
 Returns C<(1, undef)> on success or C<(0, $error_message)> on failure.
+
+Returns C<(1, undef)> on success or C<(0, $error_message)> on failure.
+=======
+=for usage
+
+    my $v = PDL::ML::Serve::Schema->new(schema => \%schema, max_depth => 32);
+
+The schema is copied and normalized: type names become lower case, and
+C<nullable> becomes the additional type C<null>. Keywords that are not in the
+list above are kept but not checked. C<max_depth> limits the nesting of the
+schema and of the data, and is 32 by default.
+
+Dies if the schema or one of its properties is not a hashref, or if it is nested
+too deeply.
+
+=head2 schema
+
+=for ref
+
+Return the normalized schema.
+
+=for usage
+
+    my $schema = $v->schema;
+
+This is the hashref that the validator uses, not a copy.
+
+=head2 validate
+
+=for ref
+
+Check decoded JSON data against the schema.
+
+=for usage
+
+    my ($ok, $error) = $v->validate($data);
+
+Returns C<(1, undef)> if the data matches, or 0 and a message about the first
+problem, which starts with its place, such as C<$.items[2]>. Strings and numbers
+are different: C<"1"> is not a number. C<undef> is C<null>, and booleans must be
+those of L<JSON::PP>. A number without a fraction, such as 3.0, is an integer.
+>>>>>>> upstream/main
 
 =head1 COPYRIGHT AND LICENSE
 

@@ -82,3 +82,9 @@ Perl.bs
 Perl.c
 Perl.o
 scratch/
+^AGENTS\.md
+^CLAUDE\.md
+^\.claude
+^\.downstream\.json
+^cpan_tester_reports/
+^plans/

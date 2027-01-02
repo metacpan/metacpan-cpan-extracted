@@ -1,20 +1,27 @@
 Revision history for Tk-MarkdownTk
 
-0.07    2014-01-09/16:21
-        Updated dependencies in Makefile.PL
+0.08    2027-01-01
+        - Fixed the SYNOPSIS example by passing an insertion index to insert(), packing the widget and starting MainLoop (RT #104340)
+        - Added a standalone example in eg/tk-markdowntk-sample.pl
+        - Raised minimum ExtUtils::MakeMaker version to 6.46
+        - Added GitHub repository information to distribution metadata
+        - Switched bug reporting to GitHub and updated documentation links
 
-0.06    2014-01-06/20:33
-        Redist - suspicious archives repoerted by CPAN testers
+0.07    2014-01-09
+        - Updated dependencies in Makefile.PL
 
-0.04/5  2013-12-30/15:47
-        Fixed SUPER/inheritance errors
+0.06    2014-01-06
+        - Repackaged the distribution after CPAN Testers reported suspicious archives
 
-0.03    2013-12-30/15:43
-        Fixed another stupid error!
+0.04/5  2013-12-30
+        - Fixed SUPER/inheritance errors
 
-0.02    2013-12-30/15:31
-        Fixed a type in code!
+0.03    2013-12-30
+        - Fixed another error
 
-0.01    2013-12-30/11:10
-        First version, ...
+0.02    2013-12-30
+        - Fixed a typo in the code
+
+0.01    2013-12-30
+        - Initial release
 

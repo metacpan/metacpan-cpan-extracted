@@ -1,3 +1,9 @@
+1.003000   2027-01-01
+
+  - Raise the minimum supported Perl version from 5.16 to 5.36.
+  - Require Net::Nostr::Core 1.003001 or later for consistent event and
+    filter matching.
+
 1.002000   2026-09-08
 
   - Require Net::Nostr::Core 1.002000 or later for the September protocol

@@ -11,7 +11,7 @@ use HTML::TreeBuilder::XPath;
 use HTML::Selector::XPath;
 use UNIVERSAL::require;
 
-our $VERSION = '0.38';
+our $VERSION = '0.39';
 
 sub import {
     my $class = shift;
@@ -329,6 +329,7 @@ Web::Scraper - Web Scraping Toolkit using HTML and CSS Selectors or XPath expres
 
 
 The structure would resemble this (visually)
+
   {
     authors => [
       { fullname => $fullname, link => $uri },
@@ -433,7 +434,7 @@ result is found.
 
 =head2 result
 
-C<result> allows to return not the default value after processing but a single
+C<result> allows one to return not the default value after processing but a single
 value specified by a key or a hash reference built from several keys.
 
   process 'a', 'want[]' => 'TEXT';

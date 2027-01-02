@@ -1,14 +1,23 @@
+# Prefer numeric version for backwards compatibility
+BEGIN { require 5.010000 }; ## no critic ( RequireUseStrict, RequireUseWarnings )
 use strict;
 use warnings;
 
+#<<<
 package JSON::Pointer::Marpa;
-
-$JSON::Pointer::Marpa::VERSION = 'v1.0.3';
+BEGIN {
+our $VERSION = 'v1.0.4';
+}
+#>>>
 
 use Marpa::R2   ();
 use URI::Escape qw( uri_unescape );
 
 use JSON::Pointer::Marpa::Semantics ();
+{
+  no warnings 'redefine'; ## no critic ( ProhibitNoWarnings )
+  *JSON::Pointer::Marpa::Semantics::bail = \&Marpa::R2::Context::bail
+}
 
 my $dsl = <<'END_OF_DSL';
 lexeme default = latm  => 1
@@ -78,8 +87,7 @@ sub get {
   );
   $recognizer->read( \$json_pointer );
 
-  ${ $recognizer->value( JSON::Pointer::Marpa::Semantics->new( $json_document ) )
-  }
+  ${ $recognizer->value( JSON::Pointer::Marpa::Semantics->new( $json_document ) ) }
 }
 
 1

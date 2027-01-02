@@ -92,14 +92,18 @@ $ssh->{session}{sock} = $fh;
     use strict;
     use Carp qw/croak/;
 
-    sub TIEHANDLE { bless { buf => "", offset => 0 }, shift; }
-    sub WRITE { $_[0]->{buf} .= $_[1] }
-    # This needs to be reasonably high in order to avoid interfering
-    # with real handles that might be open.  With Test::More in use
-    # (which dups some handles), we're likely to have as many as 8
-    # real handles open, if not more
-	# However, too high and we run into problems with the shell
-    sub FILENO { 24 }
+    sub TIEHANDLE {
+        # The module calls select() with our file descriptor, so it has
+        # to be a real one. A file is always ready, so it never waits.
+        open my $ready, '<', $0 or croak "Can't open $0: $!";
+        bless { buf => "", offset => 0, ready => $ready }, shift;
+        }
+    sub WRITE {
+        my($self, $data, $len, $offset) = @_;
+        $self->{buf} .= substr $data, $offset || 0, $len;
+        $len;
+        }
+    sub FILENO { fileno $_[0]->{ready} }
 
     sub READ
     {

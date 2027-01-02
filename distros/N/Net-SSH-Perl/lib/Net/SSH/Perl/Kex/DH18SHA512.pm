@@ -31,6 +31,11 @@ __END__
 Net::SSH::Perl::Kex::DH18SHA512 - Diffie-Hellman Group 18 SHA512 Key Exchange
 (RFC3526 Group 18 "8192-bit MODP Group")
 
+=head1 DEPRECATED
+
+B<This module is part of Net::SSH::Perl, which is deprecated.> Use
+L<Net::OpenSSH> instead.
+
 =head1 SYNOPSIS
 
     use Net::SSH::Perl::Kex;

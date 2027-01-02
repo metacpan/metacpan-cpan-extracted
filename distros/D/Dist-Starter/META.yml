@@ -18,6 +18,7 @@ configure_requires:
   File::Basename: '0'
   File::ShareDir::Install: '0'
   File::Spec::Functions: '0'
+  Module::Load: '0.40'
   Module::Load::Conditional: '0'
   Module::Loaded: '0'
   strict: '0'
@@ -39,7 +40,7 @@ no_index:
 provides:
   Dist::Starter:
     file: lib/Dist/Starter.pm
-    version: v0.3.0
+    version: v0.4.0
 requires:
   Carp: '1.32'
   Fcntl: '0'
@@ -59,5 +60,5 @@ requires:
 resources:
   bugtracker: https://codeberg.org/XSven/Dist-Starter/issues
   repository: https://codeberg.org/XSven/Dist-Starter.git
-version: v0.3.0
-x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+version: v0.4.0
+x_serialization_backend: 'CPAN::Meta::YAML version 0.011'

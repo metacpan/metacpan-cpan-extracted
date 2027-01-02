@@ -10,13 +10,13 @@ WriteMakefile(
     ABSTRACT         => 'SQLite storage backend for Net::Blossom::Server',
     AUTHOR           => 'Net::Blossom contributors',
     LICENSE          => 'gpl_3',
-    MIN_PERL_VERSION => '5.016',
+    MIN_PERL_VERSION => '5.036',
     CONFIGURE_REQUIRES => {
         'strictures' => '2',
     },
     PREREQ_PM        => {
         'Class::Tiny'          => '1.001',
-        'DBD::SQLite'          => '0',
+        'DBD::SQLite'          => '1.64',
         'DBI'                  => '0',
         'Net::Blossom'         => '0.001001',
         'Net::Blossom::Server' => '0.001003',

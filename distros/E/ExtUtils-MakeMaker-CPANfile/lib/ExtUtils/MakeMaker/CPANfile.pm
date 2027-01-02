@@ -8,7 +8,7 @@ use Module::CPANfile;
 use CPAN::Meta::Requirements;
 use version;
 
-our $VERSION = "0.12";
+our $VERSION = "0.13";
 
 sub import {
   my $class = shift;
@@ -52,10 +52,14 @@ sub import {
          _eumm('6.52') ? 'CONFIGURE_REQUIRES' : undef,
       );
 
-      # Add myself to configure requires (if possible)
+      # Add myself to configure requires (if possible).
+      # A release's META already says which version it needs: keep that
+      # when a user configures it, whatever version is installed there
+      # (even if it is 0, which means any version).
+      my $released_with = _released_with($root, \%params);
       _merge(
          \%params,
-         _req('ExtUtils::MakeMaker::CPANfile' => $VERSION),
+         _req('ExtUtils::MakeMaker::CPANfile' => defined $released_with ? $released_with : $VERSION),
          _eumm('6.52') ? 'CONFIGURE_REQUIRES' : undef,
       );
 
@@ -81,7 +85,17 @@ sub import {
               }
           }
       }
-      if ($requires_2_0) { # for better recommends support
+      if ($requires_2_0 && !_eumm('6.67_04')) {
+          # EUMM < 6.67_04 removes all the prereqs if meta-spec is
+          # specified in META_ADD/META_MERGE (RT#85406). Use meta-spec 1.4
+          # keys instead, which only support runtime recommends/conflicts.
+          my $tmp_prereqs = delete $params{META_MERGE}{prereqs};
+          for my $type (qw/recommends conflicts/) {
+              my $req = $tmp_prereqs->{runtime}{$type} or next;
+              _merge($params{META_MERGE}, _hash2req($req), $type);
+          }
+      }
+      elsif ($requires_2_0) { # for better recommends support
           # stash prereqs, which is already converted
           my $tmp_prereqs = delete $params{META_MERGE}{prereqs};
 
@@ -93,13 +107,13 @@ sub import {
           }
 
           if ($params{META_MERGE}{prereqs}) {
-              require CPAN::Meta::Requirements;
               for my $phase (keys %{$tmp_prereqs || {}}) {
                   for my $rel (keys %{$tmp_prereqs->{$phase} || {}}) {
-                     my $req1 = CPAN::Meta::Requirements->from_string_hash($tmp_prereqs->{$phase}{$rel});
-                     my $req2 = CPAN::Meta::Requirements->from_string_hash($params{META_MERGE}{prereqs}{$phase}{$rel});
-                     $req1->add_requirements($req2);
-                     $params{META_MERGE}{prereqs}{$phase} = $req1->as_string_hash;
+                     _merge(
+                         $params{META_MERGE}{prereqs}{$phase} ||= {},
+                         _hash2req($tmp_prereqs->{$phase}{$rel}),
+                         $rel,
+                     );
                   }
               }
           } else {
@@ -116,7 +130,7 @@ sub import {
       # As EUMM 6.17 is our prereq, we can safely ignore the keys
       # defined before 6.17.
       {
-        last if _eumm('6.66_03');
+        last if _eumm('6.63_03');
         if (my $r = delete $params{TEST_REQUIRES}) {
           _merge(\%params, _hash2req($r), 'BUILD_REQUIRES');
         }
@@ -138,6 +152,17 @@ sub import {
         last if _eumm('6.30_01');
         delete $params{LICENSE};
       }
+
+      # EUMM < 7.05_01 doesn't support version ranges, and treats them
+      # as 0. Use their minimum versions instead.
+      if (!_eumm('7.05_01')) {
+        for my $key (qw/PREREQ_PM BUILD_REQUIRES TEST_REQUIRES CONFIGURE_REQUIRES/) {
+          my $hash = $params{$key} or next;
+          $params{$key} = {
+            map { $_ => _min_version($hash->{$_}, $_) } keys %$hash
+          };
+        }
+      }
     } else {
         print "cpanfile is not available: $@\n";
         exit 0; # N/A
@@ -150,6 +175,49 @@ sub import {
     *main::WriteMakefile =
     *ExtUtils::MakeMaker::WriteMakefile = $writer;
   }
+}
+
+# A META is of the release being configured only when its version is the
+# same as the one in WriteMakefile params. Otherwise it is a stale one
+# (e.g. left from an older release in a checkout), and its version
+# shouldn't be carried over to the next release.
+sub _released_with {
+  my ($root, $params) = @_;
+  my $dist_version = _dist_version($params);
+  return unless defined $dist_version;
+  for my $file (map { catfile($root, $_) } qw/META.json META.yml/) {
+    next unless -f $file;
+    return eval {
+      require CPAN::Meta;
+      my $meta = CPAN::Meta->load_file($file);
+      return unless _same_version($meta->version, $dist_version);
+      $meta->effective_prereqs
+        ->requirements_for('configure', 'requires')
+        ->requirements_for_module('ExtUtils::MakeMaker::CPANfile');
+    };
+  }
+  return;
+}
+
+# The version of the distribution, from VERSION or VERSION_FROM
+# (relative to the current directory, as in EUMM).
+sub _dist_version {
+  my $params = shift;
+  return $params->{VERSION} if defined $params->{VERSION};
+  return unless defined $params->{VERSION_FROM};
+  my $version = eval {
+    require ExtUtils::MM_Unix;
+    ExtUtils::MM_Unix->parse_version($params->{VERSION_FROM});
+  };
+  return if !defined $version or $version eq 'undef';
+  $version;
+}
+
+sub _same_version {
+  my ($x, $y) = @_;
+  return unless defined $x && defined $y;
+  return 1 if $x eq $y;
+  eval { version->parse($x) == version->parse($y) } ? 1 : 0;
 }
 
 sub _eumm {
@@ -169,7 +237,49 @@ sub _req {
 }
 
 sub _hash2req {
-  CPAN::Meta::Requirements->from_string_hash(shift);
+  my $hash = shift;
+  CPAN::Meta::Requirements->from_string_hash({
+    map { $_ => _version($hash->{$_}, $_) } keys %{ $hash || {} }
+  });
+}
+
+# An empty/undefined version means any version, and an unparsable one
+# falls back to a version in the same way as in EUMM (7.12 and later).
+# (CPAN::Meta::Requirements dies with an unparsable one, and older ones
+# also with an empty one.)
+sub _version {
+  my ($version, $module) = @_;
+  return '0' unless defined $version && length $version;
+  $module = '' unless defined $module;
+  return $version if eval {
+    CPAN::Meta::Requirements->new->add_string_requirement($module => $version);
+    1;
+  };
+
+  # A number such as "1e3" is converted to a decimal one silently,
+  # and anything else to its leading digits (or 0) with a warning.
+  no warnings qw/numeric uninitialized/;
+  if ($version =~ m!^[-+]?[0-9]*\.?[0-9]+([eE][-+]?[0-9]+)?$!) {
+    return sprintf "%f", $version;
+  }
+  my ($fallback) = $version =~ /^([0-9.]+)/;
+  $fallback += 0;
+  warn "Unparsable version '$version' for prerequisite $module treated as $fallback\n";
+  "$fallback";
+}
+
+# Returns the minimum version of a version range, such as
+# ">= 1.10, < 2.0" (1.10), "== 1.5" (1.5), or "> 1.0" (1.0, which
+# is the closest one EUMM understands), or 0 if it has no minimum.
+sub _min_version {
+  my $version = _version(@_);
+  return $version unless $version =~ /[\s<>=!,]/;
+
+  my $min = 0;
+  for my $part (split /\s*,\s*/, $version) {
+    $min = $1 if $part =~ /^\s*(?:>=|==|>)\s*(\S+)\s*$/;
+  }
+  $min;
 }
 
 sub _merge {
@@ -178,7 +288,7 @@ sub _merge {
   return unless $key && $requires;
 
   for my $module (keys %{ $params->{$key} || {} }) {
-    $requires->add_string_requirement($module => $params->{$key}{$module});
+    $requires->add_string_requirement($module => _version($params->{$key}{$module}, $module));
   }
   my $new_hash = $requires->as_string_hash;
   return unless %$new_hash;
@@ -227,7 +337,12 @@ ExtUtils::MakeMaker doesn't know, to avoid warnings.
 
 =head2 complex version ranges
 
-As of this writing, complex version ranges are simply ignored.
+ExtUtils::MakeMaker supports version ranges (such as
+C<< >= 1.10, < 2.0 >>) since 7.05_01. With an older version of
+ExtUtils::MakeMaker, version ranges in WriteMakefile parameters
+(including those from C<cpanfile>) are replaced with their minimum
+versions (or C<0> if they have none), and the rest of the ranges
+are simply ignored.
 
 =head2 dynamic config
 

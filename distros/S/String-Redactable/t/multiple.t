@@ -157,4 +157,40 @@ subtest 'not a plain scalar' => sub {
 		}
 	};
 
+subtest 'missing elements' => sub {
+	my $warnings;
+	local $SIG{__WARN__} = sub { $warnings .= $_[0] };
+
+	my( %hash, @array );
+	my @result = $class->new( $hash{password} );
+	is scalar @result, 0, 'no object for a missing key';
+	like $warnings, qr/is zero length/, 'saw warning for a missing key';
+	ok ! exists $hash{password}, 'new does not add the key';
+
+	undef $warnings;
+	@result = $class->new( $array[3] );
+	is scalar @result, 0, 'no object for a missing array element';
+	like $warnings, qr/is zero length/, 'saw warning for a missing array element';
+	is scalar @array, 0, 'new does not extend the array';
+	};
+
+subtest 'tied argument' => sub {
+	require Carp;
+	package Local::NoisyValue {
+		sub TIESCALAR { my $value = $_[1]; bless \$value, $_[0] }
+		sub FETCH     { warn "reading\n"; ${ $_[0] } }
+		}
+
+	tie my $secret, 'Local::NoisyValue', 'hunter2';
+	my $traces = '';
+	local $SIG{__WARN__} = sub { };
+	my $before = "$secret"; # perl keeps this value, so a trace can show it
+	$SIG{__WARN__} = sub { $traces .= Carp::longmess( @_ ) };
+	my $obj = $class->new($secret);
+
+	like $traces, qr/::new\("<redacted data>", "<redacted data>"\)/, 'trace has the placeholder';
+	unlike $traces, qr/hunter2/, 'trace does not show the secret';
+	is $obj->to_str_unsafe, 'hunter2', 'the value round trips';
+	};
+
 done_testing();

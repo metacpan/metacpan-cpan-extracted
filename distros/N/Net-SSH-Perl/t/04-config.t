@@ -3,7 +3,7 @@
 use strict;
 use warnings;
 
-use Test::More tests => 25;
+use Test::More tests => 44;
 
 use vars qw( $CFG_FILE );
 
@@ -111,3 +111,63 @@ my $cfg3 = Net::SSH::Perl::Config->new("dummy");
     $ssh->login;
     is( $ssh->config->get('user'), 'bar', 'user is "bar" after ->login' );
 }
+
+{
+    ## The user we pass to login overrides the one in the config file.
+    ## https://github.com/briandfoy/net-ssh-perl/issues/7
+    my $ssh = Net::SSH::Perl->new( 'with-user', user_config => $CFG_FILE, _test => 1 );
+    is( $ssh->config->get('user'), 'from-file', 'user is from the config file' );
+    $ssh->login;
+    is( $ssh->config->get('user'), 'from-file', 'login without a user keeps it' );
+    $ssh->login('from-login');
+    is( $ssh->config->get('user'), 'from-login', 'login with a user overrides it' );
+    $ssh->login;
+    is( $ssh->config->get('user'), 'from-login', 'login without a user keeps that one' );
+    }
+
+{
+    ## It also overrides the one we pass to the constructor.
+    my $ssh = Net::SSH::Perl->new( 'foo', options => [ "User bar" ], _test => 1 );
+    $ssh->login('from-login');
+    is( $ssh->config->get('user'), 'from-login', 'login with a user overrides the constructor' );
+    }
+
+{
+    ## Like OpenSSH, take an equals sign between the name and the value.
+    ## https://github.com/briandfoy/net-ssh-perl/issues/70
+    for my $option ( 'ConnectTimeout=5', 'ConnectTimeout = 5', 'ConnectTimeout =5', 'ConnectTimeout 5' ) {
+        my $ssh = Net::SSH::Perl->new( 'foo', options => [$option], _test => 1 );
+        is( $ssh->config->get('connect_timeout'), 5, "set the timeout with '$option'" );
+        }
+
+    my $ssh = Net::SSH::Perl->new( 'foo', options => ['User a=b'], _test => 1 );
+    is( $ssh->config->get('user'), 'a=b', 'an equals sign in the value stays there' );
+
+    my $cfg = Net::SSH::Perl::Config->new('with-equals');
+    $cfg->read_config($CFG_FILE);
+    is( $cfg->get('port'), 2022, 'port is from the config file' );
+    is( $cfg->get('user'), 'c=d', 'so is the user' );
+    is( $cfg->get('interactive'), undef, 'nothing is from the other hosts' );
+    }
+
+{
+    ## Only a ~ at the start is the home directory. Windows can have one in
+    ## the middle of a path, such as C:\Users\RUNNER~1.
+    local $ENV{HOME} = '/home/me';
+    my %files = (
+        '~/.ssh/id'               => '/home/me/.ssh/id',
+        'C:/Users/RUNNER~1/id'    => 'C:/Users/RUNNER~1/id',
+        '/keys/id~old'            => '/keys/id~old',
+        );
+    my %options = (
+        IdentityFile    => 'identity_files',
+        CertificateFile => 'certificate_files',
+        );
+    for my $option ( sort keys %options ) {
+        for my $file ( sort keys %files ) {
+            my $cfg = Net::SSH::Perl::Config->new('foo');
+            $cfg->merge_directive("$option $file");
+            is( $cfg->get( $options{$option} )->[0], $files{$file}, "$option $file" );
+            }
+        }
+    }

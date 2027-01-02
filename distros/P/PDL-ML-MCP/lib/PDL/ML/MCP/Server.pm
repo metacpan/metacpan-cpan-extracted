@@ -7,7 +7,7 @@ use Carp qw(croak);
 use IO::Handle;
 use JSON::PP qw(encode_json decode_json);
 
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 
 sub new {
     my ($class, %args) = @_;
@@ -40,7 +40,7 @@ sub handle_message {
     my $params          = $msg->{params} // {};
 
     # JSON-RPC 2.0 notifications (e.g. notifications/initialized) must not receive a response
-    return undef if $is_notification;
+    return if $is_notification;
 
     if ($method eq 'initialize') {
         return {
@@ -149,6 +149,32 @@ PDL::ML::MCP::Server - Pure-Perl Model Context Protocol (MCP) stdio server for P
         cb           => sub { my ($args) = @_; return $args->{a} + $args->{b}; },
     );
     $srv->run_stdio;  # reads JSON-RPC 2.0 lines from STDIN, writes to STDOUT
+
+=head1 FUNCTIONS
+
+=head2 new
+
+=for ref
+
+C<new> in L<PDL::ML::MCP::Server> (Pure-Perl Model Context Protocol (MCP) stdio server for PDL::ML).
+
+=head2 register_tool
+
+=for ref
+
+C<register_tool> in L<PDL::ML::MCP::Server> (Pure-Perl Model Context Protocol (MCP) stdio server for PDL::ML).
+
+=head2 handle_message
+
+=for ref
+
+C<handle_message> in L<PDL::ML::MCP::Server> (Pure-Perl Model Context Protocol (MCP) stdio server for PDL::ML).
+
+=head2 run_stdio
+
+=for ref
+
+C<run_stdio> in L<PDL::ML::MCP::Server> (Pure-Perl Model Context Protocol (MCP) stdio server for PDL::ML).
 
 =head1 COPYRIGHT AND LICENSE
 

@@ -1,5 +1,10 @@
 Revision history for carton
 
+v1.0.36  2027-01-01 16:40:19 PST
+        - Require Menlo::CLI::Compat 1.9023
+        - Move the version prerequisite from configure to runtime, since only lib/ uses version.pm
+        - Declare x_static_install in META.json so cpanm and Caravan can install it without running Makefile.PL
+
 v1.0.35  2022-05-06 18:36:17 PDT
         - add $snapshot->remove_distributions to use from Carmel
 

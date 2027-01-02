@@ -1,5 +1,13 @@
 Revision history for Perl extension MoreFunctions.
 
+0.04  Fri Jan  1 2027
+	- tests: do not depend on the precision of the numbers of Perl (failures
+	  with uselongdouble and usequadmath, GitHub issue #4)
+	- use the same libxml2 as XML::LibXML: with two versions of libxml2, the
+	  functions were not found, and Perl crashed; Makefile.PL and the module
+	  now stop with an explanation
+	- search the directory of this libxml2 first when linking (DragonFly)
+
 0.03  Wed Dec 30 2026
 	- new functions: matches, replace, lower-case, upper-case, compare,
 	  contains-token, distinct-values, min, max, avg, abs, round-half-to-even

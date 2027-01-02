@@ -27,8 +27,12 @@ Just use it after L<ExtUtils::MakeMaker>, and prepare C<cpanfile>.
 
 # LIMITATION
 
-As of this writing, complex version ranges in the cpanfile are
-simply ignored.
+ExtUtils::MakeMaker supports version ranges (such as
+`>= 1.10, < 2.0`) since 7.05_01. With an older version of
+ExtUtils::MakeMaker, version ranges in WriteMakefile parameters
+(including those from `cpanfile`) are replaced with their minimum
+versions (or `0` if they have none), and the rest of the ranges
+are simply ignored.
 
 # LICENSE
 

@@ -7,7 +7,7 @@ plan skip_all => 'AUTHOR_TESTING is not set'
     unless $ENV{AUTHOR_TESTING};
 
 my $dist = "$FindBin::Bin/..";
-my $version = '0.001001';
+my $version = '0.001002';
 
 my $module = do {
     open my $fh, '<', "$dist/lib/Net/Blossom/Server/Backend/Filesystem.pm"
@@ -37,7 +37,7 @@ my $changes = do {
     local $/;
     <$fh>;
 };
-like($changes, qr/^$version\s+\d{4}-\d{2}-\d{2}$/m,
+like($changes, qr/\A\Q$version\E\s+\d{4}-\d{2}-\d{2}$/m,
     'Changes records release version and date');
 like($changes, qr/Initial CPAN release/, 'Changes records the initial release');
 unlike($changes, qr/C<[^>]+>/, 'Changes uses plain text');

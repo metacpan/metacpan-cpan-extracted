@@ -1,0 +1,21 @@
+Changes
+lib/Net/Nostr/RelayStore/Postgres.pm
+LICENSE
+Makefile.PL
+MANIFEST			This list of files
+t/access.t
+t/author/00-author.t
+t/author/blossom.t
+t/concurrency.t
+t/contract.t
+t/cursors.t
+t/examples.t
+t/failures.t
+t/indexes.t
+t/large-integers.t
+t/lib/TestFixtures.pm
+t/setup.t
+t/tag-scans.t
+t/transactions.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

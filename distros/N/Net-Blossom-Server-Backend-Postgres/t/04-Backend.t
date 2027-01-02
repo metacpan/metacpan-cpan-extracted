@@ -25,6 +25,81 @@ sub storage {
     return $storage;
 }
 
+subtest 'dollar-only placeholders are rejected before configuring a borrowed handle' => sub {
+    my $dbh = _test_dbh();
+    $dbh->{RaiseError} = 0;
+    $dbh->{PrintError} = 1;
+    $dbh->{pg_enable_utf8} = 1;
+    $dbh->{pg_placeholder_dollaronly} = 1;
+    for my $class (qw(
+        Net::Blossom::Server::Backend::Postgres
+        Net::Blossom::Server::Backend::Postgres::MetadataStore
+        Net::Blossom::Server::Backend::Postgres::BlobStore
+    )) {
+        my %args = (dbh => $dbh);
+        $args{base_url} = 'https://cdn.example.test' if $class =~ /::Postgres$/;
+        like(dies { $class->new(%args) }, qr/pg_placeholder_dollaronly/, "$class rejects dollar-only mode");
+    }
+    ok(!$dbh->{RaiseError} && $dbh->{PrintError} && $dbh->{pg_enable_utf8},
+        'rejection preserves caller settings');
+    like(dies {
+        Net::Blossom::Server::Backend::Postgres->new(
+            dsn           => $ENV{NET_BLOSSOM_POSTGRES_DSN},
+            username      => $ENV{NET_BLOSSOM_POSTGRES_USER},
+            password      => $ENV{NET_BLOSSOM_POSTGRES_PASSWORD},
+            base_url      => 'https://cdn.example.test',
+            connect_attrs => { pg_placeholder_dollaronly => 1 },
+        );
+    }, qr/pg_placeholder_dollaronly/, 'reject incompatible connect_attrs');
+};
+
+subtest 'download clones use the current compatible placeholder mode' => sub {
+    # DBI clone can reuse the original connect attributes, even after the
+    # caller has corrected the primary handle.
+    my $dbh = _test_dbh(pg_placeholder_dollaronly => 1);
+    $dbh->{pg_placeholder_dollaronly} = 0;
+    _reset_schema($dbh);
+    my $storage = Net::Blossom::Server::Backend::Postgres->new(
+        dbh => $dbh, base_url => 'https://cdn.example.test',
+    );
+    $storage->deploy_schema;
+    my $body = "clone\0payload";
+    Net::Blossom::Server->new(storage => $storage)->receive_blob($body);
+    my $blob = eval { $storage->get_blob(sha256_hex($body)) };
+    ok($blob, 'clone accepts question marks') or diag $@;
+    is(_read_stream($blob->body, 5), $body, 'clone reads stored bytes') if $blob;
+};
+
+subtest 'changed placeholder mode cannot reach queries or callbacks' => sub {
+    my $storage = storage();
+    my $metadata = $storage->metadata_store;
+    my $data = $storage->blob_store;
+    my $hash = sha256_hex('test');
+    my $called = 0;
+    $DBH->{pg_placeholder_dollaronly} = 1;
+    for my $component ($storage, $metadata, $data) {
+        like(dies { $component->deploy_schema }, qr/pg_placeholder_dollaronly/,
+            ref($component) . ' checks placeholder mode before deployment');
+    }
+    like(dies { $metadata->with_transaction(sub { ++$called }) }, qr/pg_placeholder_dollaronly/,
+        'transaction refuses dollar-only mode');
+    is($called, 0, 'callback was skipped');
+    like(dies { $storage->head_blob($hash) }, qr/pg_placeholder_dollaronly/, 'metadata lookup');
+    like(dies { $metadata->owner_count($hash) }, qr/pg_placeholder_dollaronly/, 'owner lookup');
+    like(dies { $metadata->list_blobs($PUBKEY) }, qr/pg_placeholder_dollaronly/, 'owner listing');
+    like(dies { $data->get_blob($hash) }, qr/pg_placeholder_dollaronly/, 'stream lookup');
+    ok($DBH->{pg_placeholder_dollaronly}, 'caller setting preserved');
+    $DBH->{pg_placeholder_dollaronly} = 0;
+    like(dies {
+        $metadata->with_transaction(sub {
+            local $DBH->{pg_placeholder_dollaronly} = 1;
+            $metadata->lock_blob($hash);
+        });
+    }, qr/pg_placeholder_dollaronly/, 'recheck inside a transaction');
+    ok($DBH->{AutoCommit} && $DBH->pg_ping == 1, 'connection remains idle');
+    is($metadata->owner_count($hash), 0, 'lookup succeeds when question marks are restored');
+};
+
 subtest 'blob descriptors use base URL and Postgres metadata' => sub {
     my $storage = storage();
     my $server = Net::Blossom::Server->new(storage => $storage, clock => sub { 1725107000 });
@@ -147,6 +222,11 @@ subtest 'direct blob preparation requires a metadata transaction' => sub {
         qr/blob preparation requires an active transaction/,
         'prepare outside the coordinator transaction is rejected',
     );
+    $storage->dbh->begin_work;
+    like(dies { $upload->prepare(sha256 => sha256_hex('uncoordinated body')) },
+        qr/blob preparation requires an active transaction/,
+        'manual begin_work does not authorize blob preparation');
+    $storage->dbh->rollback;
     is(
         $DBH->selectrow_array(q{SELECT COUNT(*) FROM blossom_blob_data}),
         0,
@@ -173,10 +253,193 @@ subtest 'direct blob deletion requires a metadata transaction' => sub {
         qr/blob deletion requires an active transaction/,
         'delete outside the coordinator transaction is rejected',
     );
+    $storage->dbh->begin_work;
+    like(dies { $storage->blob_store->delete_blob($sha256) },
+        qr/blob deletion requires an active transaction/,
+        'manual begin_work does not authorize blob deletion');
+    $storage->dbh->rollback;
     isa_ok($storage->get_blob($sha256), 'Net::Blossom::Server::BlobResult',
         'rejected deletion preserves metadata and bytes');
     my $remaining = grep { $_ == $body_oid } @{_large_object_oids($DBH)};
     ok($remaining, 'rejected deletion preserves the large object');
+};
+
+subtest 'schema errors reach the caller even with a DBI error handler' => sub {
+    my $storage = storage();
+    my $dbh = $storage->dbh;
+    $dbh->do('DROP TABLE blossom_owners');
+    $dbh->do('CREATE TABLE blossom_owners (wrong_column integer)');
+    my $handler = sub { 1 };
+    $dbh->{HandleError} = $handler;
+    local $dbh->{RaiseError} = 0;
+    like(dies { $storage->metadata_store->deploy_schema }, qr/pubkey/,
+        'a failed index creation is reported');
+    is($dbh->{HandleError}, $handler, 'the handler is restored after deployment');
+    ok(!$dbh->{RaiseError}, 'the caller error mode is restored after deployment');
+    $dbh->{HandleError} = undef;
+};
+
+subtest 'a callback that rolls back cannot report a successful commit' => sub {
+    my $storage = storage();
+    my $error = dies {
+        $storage->metadata_store->with_transaction(sub {
+            $storage->dbh->rollback;
+            return 1;
+        });
+    };
+    like($error, qr/PostgreSQL transaction ended/, 'the coordinator lost its transaction');
+};
+
+subtest 'the caller retains ownership of the primary connection' => sub {
+    my $dbh = _test_dbh();
+    my $storage = Net::Blossom::Server::Backend::Postgres->new(
+        dbh => $dbh, base_url => 'https://cdn.example.test',
+    );
+    $storage->deploy_schema;
+    my $metadata = $storage->metadata_store;
+    $dbh->begin_work;
+    for my $component ($storage, $metadata, $storage->blob_store) {
+        like(dies { $component->deploy_schema }, qr/schema deployment requires AutoCommit/,
+            ref($component) . ' refuses schema changes during caller work');
+    }
+    like(dies { $metadata->lock_blob('a' x 64) }, qr/metadata change requires an active transaction/,
+        'manual begin_work does not authorize metadata changes');
+    my $called = 0;
+    like(dies { $metadata->with_transaction(sub { $called++ }) }, qr/AutoCommit/,
+        'cannot nest inside caller work');
+    is($called, 0, 'the nested callback was skipped');
+    ok(!$dbh->{AutoCommit}, 'the caller still owns its transaction');
+    $dbh->rollback;
+    undef $metadata;
+    undef $storage;
+    is($dbh->selectrow_array('SELECT 1'), 1, 'destroying the store leaves the handle open');
+    $dbh->disconnect;
+    like(dies { Net::Blossom::Server::Backend::Postgres->new(
+        dbh => $dbh, base_url => 'https://cdn.example.test',
+    ) }, qr/active DBI handle/, 'a disconnected handle is rejected up front');
+};
+
+subtest 'caller error settings cannot hide a failed write' => sub {
+    my $storage = storage();
+    my $dbh = $storage->dbh;
+    my $metadata = $storage->metadata_store;
+    my $handler = sub { 1 };
+    $dbh->{HandleError} = $handler;
+    local $dbh->{RaiseError} = 0;
+    my $error = dies {
+        $metadata->with_transaction(sub {
+            $dbh->do(q{INSERT INTO blossom_blobs VALUES ('partial', 'key', 1, 'text/plain', 1)});
+            $dbh->do('INSERT INTO blossom_missing_table VALUES (1)');
+        });
+    };
+    like($error, qr/blossom_missing_table/, 'the statement error reaches the caller');
+    is(scalar $metadata->find_blob('partial'), undef, 'the earlier write rolled back');
+    is($dbh->{HandleError}, $handler, 'the caller error handler is restored');
+    ok(!$dbh->{RaiseError}, 'the caller error mode is restored');
+    $dbh->{HandleError} = undef;
+};
+
+subtest 'SQL BEGIN on a borrowed handle is never joined or committed' => sub {
+    my $storage = storage();
+    my $dbh = $storage->dbh;
+    $dbh->do('CREATE TEMP TABLE caller_work (id integer)');
+    $dbh->do('BEGIN');
+    $dbh->do('INSERT INTO caller_work VALUES (1)');
+    ok($dbh->{AutoCommit}, 'DBI does not see SQL BEGIN');
+    for my $class (ref($storage), ref($storage->metadata_store), ref($storage->blob_store)) {
+        my %args = $class eq ref($storage) ? (base_url => 'https://cdn.example.test') : ();
+        like(dies { $class->new(dbh => $dbh, %args) }, qr/idle PostgreSQL/,
+            "$class rejects an occupied connection");
+    }
+    for my $component ($storage, $storage->metadata_store, $storage->blob_store) {
+        like(dies { $component->deploy_schema }, qr/idle PostgreSQL/,
+            ref($component) . ' refuses deployment inside SQL BEGIN');
+    }
+    my $calls = 0;
+    like(dies { $storage->metadata_store->with_transaction(sub { $calls++ }) },
+        qr/idle PostgreSQL/, 'rejects caller transaction before begin_work');
+    is($calls, 0, 'callback never ran');
+    is($dbh->pg_ping, 3, 'the caller transaction is still open');
+    $dbh->do('ROLLBACK') if $dbh->pg_ping == 3;
+    is($dbh->selectrow_array('SELECT count(*) FROM caller_work'), 0,
+        'the caller can still roll back its own work');
+};
+
+subtest 'an aborted transaction cannot report success' => sub {
+    my $storage = storage();
+    my $metadata = $storage->metadata_store;
+    my $error = dies {
+        $metadata->with_transaction(sub {
+            eval { $storage->dbh->do('SELECT 1 / 0') };
+            return 'success';
+        });
+    };
+    like($error, qr/aborted PostgreSQL transaction/, 'a caught SQL error still aborts the transaction');
+    is($storage->dbh->pg_ping, 1, 'connection returned to idle');
+    my @result = $metadata->with_transaction(sub { return (1, 2) });
+    is_deeply(\@result, [1, 2], 'a later transaction returns its list result');
+};
+
+subtest 'server disconnect during commit does not replay the transaction' => sub {
+    my $reader = storage();
+    my $dbh = _test_dbh();
+    my $metadata = Net::Blossom::Server::Backend::Postgres::MetadataStore->new(dbh => $dbh);
+
+    # The deferred trigger runs inside COMMIT and only terminates its own
+    # disposable session. All trigger objects disappear with that connection.
+    $dbh->do('CREATE TEMP TABLE disconnect_on_commit (id integer)');
+    $dbh->do(q{
+        CREATE FUNCTION pg_temp.end_session() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            PERFORM pg_terminate_backend(pg_backend_pid());
+            RETURN NEW;
+        END
+        $$
+    });
+    $dbh->do(q{
+        CREATE CONSTRAINT TRIGGER end_session AFTER INSERT ON disconnect_on_commit
+        DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION pg_temp.end_session()
+    });
+
+    my $sha = sha256_hex('lost connection');
+    my $calls = 0;
+    my $error = dies {
+        $metadata->with_transaction(sub {
+            $calls++;
+            $metadata->insert_blob(sha256 => $sha, storage_key => $sha,
+                size => 15, type => 'text/plain', uploaded => 1725107000);
+            $dbh->do('INSERT INTO disconnect_on_commit VALUES (1)');
+        });
+    };
+    like($error, qr/commit failed/i, 'the driver reported the connection loss at commit');
+    ok(!$dbh->ping, 'the server closed the writer connection');
+    is($calls, 1, 'the callback was not replayed');
+    is(scalar $reader->head_blob($sha), undef, 'termination before commit left no visible row');
+    like(dies { $metadata->with_transaction(sub { $calls++ }) },
+        qr/active DBI handle|idle PostgreSQL/, 'the broken connection is rejected');
+    is($calls, 1, 'the next callback never ran');
+};
+
+subtest 'a deferred failure at commit rolls back without replay' => sub {
+    my $storage = storage();
+    my $metadata = $storage->metadata_store;
+    my $dbh = $storage->dbh;
+    $dbh->do(q{ALTER TABLE blossom_owners ALTER CONSTRAINT blossom_owners_sha256_fkey
+        DEFERRABLE INITIALLY DEFERRED});
+    my $calls = 0;
+    my $error = dies {
+        $metadata->with_transaction(sub {
+            $calls++;
+            $metadata->upsert_owner(pubkey => $PUBKEY, sha256 => 'b' x 64,
+                type => 'text/plain', uploaded => 1725107000);
+        });
+    };
+    like($error, qr/commit failed.*foreign key/is, 'preserves the deferred constraint error');
+    is($calls, 1, 'callback ran exactly once');
+    ok($dbh->{AutoCommit}, 'DBI restored AutoCommit');
+    is($dbh->pg_ping, 1, 'PostgreSQL is idle');
+    is($metadata->owner_count('b' x 64), 0, 'the failed write is absent');
+    is(scalar $metadata->with_transaction(sub { return 42 }), 42, 'the handle remains usable');
 };
 
 subtest 'direct metadata mutation requires a transaction' => sub {
@@ -199,7 +462,7 @@ subtest 'direct metadata mutation requires a transaction' => sub {
         'rejected metadata deletion preserves the blob');
 };
 
-subtest 'commit failure rolls back imported large object' => sub {
+subtest 'owner insert failure rolls back imported large object' => sub {
     my $storage = storage();
     $DBH->do(q{
         CREATE OR REPLACE FUNCTION blossom_reject_owner()
@@ -340,6 +603,7 @@ subtest 'post-commit temp cleanup failure does not fail committed upload' => sub
 done_testing;
 
 sub _test_dbh {
+    my %attrs = @_;
     my $dsn = $ENV{NET_BLOSSOM_POSTGRES_DSN}
         or plan skip_all => 'NET_BLOSSOM_POSTGRES_DSN is not set';
 
@@ -355,6 +619,7 @@ sub _test_dbh {
             RaiseError    => 1,
             PrintError    => 0,
             pg_enable_utf8 => 0,
+            %attrs,
         },
     );
 }

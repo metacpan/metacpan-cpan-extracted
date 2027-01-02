@@ -11,7 +11,7 @@ use File::Spec;
 use HTTP::Tiny;
 use MIME::Base64 qw(encode_base64);
 
-our $VERSION = '0.015';
+our $VERSION = '0.016';
 
 sub new {
   my ($class, %args) = @_;
@@ -20,7 +20,7 @@ sub new {
     || File::Spec->catdir($ENV{XDG_CACHE_HOME} || File::Spec->catdir($ENV{HOME} || '/tmp', '.cache'), 'pdl-ml-hub');
   return bless {
     cache_dir => $cache_dir,
-    http      => $args{http} || HTTP::Tiny->new(agent => "PDL-ML-Hub/$VERSION"),
+    http      => $args{http} || HTTP::Tiny->new(agent => "PDL-ML-Hub/$VERSION", verify_SSL => 1),
   }, $class;
 }
 
@@ -169,6 +169,50 @@ PDL::ML::Hub - Provider-agnostic ML model hub client (Kaggle Models, GCS/Vertex 
     my $hub = PDL::ML::Hub->new;
     my $path = $hub->fetch('kaggle://google/gemma-2/pyTorch/gemma-2-2b/model.safetensors');
     my $gcs  = $hub->fetch('gs://my-models/gemma2-nvfp4/weights.safetensors');
+
+=head1 FUNCTIONS
+
+=head2 new
+
+=for ref
+
+C<new> in L<PDL::ML::Hub> (Provider-agnostic ML model hub client (Kaggle Models, GCS/Vertex AI, OCI, HuggingFace) for PDL).
+
+=head2 cache_dir
+
+=for ref
+
+C<cache_dir> in L<PDL::ML::Hub> (Provider-agnostic ML model hub client (Kaggle Models, GCS/Vertex AI, OCI, HuggingFace) for PDL).
+
+=head2 parse_uri
+
+=for ref
+
+C<parse_uri> in L<PDL::ML::Hub> (Provider-agnostic ML model hub client (Kaggle Models, GCS/Vertex AI, OCI, HuggingFace) for PDL).
+
+=head2 resolve_url
+
+=for ref
+
+C<resolve_url> in L<PDL::ML::Hub> (Provider-agnostic ML model hub client (Kaggle Models, GCS/Vertex AI, OCI, HuggingFace) for PDL).
+
+=head2 auth_headers
+
+=for ref
+
+C<auth_headers> in L<PDL::ML::Hub> (Provider-agnostic ML model hub client (Kaggle Models, GCS/Vertex AI, OCI, HuggingFace) for PDL).
+
+=head2 cache_path
+
+=for ref
+
+C<cache_path> in L<PDL::ML::Hub> (Provider-agnostic ML model hub client (Kaggle Models, GCS/Vertex AI, OCI, HuggingFace) for PDL).
+
+=head2 fetch
+
+=for ref
+
+C<fetch> in L<PDL::ML::Hub> (Provider-agnostic ML model hub client (Kaggle Models, GCS/Vertex AI, OCI, HuggingFace) for PDL).
 
 =head1 COPYRIGHT AND LICENSE
 

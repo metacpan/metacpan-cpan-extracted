@@ -8,7 +8,7 @@ use PDL::ML::A2A::Server;
 use PDL::ML::A2A::Client;
 use PDL::ML::A2A::Transport::GRPC;
 
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 
 1;
 

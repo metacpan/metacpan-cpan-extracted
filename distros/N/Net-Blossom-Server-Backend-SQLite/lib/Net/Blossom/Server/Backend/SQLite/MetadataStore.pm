@@ -4,19 +4,23 @@ use strictures 2;
 
 use Carp qw(croak);
 use Class::Tiny qw(dbh);
-use Scalar::Util qw(blessed);
+use Net::Blossom::Server::Backend::SQLite::_Handle qw(_validate_dbh _require_idle _require_transaction);
 
 sub BUILDARGS {
     my $class = shift;
     my %args = _constructor_args(@_);
     my @unknown = grep { $_ ne 'dbh' } keys %args;
     croak "unknown argument(s): " . join(', ', sort @unknown) if @unknown;
-    return { dbh => _validate_dbh($args{dbh}) };
+    my $dbh = _validate_dbh($args{dbh});
+    $dbh->do('PRAGMA foreign_keys = ON');
+    return { dbh => $dbh };
 }
 
 sub deploy_schema {
     my ($self) = @_;
     my $dbh = $self->dbh;
+    _require_idle($dbh, "schema deployment requires AutoCommit");
+    local @{$dbh}{qw(RaiseError PrintError HandleError)} = (1, 0, undef);
 
     $dbh->do(q{
         CREATE TABLE IF NOT EXISTS blossom_blobs (
@@ -57,31 +61,49 @@ sub with_transaction {
     my $wantarray = wantarray;
     my (@result, $result);
 
-    croak "dbh must have AutoCommit enabled" unless $dbh->{AutoCommit};
-    $dbh->begin_work;
+    _require_idle($dbh);
+    local @{$dbh}{qw(RaiseError PrintError HandleError)} = (1, 0, undef);
+    $dbh->begin_work or die $dbh->errstr || "begin_work failed";
     my $ok = eval {
+        # begin_work is lazy. Start SQLite even for an empty callback so
+        # we can distinguish it from an automatic rollback afterwards.
+        $dbh->selectrow_array('SELECT 1');
+        # Both stores must participate in this callback on the same handle.
+        local $dbh->{private_net_blossom_transaction} = 1;
         if ($wantarray) {
             @result = $code->();
         }
         else {
             $result = $code->();
         }
+        croak "SQLite transaction ended before commit" if $dbh->sqlite_get_autocommit;
+        $dbh->commit or die $dbh->errstr || "commit failed";
         1;
     };
-    my $error = $@;
 
     if (!$ok) {
-        eval { $dbh->rollback };
+        my $error = $@;
+        # sqlite_get_autocommit requires an open SQLite connection.
+        die $error unless $dbh->{Active};
+        # A failed commit can reset DBI's AutoCommit while SQLite still
+        # holds uncommitted writes. In that state roll back via SQL.
+        eval {
+            if (!$dbh->{AutoCommit}) {
+                $dbh->rollback;
+            }
+            elsif (!$dbh->sqlite_get_autocommit) {
+                $dbh->do('ROLLBACK');
+            }
+        };
         die $error;
     }
 
-    $dbh->commit;
     return $wantarray ? @result : $result;
 }
 
 sub lock_blob {
     my ($self) = @_;
-    $self->_require_transaction;
+    _require_transaction($self->dbh, 'metadata change');
     return 1;
 }
 
@@ -96,7 +118,7 @@ sub find_blob {
 
 sub insert_blob {
     my ($self, %record) = @_;
-    $self->_require_transaction;
+    _require_transaction($self->dbh, 'metadata change');
     my $rows = $self->dbh->do(
         q{
             INSERT OR IGNORE INTO blossom_blobs
@@ -111,7 +133,7 @@ sub insert_blob {
 
 sub upsert_owner {
     my ($self, %owner) = @_;
-    $self->_require_transaction;
+    _require_transaction($self->dbh, 'metadata change');
     my $rows = $self->dbh->do(
         q{
             UPDATE blossom_owners
@@ -137,7 +159,7 @@ sub upsert_owner {
 
 sub delete_owner {
     my ($self, $sha256, $pubkey) = @_;
-    $self->_require_transaction;
+    _require_transaction($self->dbh, 'metadata change');
     my $rows = $self->dbh->do(
         q{DELETE FROM blossom_owners WHERE sha256 = ? AND pubkey = ?},
         undef,
@@ -149,7 +171,7 @@ sub delete_owner {
 
 sub delete_owners {
     my ($self, $sha256) = @_;
-    $self->_require_transaction;
+    _require_transaction($self->dbh, 'metadata change');
     my $rows = $self->dbh->do(
         q{DELETE FROM blossom_owners WHERE sha256 = ?},
         undef,
@@ -170,7 +192,7 @@ sub owner_count {
 
 sub delete_blob {
     my ($self, $sha256) = @_;
-    $self->_require_transaction;
+    _require_transaction($self->dbh, 'metadata change');
     my $rows = $self->dbh->do(
         q{DELETE FROM blossom_blobs WHERE sha256 = ?},
         undef,
@@ -214,26 +236,6 @@ sub list_blobs {
     return $self->dbh->selectall_arrayref($sql, { Slice => {} }, @bind);
 }
 
-sub _validate_dbh {
-    my ($dbh) = @_;
-    croak "dbh must be a DBI database handle"
-        unless blessed($dbh) && $dbh->can('do') && $dbh->can('selectrow_array');
-    my $driver = eval { $dbh->{Driver}{Name} };
-    croak "dbh must be a SQLite DBI handle"
-        unless defined $driver && $driver eq 'SQLite';
-    croak "dbh must have AutoCommit enabled" unless $dbh->{AutoCommit};
-    $dbh->{RaiseError} = 1;
-    $dbh->{PrintError} = 0;
-    return $dbh;
-}
-
-sub _require_transaction {
-    my ($self) = @_;
-    croak "metadata change requires an active transaction"
-        if $self->dbh->{AutoCommit};
-    return;
-}
-
 sub _changed_rows {
     my ($rows) = @_;
     return defined $rows && $rows ne '0E0' && $rows > 0;
@@ -262,8 +264,9 @@ Use the same DBI handle for the paired
 L<Net::Blossom::Server::Backend::SQLite::BlobStore> so their changes share one
 transaction.
 
-C<lock_blob> and all methods that change records require a transaction started
-by C<with_transaction>.
+Call C<lock_blob> and all methods that change records inside this store's
+C<with_transaction> callback. Calling C<begin_work> yourself does not
+authorize metadata changes.
 
 =head1 CONSTRUCTOR
 
@@ -273,7 +276,13 @@ by C<with_transaction>.
         dbh => $dbh,
     );
 
-Creates a metadata store using a SQLite DBI handle with C<AutoCommit> enabled.
+Requires a connected SQLite handle with C<AutoCommit> enabled and no open
+transaction. The store enables C<RaiseError> and SQLite foreign keys and
+disables C<PrintError>. The caller owns the connection.
+
+The handle must have no C<HandleSetErr> callback and must report that
+C<PRAGMA count_changes> is off. These conditions are checked at construction,
+before schema deployment and before managed transactions and metadata changes.
 
 =head1 METHODS
 
@@ -283,11 +292,28 @@ Returns the SQLite DBI handle.
 
 =head2 deploy_schema
 
-Creates the metadata tables and owner lookup indexes.
+Creates the metadata tables and owner lookup indexes. Requires an idle
+handle with C<AutoCommit> enabled.
 
 =head2 with_transaction
 
-Runs a callback in a SQLite transaction.
+Before running the callback, this method checks that DBI C<AutoCommit> is
+enabled and that SQLite has no open transaction. It runs the callback once
+and returns its result after a successful commit. If SQLite has already
+rolled back the transaction when the callback returns, the method throws.
+
+If the callback dies or the commit fails, this method propagates the
+original error without replaying the callback. On an active connection it
+attempts to roll back any open transaction, even when DBI reports
+C<AutoCommit> enabled. If rollback also fails, recover or discard the handle
+before reusing it.
+
+If the connection is lost during commit, the write may already be durable.
+Check the stored data on a new connection before retrying.
+
+Do not commit or roll back inside the callback. During deployment and
+managed transactions the store temporarily enables C<RaiseError>, disables
+C<PrintError> and clears C<HandleError> so statement errors propagate.
 
 =head2 lock_blob
 

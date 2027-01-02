@@ -29,7 +29,7 @@ use version 0.77;
 
 use experimental qw( lexical_subs signatures );
 
-our $VERSION = 'v0.4.5';
+our $VERSION = 'v0.4.6';
 
 use namespace::clean;
 
@@ -355,7 +355,7 @@ Dist::CycloneDX - Generate CycloneDX components from module metadata
 
 =head1 VERSION
 
-version v0.4.5
+version v0.4.6
 
 =head1 SYNOPSIS
 
@@ -502,7 +502,7 @@ Leon Timmermans <fawaka@gmail.com>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is Copyright (c) 2026 by Robert Rothenberg.
+This software is Copyright (c) 2026-2027 by Robert Rothenberg.
 
 This is free software, licensed under:
 

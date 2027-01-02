@@ -7,10 +7,22 @@ use warnings;
 use XML::LibXML;
 use XML::LibXML::MoreFunctions::Regexp;
 
-our $VERSION = '0.03';
+our $VERSION = '0.04';
 
 require XSLoader;
 XSLoader::load ('XML::LibXML::MoreFunctions', $VERSION);
+
+# The contexts of XML::LibXML are used directly: this crashes if there are two versions of libxml2
+
+sub _checkVersion
+{
+  my ($ours, $theirs) = map { m/^(\d+)/ ? $1 : $_ } @_;
+
+  die ("XML::LibXML::MoreFunctions uses libxml2 $ours, but XML::LibXML uses libxml2 $theirs: " .
+       "please reinstall XML::LibXML, then XML::LibXML::MoreFunctions\n") if ($ours ne $theirs);
+}
+
+&_checkVersion (&_libxml2Version (), &XML::LibXML::LIBXML_RUNTIME_VERSION ());
 
 # Functions which rely on Perl for regular expressions and Unicode; called from MoreFunctions.xs
 

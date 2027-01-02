@@ -18,8 +18,10 @@ WriteMakefile(
     PREREQ_PM     => {
     'Digest::SHA' => 0,
     'JSON::PP'    => 0,
+    'Mojolicious' => '9.0',
     'PDL'         => '2.093',
   },
+  EXE_FILES     => [ 'bin/pdl-ml-openai-server' ],
   TEST_REQUIRES => { 'Test::More' => '0.96' },
   META_MERGE => {
     'meta-spec' => { version => 2 },

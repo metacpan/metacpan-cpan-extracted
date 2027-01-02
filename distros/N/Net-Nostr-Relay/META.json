@@ -25,11 +25,11 @@
             "AnyEvent" : "0",
             "AnyEvent::WebSocket::Server" : "0",
             "Class::Tiny" : "0",
-            "Crypt::PK::ECC::Schnorr" : "0",
+            "Crypt::PK::ECC::Schnorr" : "0.03",
             "CryptX" : "0",
             "JSON" : "0",
-            "Net::Nostr::Core" : "1.002000",
-            "perl" : "5.016",
+            "Net::Nostr::Core" : "1.003001",
+            "perl" : "5.036",
             "strictures" : "2"
          }
       },
@@ -43,6 +43,6 @@
    },
    "release_status" : "stable",
    "resources" : {},
-   "version" : "1.002000",
-   "x_serialization_backend" : "JSON::PP version 4.16"
+   "version" : "1.004000",
+   "x_serialization_backend" : "JSON::PP version 4.18"
 }

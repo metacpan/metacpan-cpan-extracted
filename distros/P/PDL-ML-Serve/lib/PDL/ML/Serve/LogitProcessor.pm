@@ -5,7 +5,7 @@ use strict;
 use warnings;
 use Carp qw(croak);
 
-our $VERSION = '0.017';
+our $VERSION = '0.018';
 
 sub new {
   my ($class, %args) = @_;
@@ -25,7 +25,7 @@ use warnings;
 use Carp qw(croak);
 
 our @ISA     = ('PDL::ML::Serve::LogitProcessor');
-our $VERSION = '0.017';
+our $VERSION = '0.018';
 
 sub new {
   my ($class, %args) = @_;
@@ -68,6 +68,55 @@ PDL::ML::Serve::LogitProcessor - Base interface and built-in token-banlist proce
 Defines the C<mask_logits($logits, $seen_tokens)> interface consumed by
 C<PDL::ML::Serve-E<gt>sample_logits()> and ships a built-in
 C<PDL::ML::Serve::LogitProcessor::TokenBanlist> implementation.
+
+<<<<<<< HEAD
+=head1 FUNCTIONS
+=======
+=head1 METHODS
+>>>>>>> upstream/main
+
+=head2 new
+
+=for ref
+
+<<<<<<< HEAD
+C<new> in L<PDL::ML::Serve::LogitProcessor> (Base interface and built-in token-banlist processor for sample_logits).
+=======
+Make a processor.
+
+=for usage
+
+    my $ban = PDL::ML::Serve::LogitProcessor::TokenBanlist->new(
+        banned_ids => \@token_ids,
+    );
+
+C<TokenBanlist> takes an arrayref of the token ids that must not be chosen, empty
+by default, and dies if it is something else. The base class stores all its
+arguments in the object, for subclasses to use.
+>>>>>>> upstream/main
+
+=head2 mask_logits
+
+=for ref
+
+<<<<<<< HEAD
+C<mask_logits> in L<PDL::ML::Serve::LogitProcessor> (Base interface and built-in token-banlist processor for sample_logits).
+=======
+Change the scores of the tokens before one is chosen.
+
+=for usage
+
+    my $masked = $processor->mask_logits($logits, \@seen_tokens);
+
+C<$logits> is a one-dimensional ndarray with a score for each token. From
+L<PDL::ML::Serve/sample_logits> it is a C<double> copy, so it can be changed in
+place. C<sample_logits> uses the returned ndarray, or C<$logits> if the method
+returns C<undef>.
+
+C<TokenBanlist> sets the scores of its tokens to minus infinity in place, and
+returns C<$logits>. It ignores ids that are out of range, and the seen tokens.
+The method of the base class dies: subclasses must replace it.
+>>>>>>> upstream/main
 
 =head1 COPYRIGHT AND LICENSE
 

@@ -105,6 +105,7 @@ sub _save_private_key {
     my $cipher =
         Net::SSH::Perl::Cipher->new_from_key_str($cipher_type, $passphrase);
     $encrypted->append( $cipher->encrypt($buffer->bytes) );
+    return $encrypted->bytes unless defined $key_file;
 
     open my $fh, '>', $key_file or croak "Can't open $key_file: $!";
     print $fh $encrypted->bytes;

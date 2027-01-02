@@ -61,7 +61,7 @@ my $object = tie my $string, 'Tie::String::Redactable', $secret;
 say "The password is $string"; # warning here
 say "The secret is " . $object->to_str_unsafe;
 
-$string = 'new value'; # silently ignored
+$string = 'new value'; # ignored, with a warning
 say "The secret is " . $object->to_str_unsafe;
 
 no warnings qw(String::Redactable);

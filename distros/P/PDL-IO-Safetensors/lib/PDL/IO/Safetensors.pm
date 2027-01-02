@@ -10,7 +10,7 @@ use PDL::Core ();
 use PDL::Lite ();
 use PDL::Types ();
 
-our $VERSION   = '0.018';
+our $VERSION   = '0.019';
 our @EXPORT_OK = qw(rsafetensors wsafetensors safetensors_header);
 
 my %DTYPE_TO_PDL = (
@@ -269,13 +269,21 @@ ndarrays.
 
 =head2 wsafetensors($file, \%tensors, [\%metadata])
 
+=for ref
+
+Writes a hashref of named L<PDL> ndarrays to C<$file> in Safetensors format.
+
 Writes a hashref of named L<PDL> ndarrays to C<$file> in Safetensors format.
 File-level C<__metadata__> entries are harvested from each ndarray's
-C<< $pdl->hdr->{meta} >> hashref when present; any keys supplied in the
+C<< $pdl->gethdr->{meta} >> hashref when present; any keys supplied in the
 optional C<\%metadata> argument take precedence. Croaks if two tensors carry
 conflicting values for the same C<meta> key without an explicit override.
 
 =head2 rsafetensors($file)
+
+=for ref
+
+Reads all ndarrays from C<$file> and returns a hashref mapping ndarray names to L<PDL> ndarrays.
 
 Reads all ndarrays from C<$file> and returns a hashref mapping ndarray names to
 L<PDL> ndarrays. Each returned ndarray has its C<hdr> populated as:
@@ -288,6 +296,10 @@ L<PDL> ndarrays. Each returned ndarray has its C<hdr> populated as:
 
 =head2 safetensors_header($file)
 
+=for ref
+
+Reads and returns only the decoded JSON header from C<$file>.
+
 Reads and returns only the decoded JSON header from C<$file>.
 
 =head1 TUTORIAL
@@ -296,6 +308,10 @@ This tutorial translates the HuggingFace Safetensors save/load quickstart into
 Perl and L<PDL>.
 
 =head2 1. Save Named PDL Tensors to a Safetensors File
+
+=for ref
+
+Pass the output path, a hashref of named L<PDL> ndarrays, and an optional C<__metadata__> hashref to C<wsafetensors>:
 
 Pass the output path, a hashref of named L<PDL> ndarrays, and an optional
 C<__metadata__> hashref to C<wsafetensors>:
@@ -317,6 +333,10 @@ C<__metadata__> hashref to C<wsafetensors>:
 
 =head2 2. Inspect the JSON Header Without Loading Ndarray Data
 
+=for ref
+
+Use C<safetensors_header> to inspect metadata, dtypes, row-major shapes, and byte offsets without reading ndarray payloads:
+
 Use C<safetensors_header> to inspect metadata, dtypes, row-major shapes, and
 byte offsets without reading ndarray payloads:
 
@@ -332,6 +352,10 @@ byte offsets without reading ndarray payloads:
     }
 
 =head2 3. Load Tensors Back into PDL
+
+=for ref
+
+Use C<rsafetensors> to load all tensors into a hashref of L<PDL> ndarrays and perform vectorized operations:
 
 Use C<rsafetensors> to load all tensors into a hashref of L<PDL> ndarrays and
 perform vectorized operations:

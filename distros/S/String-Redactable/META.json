@@ -4,7 +4,7 @@
       "brian d foy <briandfoy@pobox.com>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013",
    "license" : [
       "artistic_2"
    ],
@@ -60,6 +60,6 @@
          "web" : "https://github.com/briandfoy/string-redactable"
       }
    },
-   "version" : "1.090",
+   "version" : "1.091",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

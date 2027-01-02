@@ -1,5 +1,9 @@
 Revision history for Perl extension Plack::Middleware::MethodOverride.
 
+0.21  2027-01-01 16:39:43 PST
+      - Declare x_static_install in META.json so cpanm and Caravan can install it
+        without running Makefile.PL
+
 0.20  2018-05-25 03:35:00 PDT
       - Repackage the module. Same as 0.15, except repositroy metadata updates
 

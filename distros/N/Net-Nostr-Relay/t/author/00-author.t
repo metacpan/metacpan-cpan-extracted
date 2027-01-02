@@ -27,6 +27,19 @@ my @expected_modules = qw(
 );
 my @expected_tests = qw(t/*.t t/nip/*.t);
 
+subtest 'runtime rejects incompatible Core before querying' => sub {
+    open my $child, '-|', $^X, '-Ilib', '-e', q{
+        $INC{'Net/Nostr/Core.pm'} = 'older Core';
+        $Net::Nostr::Core::VERSION = '1.003000';
+        eval { require Net::Nostr::RelayStore };
+        print $@;
+    } or die "start perl: $!";
+    my $error = do { local $/; <$child> };
+    close $child or die "perl failed: $?";
+    like($error, qr/Net::Nostr::Core version 1\.003001 required/,
+        'version error at load time');
+};
+
 subtest 'distribution layout' => sub {
     ok(-e 'Makefile.PL', "$dist has Makefile.PL");
     ok(!-e 'cpanfile', "$dist does not have cpanfile");
@@ -46,6 +59,10 @@ subtest 'distribution version is self-consistent' => sub {
     $released_changes =~ s/\AUnreleased\b.*?(?=^\S)//ms;
     my ($top) = $released_changes =~ /\A(\S+)\s+\d{4}-\d{2}-\d{2}/;
     ok(defined $top, "$dist Changes has a dated release entry after any Unreleased section") or return;
+    if (my ($pending) = $changes =~ /\AUnreleased \((\d+\.\d+)\)\n/) {
+        cmp_ok($pending, '>', $top, 'pending version follows the last release');
+        $top = $pending;
+    }
     is($version, $top, "$dist \$VERSION ($version) matches its latest Changes entry ($top)");
 
     like($version, qr/\A1\./, "$dist keeps its 1.x version line");
@@ -272,13 +289,16 @@ sub _core_prereqs_in_tarball {
 sub _check_component_requirements {
     my ($meta) = @_;
     my $requires = $meta->{prereqs}{runtime}{requires};
+    is($requires->{'Crypt::PK::ECC::Schnorr'}, '0.03',
+        'Relay requires Crypt::PK::ECC::Schnorr 0.03 or later');
     my $requirements = CPAN::Meta::Requirements->from_string_hash($requires);
     for my $module (qw(Net::Nostr::Core)) {
         ok(exists $requires->{$module}, "$module is required");
         ok(!$requirements->accepts_module($module, '1.001002'), "$module rejects July components");
-        ok(!$requirements->accepts_module($module, '1.001999'), "$module requires the September API");
-        ok($requirements->accepts_module($module, '1.002000'), "$module accepts the new release");
-        ok($requirements->accepts_module($module, '1.003000'), "$module permits later compatible releases");
+        ok(!$requirements->accepts_module($module, '1.002999'), "$module rejects versions below 1.003000");
+        ok(!$requirements->accepts_module($module, '1.003000'), "$module rejects Core without filter fixes");
+        ok($requirements->accepts_module($module, '1.003001'), "$module accepts Core with filter fixes");
+        ok($requirements->accepts_module($module, '1.004000'), "$module permits later compatible releases");
     }
 }
 

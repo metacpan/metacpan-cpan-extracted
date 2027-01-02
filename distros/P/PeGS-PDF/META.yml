@@ -26,5 +26,5 @@ resources:
   bugtracker: https://github.com/briandfoy/pegs-pdf/issues
   homepage: https://github.com/briandfoy/pegs-pdf
   repository: https://github.com/briandfoy/pegs-pdf
-version: '0.103'
+version: '0.104'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

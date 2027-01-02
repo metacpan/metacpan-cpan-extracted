@@ -1,5 +1,8 @@
 Revision history for Perl extension WWW::Shorten::Simple
 
+0.03  2027-01-01 16:39:46 PST
+        - Declare x_static_install in META.json so cpanm and Caravan can install it without running Build.PL
+
 0.02  2015-12-20 23:15:54 JST
         - Convert to Milla
 

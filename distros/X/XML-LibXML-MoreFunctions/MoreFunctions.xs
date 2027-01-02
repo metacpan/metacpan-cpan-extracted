@@ -12,6 +12,7 @@
 
 #include <libxml/xmlmemory.h>
 #include <libxml/tree.h>
+#include <libxml/parser.h>
 #include <libxml/xpath.h>
 #include <libxml/xpathInternals.h>
 #include <libxml/hash.h>
@@ -597,6 +598,13 @@ static const struct
 MODULE = XML::LibXML::MoreFunctions		PACKAGE = XML::LibXML::MoreFunctions		
 
 PROTOTYPES: DISABLE
+
+const char *
+_libxml2Version ()
+    CODE:
+        RETVAL = xmlParserVersion;
+    OUTPUT:
+        RETVAL
 
 void
 registerFunctions (sv)

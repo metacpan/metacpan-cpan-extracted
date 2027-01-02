@@ -1,0 +1,3 @@
+#!/bin/sh
+[ "$3" = set ] && echo "amixer $*" >> "$PLATINE_TEST_LOG"
+echo "  Front Left: Playback 23 [51%] [-22.00dB] [on]"

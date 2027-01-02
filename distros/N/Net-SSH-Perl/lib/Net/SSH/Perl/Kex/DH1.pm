@@ -32,6 +32,11 @@ __END__
 Net::SSH::Perl::Kex::DH1 - Diffie-Hellman Group 1 Key Exchange
 (RFC2409 "Second Oakley Group" 1024-bit)
 
+=head1 DEPRECATED
+
+B<This module is part of Net::SSH::Perl, which is deprecated.> Use
+L<Net::OpenSSH> instead.
+
 =head1 SYNOPSIS
 
     use Net::SSH::Perl::Kex;

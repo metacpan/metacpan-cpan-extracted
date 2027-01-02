@@ -58,9 +58,12 @@ sub CLOSE {
         my $c = $h->{channel};
         my $ssh = $c->{ssh};
         $c->drain_outgoing;
-        $c->{istate} = CHAN_INPUT_WAIT_DRAIN;
-        $c->send_eof;
-        $c->{istate} = CHAN_INPUT_CLOSED;
+        # It's closed already if the command didn't read all of its input
+        if ($c->{istate} == CHAN_INPUT_OPEN) {
+            $c->{istate} = CHAN_INPUT_WAIT_DRAIN;
+            $c->send_eof;
+            $c->{istate} = CHAN_INPUT_CLOSED;
+        }
         $ssh->client_loop;
     }
     1;

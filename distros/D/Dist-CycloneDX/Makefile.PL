@@ -39,6 +39,7 @@ my %WriteMakefileArgs = (
     "version" => "0.77"
   },
   "TEST_REQUIRES" => {
+    "Devel::PPPort" => 0,
     "Digest::SHA" => 0,
     "File::Spec" => 0,
     "HTTP::Response" => 0,
@@ -54,7 +55,7 @@ my %WriteMakefileArgs = (
     "strict" => 0,
     "warnings" => 0
   },
-  "VERSION" => "v0.4.5",
+  "VERSION" => "v0.4.6",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -64,6 +65,7 @@ my %WriteMakefileArgs = (
 my %FallbackPrereqs = (
   "Carp" => 0,
   "Cpanel::JSON::XS" => "4.09",
+  "Devel::PPPort" => 0,
   "Digest::SHA" => 0,
   "Email::Address::XS" => 0,
   "File::Spec" => 0,

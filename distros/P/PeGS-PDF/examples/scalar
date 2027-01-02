@@ -7,7 +7,7 @@ use PeGS::PDF;
 
 my $pdf = PeGS::PDF->new(
 	{
-	file => "/Users/brian/Desktop/scalar.pdf",
+	file => "scalar.pdf",
 	x    => $W,
 	'y'  => $H,
 	}

@@ -1,5 +1,14 @@
 Revision history for PDL-ML-Preprocess
 
+{{$NEXT}}
+    - Fix PDL::Demos::ML_Preprocess to call exported standard_scale/minmax_scale/train_test_split functions instead of nonexistent scaler classes.
+    - Add PDL::Transform factory constructors (t_standardize, t_minmax, t_l2norm, t_onehot) with t/02-transforms.t coverage.
+    - Document every public function under FUNCTIONS or METHODS with a =for ref line, so that pdldoc lists it, and test this in t/pdldoc.t.
+    - Add the issue-notify workflow, which reports issues and pull requests in #pdl.
+
+0.017  2027-01-01
+    - Document public functions with =for ref under =head1 FUNCTIONS for PDL::Doc indexing.
+
 0.016  2026-12-24
     - chore: apply PDLPorters review hygiene (tests, pdldoc_add, ndarray wording, CI)
 

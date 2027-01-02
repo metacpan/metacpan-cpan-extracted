@@ -13,5 +13,11 @@ t/02-protocols-and-guard.t
 lib/PDL/ML/Serve/Schema.pm
 lib/PDL/ML/Serve/LogitProcessor.pm
 t/03-schema-adapters-hardening.t
+bin/pdl-ml-openai-server
+lib/PDL/ML/Serve/OpenAI.pm
+lib/PDL/ML/Serve/OutputParser.pm
+t/04-output-parser.t
+t/05-openai.t
+t/pdldoc.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

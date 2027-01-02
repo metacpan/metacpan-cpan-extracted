@@ -1,5 +1,5 @@
 package Date::Holidays::BY;
-our $VERSION = '3.2027.0'; # VERSION
+our $VERSION = '4.202700';
 
 =encoding utf8
 
@@ -593,7 +593,10 @@ Holiday names can be redefined in C<$Date::Holidays::BY::ref>:
 
 =head1 LICENSE
 
-This software is copyright (c) 2026 by Vladimir Varlamov.
+This software is copyright (c) 2017-2027 by Vladimir Varlamov.
+
+This module is an adapted copy of Date-Holidays-RU:
+copyright (c) 2014 by Alexander Nalobin <alexander@nalobin.ru>.
 
 This is free software; you can redistribute it and/or modify it under
 the same terms as the Perl 5 programming language system itself.
@@ -610,7 +613,7 @@ b) the "Artistic License"
 
 =head1 AUTHOR
 
-Vladimir Varlamov, C<< <bes.internal@gmail.com> >>
+Vladimir Varlamov <bes.internal@gmail.com>
 
 =cut
 

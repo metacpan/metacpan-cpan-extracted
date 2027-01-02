@@ -6,9 +6,9 @@ use ExtUtils::MakeMaker;
 my %runtime_requires = (
     'strictures'         => 2,
     'AnyEvent::HTTP'     => 0,
-    'Net::Nostr::Core'   => '1.002000',
-    'Net::Nostr::Client' => '1.002000',
-    'Net::Nostr::Relay'  => '1.002000',
+    'Net::Nostr::Core'   => '1.003001',
+    'Net::Nostr::Client' => '1.003000',
+    'Net::Nostr::Relay'  => '1.004000',
 );
 
 my %test_requires = (
@@ -25,7 +25,7 @@ WriteMakefile(
     ABSTRACT     => 'Compatibility shim for the Nostr client and relay distributions',
     VERSION_FROM => 'lib/Net/Nostr.pm',
     LICENSE      => 'gpl_3',
-    MIN_PERL_VERSION => '5.016',
+    MIN_PERL_VERSION => '5.036',
     PREREQ_PM    => \%runtime_requires,
     TEST_REQUIRES => \%test_requires,
     test => {
@@ -36,7 +36,7 @@ WriteMakefile(
         prereqs => {
             runtime => {
                 requires => {
-                    perl => '5.016',
+                    perl => '5.036',
                     %runtime_requires,
                 },
             },

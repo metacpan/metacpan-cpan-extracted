@@ -1,3 +1,19 @@
+0.001005 2027-01-01
+    - Raise the minimum supported Perl version from 5.16 to 5.36.
+    - Reject pg_placeholder_dollaronly in connect_attrs and on borrowed
+      handles at construction and on reuse. Keep question-mark placeholders
+      enabled on download connections cloned from a corrected handle.
+    - Reject disconnected or occupied handles at construction and before
+      schema deployment or a managed transaction.
+    - Require metadata changes, blob preparation and blob deletion to run
+      inside with_transaction on the same handle.
+    - Prevent DBI HandleError from hiding failures during transactions and
+      schema deployment.
+    - Leave transactions opened with SQL BEGIN under caller control. Detect
+      aborted transactions before commit and preserve commit errors.
+    - Skip rollback on disconnected metadata handles and on download
+      connections already back in AutoCommit mode.
+
 0.001004 2026-07-17
     - Index owner metadata by blob hash with an online, recoverable schema
       upgrade.

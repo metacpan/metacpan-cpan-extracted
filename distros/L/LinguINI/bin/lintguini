@@ -1,0 +1,211 @@
+#!/usr/bin/perl
+use v5.36;
+no warnings 'utf8';  # a file can have surrogates, which LinguINI takes
+
+use Getopt::Long;
+use LinguINI::Lint;
+
+our $VERSION = '1.001';
+
+my $usage = <<~'USAGE';
+	Usage: lintguini [--json] FILE...
+	  --json  print the problems as a JSON array
+	  --help  show this
+	USAGE
+
+my %message = (
+	'carriage-return' => sub ( $p ) { 'the line has a carriage return, and LinguINI takes only newlines' },
+	'not-utf8' => sub ( $p ) { "the line has bytes that aren't UTF-8" },
+	'nul'      => sub ( $p ) { "the line has a NUL character" },
+	'syntax'   => sub ( $p ) {
+		# only the first line can start with a byte order mark
+		my $line = $p->{line} == 1 ? $p->{text} =~ s/\A\x{FEFF}//r : $p->{text};
+		my $what = $line =~ /\A[ \t]*\[[ \t]*\.[ \t]*\][ \t]*(?:[;#].*)?\z/s
+			? "'.' is reserved for the global section, so this can't be a section"
+			: "this isn't a key with a value, a section, or a comment";
+		"$what: '$p->{text}'";
+		},
+	'repeated-key' => sub ( $p ) {
+		key_name( $p ) . " is also on line $p->{first}, and only the last value counts";
+		},
+	'repeated-section' => sub ( $p ) {
+		"[$p->{section}] is also on line $p->{first}, and LinguINI merges them";
+		},
+	'key-case' => sub ( $p ) {
+		key_name( $p ) . " differs only in case from '$p->{other}' on line $p->{first}, and LinguINI keeps both";
+		},
+	'section-case' => sub ( $p ) {
+		"[$p->{section}] differs only in case from [$p->{other}] on line $p->{first}, and LinguINI keeps both";
+		},
+	'quoted-value' => sub ( $p ) {
+		'the value of ' . key_name( $p ) . ' has quotes, and LinguINI keeps them';
+		},
+	'comment-in-value' => sub ( $p ) {
+		'the value of ' . key_name( $p ) . ' looks like it has a comment, and LinguINI keeps it';
+		},
+	'key-in-value' => sub ( $p ) {
+		"this line looks like the key '$p->{other}', but it's part of the value of " . key_name( $p );
+		},
+	'odd-space' => sub ( $p ) {
+		my $what = exists $p->{value} ? 'the value of ' . key_name( $p )
+			: exists $p->{key} ? 'the key ' . key_name( $p )
+			: "the section name [$p->{section}]";
+		"$what starts or ends with an odd space, and LinguINI keeps it";
+		},
+	);
+
+# the key, and its section if the linter knows it
+sub key_name ( $problem ) {
+	my $section = $problem->{section};
+	my $where = ! defined $section ? ''
+		: $section eq '.' ? ' in the global section'
+		: " in [$section]";
+	return "'$problem->{key}'$where";
+	}
+
+# bytes that are UTF-8, such as a path, as text
+sub decoded ( $string ) {
+	utf8::decode( $string );
+	return $string;
+	}
+
+# characters that don't show or that UTF-8 can't hold, and spaces other than
+# the ordinary one, as \x{..}
+sub printable ( $string ) {
+	return $string =~ s/([\p{Cc}\p{Cf}\x{D800}-\x{DFFF}]|[^\x00-\x{10FFFF}]|(?! )\s)/sprintf '\\x{%X}', ord $1/ger;
+	}
+
+my( $json, $help );
+unless( GetOptions( 'json' => \$json, 'help' => \$help ) ) {
+	print {*STDERR} $usage;
+	exit 2;
+	}
+
+if( $help ) {
+	print $usage;
+	exit 0;
+	}
+
+unless( @ARGV ) {
+	print {*STDERR} $usage;
+	exit 2;
+	}
+
+binmode STDOUT, ':utf8';
+binmode STDERR, ':utf8';
+
+my( @problems, $unread, $errors );
+foreach my $path ( @ARGV ) {
+	my $found = eval { LinguINI::Lint->check_file( $path ) };
+	unless( $found ) {
+		my $reason = $@ =~ s/ at \Q$0\E line \d+\.\n\z//r;
+		print {*STDERR} 'lintguini: ', printable( decoded( $reason ) ), "\n";
+		$unread = 1;
+		next;
+		}
+
+	my $file = decoded( $path );
+	foreach my $problem ( @$found ) {
+		$problem->{file} = $file;
+		$errors = 1 if $problem->{level} eq 'error';
+		}
+
+	if( $json ) {
+		push @problems, @$found;
+		next;
+		}
+
+	foreach my $problem ( @$found ) {
+		my $message = $message{ $problem->{type} }->( $problem );
+		say printable( "$file:$problem->{line}: $problem->{level}: $message" );
+		}
+	}
+
+if( $json ) {
+	state $rc = require JSON::PP;
+	my $output = JSON::PP->new->canonical->encode( \@problems );
+
+	# UTF-8 has no surrogates, and nothing above U+10FFFF
+	$output =~ s/([\x{D800}-\x{DFFF}])/sprintf '\\u%04x', ord $1/ge;
+	$output =~ s/[^\x00-\x{10FFFF}]/\x{FFFD}/g;
+	say $output;
+	}
+
+exit( $unread ? 2 : $errors ? 1 : 0 );
+
+__END__
+
+=encoding utf8
+
+=head1 NAME
+
+lintguini - Report the problems in INI files
+
+=head1 SYNOPSIS
+
+	% lintguini app.ini
+	app.ini:3: error: this isn't a key with a value, a section, or a comment: 'port: 80'
+	app.ini:9: warning: 'port' in [server] is also on line 5, and only the last value counts
+
+	% lintguini --json app.ini
+
+=head1 DESCRIPTION
+
+Print the problems in each file. An error means that L<LinguINI> refuses
+the file, and a warning is for something that you probably didn't mean.
+See L<LinguINI::Lint> for the types of problems.
+
+=head2 Options
+
+=over 4
+
+=item --json
+
+Print a JSON array of the problems in all the files. Each one is a hash
+that L<LinguINI::Lint> describes.
+
+=item --help
+
+Show the usage message.
+
+=back
+
+=head1 EXIT STATUS
+
+=over 4
+
+=item C<0>
+
+There are no errors, but there may be warnings.
+
+=item C<1>
+
+There's at least one error.
+
+=item C<2>
+
+A file couldn't be read, or the arguments were wrong.
+
+=back
+
+=head1 SEE ALSO
+
+L<LinguINI::Lint>, L<LinguINI>
+
+=head1 SOURCE AVAILABILITY
+
+This source is in GitHub:
+
+	https://github.com/briandfoy/linguini
+
+=head1 AUTHOR
+
+brian d foy, C<< <briandfoy@pobox.com> >>
+
+=head1 COPYRIGHT AND LICENSE
+
+Copyright © 2026-2027, brian d foy, All Rights Reserved.
+
+You may redistribute this under the terms of the Artistic License 2.0.
+
+=cut

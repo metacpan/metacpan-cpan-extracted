@@ -36,6 +36,7 @@ on 'build' => sub {
 };
 
 on 'test' => sub {
+  requires "Devel::PPPort" => "0";
   requires "Digest::SHA" => "0";
   requires "File::Spec" => "0";
   requires "HTTP::Response" => "0";
@@ -54,6 +55,7 @@ on 'test' => sub {
 
 on 'test' => sub {
   recommends "CPAN::Meta" => "2.120900";
+  recommends "Devel::PPPort" => "3.41";
   recommends "Digest::SHA" => "5.96";
 };
 

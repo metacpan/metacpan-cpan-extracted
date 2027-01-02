@@ -1,0 +1,64 @@
+{
+   "abstract" : "Persistent SQLite event store for Net::Nostr::Relay",
+   "author" : [
+      "Nicholas B. Hubbard <nicholashubbard@posteo.net>"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013",
+   "license" : [
+      "gpl_3"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "Net-Nostr-RelayStore-SQLite",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "develop" : {
+         "requires" : {
+            "Test::Pod" : "0",
+            "Test::Pod::Coverage" : "0"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Class::Tiny" : "0",
+            "DBD::SQLite" : "1.64",
+            "DBI" : "0",
+            "JSON" : "0",
+            "Net::Nostr::Core" : "1.003001",
+            "Net::Nostr::Relay" : "1.004000",
+            "perl" : "5.036",
+            "strictures" : "2"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/NicholasBHubbard/Net-Nostr/issues"
+      },
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/NicholasBHubbard/Net-Nostr.git"
+      }
+   },
+   "version" : "0.001000",
+   "x_serialization_backend" : "JSON::PP version 4.18"
+}

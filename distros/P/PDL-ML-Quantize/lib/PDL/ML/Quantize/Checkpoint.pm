@@ -15,7 +15,7 @@ use PDL::ML::Quantize qw(to_fp16 from_fp16 from_bf16 quantize_fp8_e4m3);
 use PDL::ML::Quantize::AWQ qw(search_awq_scales quantize_awq_int4_modelopt);
 use PDL::ML::Quantize::NVFP4 qw(quantize_nvfp4_modelopt);
 
-our $VERSION   = '0.016';
+our $VERSION   = '0.017';
 our @EXPORT_OK = qw(quantize_checkpoint);
 
 my @COPY_FILES = qw(
@@ -604,5 +604,13 @@ C<W4A16_AWQ>, C<NVFP4>, or C<FP8> layouts (and optional C<FP8> token/PLE
 embeddings with automatic C<lm_head.weight> untying), and writes
 C<model.safetensors>, C<hf_quant_config.json>, and an updated C<config.json>
 suitable for TensorRT Edge-LLM.
+
+=head1 FUNCTIONS
+
+=head2 quantize_checkpoint
+
+=for ref
+
+C<quantize_checkpoint> in L<PDL::ML::Quantize::Checkpoint> (Stream-quantize HuggingFace Safetensors checkpoints into ModelOpt layout).
 
 =cut

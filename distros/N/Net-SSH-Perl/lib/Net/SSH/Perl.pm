@@ -14,18 +14,18 @@ use Errno;
 use vars qw( $VERSION $CONFIG $HOSTNAME );
 $CONFIG = {};
 
-use Socket qw(IPPROTO_TCP TCP_NODELAY);
+use Socket qw(IPPROTO_TCP TCP_NODELAY AI_PASSIVE getaddrinfo);
 use IO::Socket;
 use Fcntl;
 use Symbol;
-use Carp qw( croak );
+use Carp qw( carp croak );
 use File::Spec::Functions qw( catfile );
 use Sys::Hostname;
 eval {
     $HOSTNAME = hostname();
 };
 
-$VERSION = '2.144';
+$VERSION = '2.145';
 
 sub VERSION { $VERSION }
 
@@ -163,6 +163,12 @@ sub _init {
     unless (defined $ssh->{config}->get('number_of_password_prompts')) {
         $ssh->{config}->set('number_of_password_prompts', 3);
     }
+    unless (defined $ssh->{config}->get('connect_timeout')) {
+        $ssh->{config}->set('connect_timeout', 30);
+    }
+    unless (defined $ssh->{config}->get('server_alive_count_max')) {
+        $ssh->{config}->set('server_alive_count_max', 3);
+    }
 }
 
 sub _proto_init { }
@@ -201,56 +207,178 @@ sub issh {
 
 sub _connect {
     my $ssh = shift;
-    my $sock = $ssh->_create_socket;
-
-    my $raddr = inet_aton($ssh->{host});
-    croak "Net::SSH: Bad host name: $ssh->{host}"
-        unless defined $raddr;
     my $rport = $ssh->{config}->get('port') || 'ssh';
     if ($rport =~ /\D/) {
         my @serv = getservbyname(my $serv = $rport, 'tcp');
         $rport = $serv[2] || 22;
     }
-    $ssh->debug("Connecting to $ssh->{host}, port $rport.");
-    connect($sock, sockaddr_in($rport, $raddr))
-        or die "Can't connect to $ssh->{host}, port $rport: $!";
+    my $sock = $ssh->_start_proxy_command($rport)
+        || $ssh->_connect_to_host($rport);
 
     select((select($sock), $|=1)[0]);
 
     $ssh->{session}{sock} = $sock;
     $ssh->_exchange_identification;
 
+    _set_nonblocking($sock);
+
+    $ssh->debug("Connection established.");
+}
+
+sub _connect_to_host {
+    my($ssh, $rport) = @_;
+    $ssh->debug("Connecting to $ssh->{host}, port $rport.");
+    my($err, @addresses) = getaddrinfo($ssh->{host}, $rport,
+        { socktype => SOCK_STREAM, protocol => IPPROTO_TCP });
+    croak "Net::SSH: Bad host name: $ssh->{host}" if $err;
+
+    # Use the first address that works, whether it's IPv4 or IPv6
+    my $sock;
+    for my $address (@addresses) {
+        $sock = eval { $ssh->_create_socket($address->{family}) };
+        unless ($sock) {
+            $err ||= $@;
+            next;
+            }
+        last if $ssh->_connect_socket($sock, $address->{addr});
+        $err = $!;
+        undef $sock;
+        }
+    die "Can't connect to $ssh->{host}, port $rport: $err" unless $sock;
+    $sock;
+    }
+
+# Run the ProxyCommand, as ssh does, and talk to the server through its
+# input and output. This gives nothing if there's no command.
+sub _start_proxy_command {
+    my($ssh, $rport) = @_;
+    my $command = $ssh->{config}->get('proxy_command');
+    return if !defined $command || $command eq 'none';
+
+    my %token = (
+        h   => $ssh->{host},
+        n   => $ssh->{config}{host},
+        p   => $rport,
+        r   => $ssh->{config}->get('user') || _current_user(),
+        '%' => '%',
+        );
+    $command =~ s/%([hnpr%])/$token{$1}/gs;
+    _warn_about_proxy_command($command);
+    $ssh->debug("Executing proxy command: $command");
+
+    socketpair my $sock, my $theirs, AF_UNIX, SOCK_STREAM, PF_UNSPEC
+        or croak "Can't make a socket for the ProxyCommand: $!";
+    my $pid;
+    if ($^O eq 'MSWin32') {
+        # There's no real fork, so the command gets our STDIN and STDOUT
+        open my $stdin,  '<&', \*STDIN  or croak "Can't save STDIN: $!";
+        open my $stdout, '>&', \*STDOUT or croak "Can't save STDOUT: $!";
+        open STDIN,  '<&', $theirs or croak "Can't dupe the socket: $!";
+        open STDOUT, '>&', $theirs or croak "Can't dupe the socket: $!";
+        $pid = system 1, $command;
+        open STDIN,  '<&', $stdin  or croak "Can't restore STDIN: $!";
+        open STDOUT, '>&', $stdout or croak "Can't restore STDOUT: $!";
+        }
+    else {
+        my $shell = $ENV{SHELL} || '/bin/sh';
+        $pid = fork;
+        if (defined $pid && !$pid) {
+            close $sock or warn "Can't close the socket: $!\n";
+            if (open(STDIN, '<&', $theirs) && open(STDOUT, '>&', $theirs)) {
+                exec { $shell } $shell, '-c', "exec $command";
+                }
+            warn "Can't run the ProxyCommand: $!\n";
+            require POSIX;
+            POSIX::_exit(127);
+            }
+        }
+    croak "Can't run the ProxyCommand: $!" if !defined $pid || $pid <= 0;
+    close $theirs or croak "Can't close the socket: $!";
+
+    $ssh->{session}{proxy_command} =
+        Net::SSH::Perl::_ProxyCommand->new($pid);
+    $sock;
+    }
+
+# Windows ssh.exe doesn't send anything back when perl runs it this way
+sub _warn_about_proxy_command {
+    my $command = shift;
+    return unless $^O eq 'MSWin32';
+    my($program) = $command =~ /\A\s*("[^"]*"|\S+)/s or return;
+    $program =~ tr/"//d;
+    $program =~ s{.*[\\/]}{}s;
+    return unless $program =~ /\Assh(?:\.exe)?\z/is;
+    carp qq{Windows ssh doesn't work as a ProxyCommand from Perl. See "ProxyCommand on Windows" in Net::SSH::Perl};
+    }
+
+sub _set_nonblocking {
+    my $sock = shift;
     if ($^O eq 'MSWin32') {
       my $nonblocking = 1;
       ioctl $sock, 0x8004667e, \\$nonblocking;
     }
     else {
-      defined($sock->blocking(0))
+      defined(IO::Handle::blocking($sock, 0))
           or die "Can't set socket non-blocking: $!";
     }
-
-    $ssh->debug("Connection established.");
 }
+
+# Like connect, but it gives up after ConnectTimeout
+sub _connect_socket {
+    my($ssh, $sock, $addr) = @_;
+    my $timeout = $ssh->{config}->get('connect_timeout')
+        or return connect($sock, $addr);
+
+    _set_nonblocking($sock);
+    return 1 if connect($sock, $addr);
+    return unless $!{EINPROGRESS} || $!{EWOULDBLOCK};
+
+    my $found;
+    do {
+        vec(my $write = '', fileno $sock, 1) = 1;
+        my $failed = $write;    # Windows uses this one for errors
+        $found = select undef, $write, $failed, $timeout;
+        } while $found < 0 && $!{EINTR};
+    return if $found < 0;
+    $! = $found ? unpack('i', getsockopt($sock, SOL_SOCKET, SO_ERROR)) : Errno::ETIMEDOUT();
+    $! == 0;
+    }
+
+# Wait until there's something to read from the server. During the
+# connection and the key exchange, _timeout is the ConnectTimeout.
+sub _wait_for_server {
+    my $ssh = shift;
+    vec(my $read = '', fileno $ssh->sock, 1) = 1;
+    my $found = select $read, undef, undef, $ssh->{_timeout};
+    croak "Timed out waiting for $ssh->{host}",
+        $ssh->{session}{proxy_command} ? ' through its ProxyCommand' : ''
+        if $found == 0;
+    }
 
 sub _create_socket {
     my $ssh = shift;
+    my $family = shift || AF_INET;
     my $sock = gensym;
 
     my ($p,$end,$delta) = (0,1,1); # normally we use whatever port we can get
           ($p,$end,$delta) = (1023,512,-1) if $ssh->{config}->get('privileged');
 
     # allow an explicit bind address
-    my $addr = $ssh->{config}->get('bind_address');
-    $addr = inet_aton($addr) if $addr;
-    ($p,$end,$delta) = (10000,65535,1) if $addr and not $p;
-    $addr ||= INADDR_ANY;
+    my $bind = $ssh->{config}->get('bind_address');
+    ($p,$end,$delta) = (10000,65535,1) if $bind and not $p;
+    my($err, $local) = getaddrinfo($bind || '', $p,
+        { family => $family, socktype => SOCK_STREAM, flags => AI_PASSIVE });
+    croak "Net::SSH: Can't use BindAddress $bind for this host" if $err and $bind;
+    croak "Net::SSH: Can't find a local address: $err" if $err;
+    my $sockaddr = $family == AF_INET ? \&Socket::sockaddr_in : \&Socket::sockaddr_in6;
+    my(undef, $addr) = $sockaddr->($local->{addr});
 
     for(; $p != $end; $p += $delta) {
-        socket($sock, AF_INET, SOCK_STREAM, getprotobyname('tcp') || 0) ||
+        socket($sock, $family, SOCK_STREAM, getprotobyname('tcp') || 0) ||
             croak "Net::SSH: Can't create socket: $!";
         setsockopt($sock, IPPROTO_TCP, TCP_NODELAY, 1);
-        last if not $p or bind($sock, sockaddr_in($p,$addr));
-        if ($! =~ /Address already in use/i) {
+        last if not $p or bind($sock, $sockaddr->($p,$addr));
+        if ($!{EADDRINUSE}) {
             close($sock) or warn qq{Could not close socket: $!\n};
             next;
         }
@@ -277,8 +405,7 @@ sub _read_version_line {
     my $sock = $ssh->{session}{sock};
     my $line;
     for(;;) {
-        my $s = IO::Select->new($sock);
-        my @ready = $s->can_read;
+        $ssh->_wait_for_server;
         my $buf;
         my $len = sysread($sock, $buf, 1);
         unless(defined($len)) {
@@ -310,6 +437,7 @@ sub sock { $_[0]->{session}{sock} }
 sub _exchange_identification {
     my $ssh = shift;
     my $sock = $ssh->{session}{sock};
+    local $ssh->{_timeout} = $ssh->{config}->get('connect_timeout') || undef;
     my $remote_id = $ssh->_read_version;
     ($ssh->{server_version_string} = $remote_id) =~ s/\cM?\n$//;
     my($remote_major, $remote_minor, $remote_version) = $remote_id =~
@@ -317,16 +445,13 @@ sub _exchange_identification {
     $ssh->debug("Remote protocol version $remote_major.$remote_minor, remote software version $remote_version");
 
     my $proto = $ssh->config->get('protocol');
-    my($mismatch, $set_proto);
+    my $set_proto;
     if ($remote_major == 1) {
         if ($remote_minor == 99 && $proto & PROTOCOL_SSH2 &&
             !($proto & PROTOCOL_SSH1_PREFERRED)) {
             $set_proto = PROTOCOL_SSH2;
         }
-        elsif (!($proto & PROTOCOL_SSH1)) {
-            $mismatch = 1;
-        }
-        else {
+        elsif ($proto & PROTOCOL_SSH1) {
             $set_proto = PROTOCOL_SSH1;
         }
     }
@@ -335,7 +460,7 @@ sub _exchange_identification {
             $set_proto = PROTOCOL_SSH2;
         }
     }
-    if ($mismatch) {
+    unless (defined $set_proto) {
         croak sprintf "Protocol major versions differ: %d vs. %d",
             ($proto & PROTOCOL_SSH2) ? PROTOCOL_MAJOR_2 :
             PROTOCOL_MAJOR_1, $remote_major;
@@ -362,20 +487,47 @@ sub debug {
 sub login {
     my $ssh = shift;
     my($user, $pass) = @_;
-    if (!defined $ssh->{config}->get('user')) {
-        $ssh->{config}->set('user',
-            defined $user ? $user : _current_user());
-    }
+    $user = _current_user()
+        unless defined $user || defined $ssh->{config}->get('user');
+    $ssh->{config}->set('user', $user) if defined $user;
     if (!defined $pass && exists $CONFIG->{ssh_password}) {
         $pass = $CONFIG->{ssh_password};
     }
     $ssh->{config}->set('pass', $pass);
+    return 1;
 }
 
 sub _login { }
 
 sub cmd { }
 sub shell { }
+
+# Put the terminal in raw mode while this runs, as ssh does, so each key
+# goes to the server as it's typed. That's only for a terminal, and only
+# if Term::ReadKey is there.
+sub _with_raw_terminal {
+    my($ssh, $code) = @_;
+    my $raw = -t STDIN && eval {
+        require Term::ReadKey;
+        Term::ReadKey::ReadMode('raw');
+        1;
+        };
+    my @result = eval { $code->() };
+    my $error = $@;
+    Term::ReadKey::ReadMode('restore') if $raw;
+    die $error if $error;
+    @result;
+    }
+
+# We can't be sure that a string isn't encoded, but there are two good signs.
+# Perl marked it as Unicode, which breaks some of the ciphers, or it isn't
+# valid UTF-8. The input can be any binary data, so only the first one counts.
+sub _warn_unless_encoded {
+    my($ssh, $cmd, $stdin) = @_;
+    carp "argument does not look like encoded byte data"
+        if defined $cmd && (utf8::is_utf8($cmd) || !utf8::decode(my $copy = $cmd))
+            or defined $stdin && utf8::is_utf8($stdin);
+    }
 
 sub incoming_data {
     my $ssh = shift;
@@ -411,6 +563,8 @@ sub check_host_key {
     my $hash_known_hosts = $ssh->{config}->get('hash_known_hosts');
     my $check_ip = $ssh->{config}->get('check_host_ip');
     $check_ip = 1 unless defined $check_ip;
+    # ssh doesn't use the address for a host behind a ProxyCommand
+    my $no_address = $ssh->{session}{proxy_command} ? 1 : 0;
 
     my $status = _check_host_in_hostfile($host, $port, $u_hostfile, $key);
     unless (defined $status && ($status == HOST_OK || $status == HOST_CHANGED)) {
@@ -433,15 +587,18 @@ Are you sure you want to continue connecting (yes/no)?);
                 croak "Aborted by user!";
             }
         }
-        _add_host_to_hostfile($host, $port, $u_hostfile, $key, $hash_known_hosts);
+        _add_host_to_hostfile($host, $port, $u_hostfile, $key, $hash_known_hosts, $no_address);
         $ssh->debug("Permanently added '$host' to the list of known hosts.");
     }
     else {
         croak "Host key for '$host' has changed!";
     }
 
-    return unless $check_ip && $host =~ /[a-z][A-Z]+/;
-    my $ip = inet_ntoa(inet_aton($host)) or return;
+    return unless $check_ip && !$no_address
+        && $host =~ /[a-zA-Z]/ && $host !~ /:/;    # a name, not an address
+    # A host with only IPv6 has no address to check
+    my $packed = inet_aton($host) or return;
+    my $ip = inet_ntoa($packed);
 
     $status = _check_host_in_hostfile($ip, $port, $u_hostfile, $key);
     unless (defined $status && ($status == HOST_OK || $status == HOST_CHANGED)) {
@@ -460,12 +617,35 @@ Are you sure you want to continue connecting (yes/no)?);
     }
 }
 
+# This stops the ProxyCommand when the connection is done, as ssh does
+package Net::SSH::Perl::_ProxyCommand;
+
+sub new {
+    my($class, $pid) = @_;
+    bless { pid => $pid, owner => $$ }, $class;
+    }
+
+sub DESTROY {
+    my $self = shift;
+    return unless $self->{owner} == $$;    # not in a child process
+    local($?, $!);
+    kill $^O eq 'MSWin32' ? -9 : 'HUP', $self->{pid};    # all of it on Windows
+    waitpid $self->{pid}, 0;
+    }
+
+package Net::SSH::Perl;
+
 1;
 __END__
 
 =head1 NAME
 
 Net::SSH::Perl - Perl client Interface to SSH
+
+=head1 DEPRECATED
+
+B<Net::SSH::Perl is deprecated. Don't use it for new code.> Use
+L<Net::OpenSSH> instead, which runs your system's C<ssh>.
 
 =head1 SYNOPSIS
 
@@ -676,6 +856,17 @@ F<$ENV{HOME}/.ssh/identity>, and SSH2 authentication defaults to
 the three files F<$ENV{HOME}/.ssh/id_ed25519>, F<$ENV{HOME}/.ssh/id_ecdsa>,
 and F<$ENV{HOME}/.ssh/id_rsa>.
 
+For SSH2, if there's an OpenSSH certificate for the key next to the
+file, such as F<id_ed25519-cert.pub>, the client tries that after the
+key, as I<ssh> does. See L<Net::SSH::Perl::Key::Certificate>.
+
+=item * certificate_files
+
+A reference to a list of files with OpenSSH user certificates, as with
+the I<CertificateFile> option. The client tries each one after the
+identity file that has its key. You only need this for certificates
+that aren't next to their key files.
+
 =item * strict_host_key_checking
 
 This corresponds to the I<StrictHostKeyChecking> ssh configuration
@@ -755,23 +946,28 @@ directives in the format used in the config file. For example:
     my $ssh = Net::SSH::Perl->new("host", options => [
         "BatchMode yes", "RhostsAuthentication no" ]);
 
+As in the config file, you can write C<BatchMode=yes> instead.
+
 Available options are:
 
     BindAddress
     Host
     BatchMode
+    CertificateFile
     ChallengeResponseAuthentication
     CheckHostIP
     Cipher
     Ciphers*
     Compression
     CompressionLevel
+    ConnectTimeout
     DSAAuthentication
     FingerprintHash
     GlobalKnownHostsFile
     HashKnownHosts
     HostKeyAlgorithms*
     HostName
+    IdentitiesOnly
     IdentityFile
     KexAlgorithms*
     MACs*
@@ -781,9 +977,12 @@ Available options are:
     PasswordPromptLogin
     Port
     Protocol
+    ProxyCommand
     RhostsAuthentication
     RhostsRSAAuthentication
     RSAAuthentication
+    ServerAliveCountMax
+    ServerAliveInterval
     StrictHostKeyChecking
     UpdateHostKeys
     UsePrivilegedPort
@@ -810,6 +1009,24 @@ While:
 
 will remove all algorithms that end in -sha512 from the default list.
 
+I<HostKeyAlgorithms> can have types that I<ssh> supports but this module
+doesn't, such as certificates. It skips those. As with I<ssh>, it's an
+error if there's a type that I<ssh> doesn't know.
+
+I<ConnectTimeout> is a time, such as C<30> (seconds) or C<1m30s>. It's how
+long to wait for the server each time, while connecting and exchanging
+keys, before dying. The default is 30 seconds, and C<none> means that
+there's no limit. It doesn't limit how long a command can run.
+
+I<ProxyCommand> is a command to connect through, instead of connecting to
+the host. See L</ProxyCommand>.
+
+I<ServerAliveInterval> sends a keep-alive packet every N seconds when the
+server is idle. The default is 0.
+
+I<ServerAliveCountMax> ends the connection after N unanswered keep-alive
+packets in a row. The default is 3.
+
 =back
 
 =head2 $ssh->login([ $user [, $password [, $suppress_shell ] ] ])
@@ -817,8 +1034,10 @@ will remove all algorithms that end in -sha512 from the default list.
 Sets the username and password to be used when authenticating
 with the I<sshd> daemon. The username I<$user> is required for
 all authentication protocols (to identify yourself to the
-remote server), but if you don't supply it the username of the
-user executing the program is used.
+remote server). It overrides the I<User> in the constructor's
+I<options> and in the config files. If you don't supply it, that
+I<User> is used, or else the username of the user executing the
+program.
 
 The password I<$password> is needed only for password
 authentication (it's not used for passphrases on encrypted
@@ -826,11 +1045,18 @@ RSA/DSA identity files, though perhaps it should be). And if you're
 running in an interactive session and you've not provided a
 password, you'll be prompted for one.
 
+In SSH-2, I<login> tries the keys in I<ssh-agent> before the identity files,
+unless I<IdentitiesOnly> is on. It uses certificates from the agent and from
+files too. See L</"USING A CERTIFICATE">.
+
 By default, Net::SSH::Perl will open a channel with a shell
 on it. This is usually what you want. If you are tunneling
 another protocol over SSH, however, you may want to
 prevent this behavior.  Passing a true value in I<$suppress_shell>
 will prevent the shell channel from being opened (SSH2 only).
+
+I<login> returns 1 if it works, and dies if it doesn't. See
+L</"ERROR HANDLING">.
 
 =head2 ($out, $err, $exit) = $ssh->cmd($cmd, [ $stdin ])
 
@@ -838,8 +1064,30 @@ Runs the command I<$cmd> on the remote server and returns
 the I<stdout>, I<stderr>, and exit status of that
 command.
 
+I<$cmd> must already be encoded as UTF-8. Strings from anything that
+decodes text for you, such as an XML or JSON parser, aren't. They have
+Unicode characters, even if they look like ASCII, so encode them first:
+
+    use Encode qw( encode );
+    my($out, $err, $exit) = $ssh->cmd( encode( 'UTF-8', $cmd ) );
+
+Otherwise, the server might get the wrong characters or close the
+connection. I<cmd> and I<open2> warn you if the string doesn't look like
+it's encoded, but they can't always tell. Don't encode a string that's
+already UTF-8, such as one from the command line on most systems. The
+same goes for any text in I<$stdin>, but leave binary data as it is.
+
 If I<$stdin> is provided, it's supplied to the remote command
-I<$cmd> on standard input.
+I<$cmd> on standard input. Otherwise, the command gets your program's
+STDIN. In SSH-2, the command's input ends when your STDIN does, unless
+you've used I<register_handler> for I<stdout> or I<stderr>, since the
+handler might send more input.
+
+In SSH-2, if your STDIN, STDOUT or STDERR is closed or isn't a real file,
+as under I<mod_perl>, I<cmd> uses the null device in its place. Then the
+command's input is empty, as if it came from F</dev/null>. Under
+I<mod_perl>, that means the body of a POST request doesn't go to the
+command, so pass it as I<$stdin> if the command needs it.
 
 NOTE: the SSH-1 protocol does not support running multiple commands
 per connection, unless those commands are chained together so that
@@ -872,23 +1120,16 @@ argument to I<new> (described above).
 
 This is really only useful in an interactive program.
 
-In addition, you'll probably want to set your terminal to raw
-input before calling this method. This lets I<Net::SSH::Perl>
-process each character and send it off to the remote machine,
-as you type it.
+If your STDIN is a terminal and I<Term::ReadKey> is installed, I<shell>
+puts the terminal in raw mode while it runs, as I<ssh> does, and puts it
+back afterward. Then each key goes to the remote machine as you type it,
+so the remote shell's keys such as Ctrl-A, Tab and the arrow keys work.
+Ctrl-C goes to the remote command too, instead of stopping your program.
+Without I<Term::ReadKey>, your terminal holds each line until you press
+Enter.
 
-To do so, use I<Term::ReadKey> in your program:
-
-    use Term::ReadKey;
-    ReadMode('raw');
-    $ssh->shell;
-    ReadMode('restore');
-
-In fact, you may want to place the C<restore> line in an I<END>
-block, in case your program exits prior to reaching that line.
-
-If you need an example, take a look at F<eg/pssh>, which
-uses almost this exact code to implement an ssh shell.
+If you need an example, take a look at F<examples/pssh>, which uses this
+method to implement an ssh shell.
 
 =head2 $ssh->register_handler($packet_type, $subref [, @args ])
 
@@ -960,7 +1201,7 @@ contents of each packet. For that, read through the SSH RFC, which
 explains each packet type in detail. There's a I<get_*> method for
 each datatype that you may need to read from a packet.
 
-Take a look at F<eg/remoteinteract.pl> for an example of interacting
+Take a look at F<examples/remoteinteract.pl> for an example of interacting
 with a remote command through the use of I<register_handler>.
 
 =item * SSH-2 Protocol
@@ -1005,6 +1246,272 @@ but with a few important differences, due to the differences
 mentioned above between SSH-1 and SSH-2.
 
 =back
+
+=head1 ERROR HANDLING
+
+I<new>, I<login> and I<cmd> die if something goes wrong, such as when
+they can't connect or the server refuses the login. Use I<eval> to handle
+that yourself. This works with any version of perl:
+
+    my($out, $err, $exit);
+    eval {
+        my $ssh = Net::SSH::Perl->new($host);
+        $ssh->login($user, $pass);
+        ($out, $err, $exit) = $ssh->cmd($cmd);
+        1;
+    } or do {
+        die "Can't run $cmd on $host: $@";
+    };
+
+With perl 5.34 or later, you can use I<try> and I<catch> instead:
+
+    use feature qw( try );
+    no warnings qw( experimental::try );    # only before perl 5.40
+
+    my($out, $err, $exit);
+    try {
+        my $ssh = Net::SSH::Perl->new($host);
+        $ssh->login($user, $pass);
+        ($out, $err, $exit) = $ssh->cmd($cmd);
+    }
+    catch ($error) {
+        die "Can't run $cmd on $host: $error";
+    }
+
+It's not an error for I<cmd> if the command fails, so check I<$exit> too:
+
+    if (!defined $exit) { warn "$cmd didn't finish\n" }
+    elsif ($exit)       { warn "$cmd failed with exit status $exit\n" }
+
+I<$exit> is undefined if a signal stopped the command, or if the
+connection closed before the command finished.
+
+With the SSH-1 protocol, I<login> only saves the username and password.
+I<cmd> is what logs in, so that's where it dies if the server refuses.
+
+=head1 USING A PROXY
+
+To connect through a SOCKS proxy, use L<Net::SSH::Perl::Proxy>. It's a
+subclass of this module, and its I<new> takes one more argument:
+
+    use Net::SSH::Perl::Proxy;
+
+    my $ssh = Net::SSH::Perl::Proxy->new($host,
+        proxy => { host => 'proxyhost', port => 1080 } );
+
+It needs I<IO::Socket::Socks>, which isn't installed with this module.
+
+=head2 ProxyCommand
+
+As with I<ssh>, the I<ProxyCommand> setting is a command to connect
+through. The module runs the command, and talks to the server through
+the command's input and output instead of connecting to the host itself.
+The setting can be in a config file or in I<options>:
+
+    my $ssh = Net::SSH::Perl->new($host,
+        options => [ 'ProxyCommand nc %h %p' ] );
+
+The module doesn't run I<ssh> on its own. The command is whatever is in
+the setting. Its most common use is to go through a jump host with
+I<ssh>:
+
+    Host *.behind.example
+        ProxyCommand ssh -W %h:%p gateway.example
+
+Other commands don't need I<ssh>, such as I<nc> or I<ncat> straight to
+the host, I<connect> or I<corkscrew> for an HTTP proxy, or a small Perl
+program that passes the data along.
+
+In the command, these are replaced:
+
+    %h  the host, after HostName is applied
+    %n  the host as it was given to new
+    %p  the port
+    %r  the User setting, or else the local user
+    %%  a %
+
+C<ProxyCommand none> turns it off. The first setting wins, so that in
+I<options> overrides a config file.
+
+Except on Windows, the command runs with your I<SHELL>, or F</bin/sh>, as
+I<ssh> runs it. Its errors go to STDERR. The command stops when the
+connection is done. I<ConnectTimeout> limits how long the module waits
+for the server to answer through the command.
+
+As I<ssh> does, the module saves a host behind a proxy in F<known_hosts>
+without its IP address, since only the command might know how to find
+the host.
+
+=head2 ProxyCommand on Windows
+
+On Windows, Perl's I<system> runs the command. Windows OpenSSH's
+F<ssh.exe> doesn't work as a proxy command from Perl: it logs in, but it
+doesn't pass the server's data back, so the connection fails after
+I<ConnectTimeout>. Since F<ssh.exe> is the most common proxy command
+there, the module warns when the command runs I<ssh>. Other commands work, such
+as a Perl program that passes the data along.
+
+=head1 USING A CERTIFICATE
+
+A certificate is your public key with a signature from a certificate
+authority (CA), which is another SSH key. A server that trusts the CA lets
+you log in even if it doesn't have your own key.
+
+In SSH-2, I<login> uses a certificate that's in a file next to its private
+key, or one that I<ssh-agent> has. You don't need the agent. These
+instructions use the programs that come with OpenSSH. If you already have a
+certificate that works with I<ssh>, skip to
+L</Log in with the certificate>.
+
+=head2 Make a certificate
+
+If you don't have a CA yet, make a key for it:
+
+    % ssh-keygen -t ed25519 -f user_ca
+
+Give it a passphrase, and keep F<user_ca> private. Anyone who has it can make
+certificates that your servers accept.
+
+Then sign your public key with it:
+
+    % ssh-keygen -s user_ca -I my-cert -n mango -V +1d ~/.ssh/id_ed25519.pub
+
+=over 4
+
+=item * -s
+
+The CA's private key.
+
+=item * -I
+
+A name for the certificate, which goes in the server's log.
+
+=item * -n
+
+The username on the server, which doesn't have to be your local one. To use
+more than one, put commas between them.
+
+=item * -V
+
+How long the certificate is good for. C<+1d> is one day from now.
+
+=back
+
+This makes F<~/.ssh/id_ed25519-cert.pub>. Keep it next to the private key,
+because that's where this module and I<ssh-add> look for it. To see what it
+has:
+
+    % ssh-keygen -L -f ~/.ssh/id_ed25519-cert.pub
+
+=head2 Trust the CA on the server
+
+On the server, add a line to that user's F<~/.ssh/authorized_keys>. It has
+C<cert-authority> and then the contents of F<user_ca.pub>, all on one line:
+
+    cert-authority ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA...
+
+The server doesn't need your public key or the certificate. To trust the CA
+for every user instead, the server's administrator can set
+I<TrustedUserCAKeys> in F<sshd_config>.
+
+=head2 Log in with the certificate
+
+If the key is one of the files that the module tries by default, such as
+F<~/.ssh/id_ed25519>, your program doesn't have to say anything about the
+certificate:
+
+    use Net::SSH::Perl;
+
+    my $ssh = Net::SSH::Perl->new('host.example');
+    $ssh->login('mango');
+    my($out, $err, $exit) = $ssh->cmd('uname -a');
+
+For a key in another file, use I<identity_files>. If the certificate isn't
+next to the key, use I<certificate_files> too:
+
+    my $ssh = Net::SSH::Perl->new( 'host.example',
+        identity_files    => [ '/path/to/key' ],
+        certificate_files => [ '/path/to/certificate.pub' ] );
+
+In a config file, those are I<IdentityFile> and I<CertificateFile>.
+
+I<login> tries each key and then its certificates, and stops at the first
+one that the server accepts.
+
+=head2 Use a certificate in ssh-agent
+
+When you add your key to the agent, that loads the certificate next to it
+too:
+
+    % ssh-add ~/.ssh/id_ed25519
+    Identity added: /home/me/.ssh/id_ed25519 (me@example)
+    Certificate added: /home/me/.ssh/id_ed25519-cert.pub (my-cert)
+
+I<login> tries every key and certificate in the agent, in order, before it
+tries any files. It doesn't use the agent if I<IdentitiesOnly> is C<yes>. If a
+config file sets that, your program can turn it off:
+
+    my $ssh = Net::SSH::Perl->new( 'host.example',
+        options => [ 'IdentitiesOnly no' ] );
+
+When you need a new certificate, take the old one out of the agent before you
+sign the key again. Otherwise, the agent keeps both:
+
+    % ssh-add -d ~/.ssh/id_ed25519
+    % ssh-keygen -s user_ca -I my-cert -n mango -V +1d ~/.ssh/id_ed25519.pub
+    % ssh-add ~/.ssh/id_ed25519
+
+=head2 Check that it used the certificate
+
+Call I<new> with C<< debug => 1 >>. The last thing that it tries before it
+logs in is the one that the server accepted. For a certificate in a file, that
+looks like this:
+
+    Trying certificate '/home/me/.ssh/id_ed25519-cert.pub' with key file '/home/me/.ssh/id_ed25519'
+    Publickey: it's a certificate with key ID 'my-cert' for mango
+
+For one in the agent, the type ends in C<-cert-v01@openssh.com>:
+
+    Publickey: testing agent key 'me@example', ssh-ed25519-cert-v01@openssh.com
+    Publickey: it's a certificate with key ID 'my-cert' for mango
+    Public key is accepted, signing data.
+
+The fingerprint doesn't help, since a certificate has the same one as its
+key. The server's log also has the type, such as C<ED25519-CERT>.
+
+=head2 If the certificate doesn't work
+
+Look at the output with C<< debug => 1 >> first.
+
+=over 4
+
+=item * It never tries the certificate
+
+For a file next to the key, check that the name is the same as the key's,
+with F<-cert.pub> at the end. The module doesn't say anything when a
+certificate file doesn't exist, or when the certificate is for a different
+key. For the agent, see if C<ssh-add -l> has a line that ends in C<-CERT)>. If
+it does, I<IdentitiesOnly> might be C<yes>, or your program might not have the
+C<SSH_AUTH_SOCK> environment variable, as in a I<cron> job.
+
+=item * It tries the certificate, but you get C<Permission denied>
+
+The output has the usernames that the certificate is for, and says if it isn't
+valid now. If those are right, check the C<cert-authority> line, and look in
+the server's log for the reason.
+
+=item * You get C<Too many authentication failures>
+
+The server refused too many other keys first. It usually allows six. Set
+I<IdentitiesOnly> to C<yes> to skip the agent, and use I<identity_files> with
+only the key that you need.
+
+=back
+
+=head2 What isn't supported
+
+The module skips certificates for DSA keys and for keys on hardware, such as a
+FIDO token. It doesn't support certificates for host keys.
 
 =head1 ADVANCED METHODS
 
@@ -1067,7 +1574,7 @@ for more details.
 
 =head1 SUPPORT
 
-For samples/tutorials, take a look at the scripts in F<eg/> in
+For samples/tutorials, take a look at the scripts in F<examples/> in
 the distribution directory.
 
 Please report bugs at:

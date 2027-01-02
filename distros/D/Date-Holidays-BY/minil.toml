@@ -1,0 +1,19 @@
+name = "Date-Holidays-BY"
+license = "perl_5"
+module_maker = "ModuleBuildTiny"
+tag_format = "v%v"
+static_install = "auto"
+
+[FileGatherer]
+exclude_match = ['^dev/', '^docs/']
+
+[no_index]
+directory = ['t', 'xt', 'dev', 'docs']
+
+[Metadata]
+x_contributors = []
+
+[release]
+hooks = [
+    "perl dev/update-copyright.pl",
+]

@@ -1,5 +1,17 @@
 # Changes for String::Redactable
 
+1.091 2027-01-01T20:12:20Z
+	* SECURITY: using the object as a number dies. Previously, it was 0
+	with no warning, so a check that used int() accepted 0.
+	* new() doesn't create a missing hash or array element that you pass
+	to it
+	* warnings from this module die if you make them fatal, such as with
+	"use warnings FATAL => 'all'"
+	* serializers that show the placeholder no longer cause a warning
+	about interpolation
+	* document that new() silently replaces noncharacters and anything
+	above U+10FFFF
+
 1.090 2026-12-24T22:47:15Z
 	* SECURITY: use Crypt::URandom to make the keys. Previously, they came
 	from rand, and the end of the key shows up in a dump of the object.

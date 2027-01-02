@@ -9,12 +9,12 @@ use Net::Blossom::BlobDescriptor;
 use Net::Blossom::_URL;
 use Net::Blossom::Server::Backend::Postgres::BlobStore;
 use Net::Blossom::Server::Backend::Postgres::MetadataStore;
+use Net::Blossom::Server::Backend::Postgres::_Handle qw(_require_idle);
 use Net::Blossom::Server::BlobStore;
 use Net::Blossom::Server::BlobResult;
 use Net::Blossom::Server::MetadataStore;
-use Scalar::Util qw(blessed);
 
-our $VERSION = '0.001004';
+our $VERSION = '0.001005';
 
 sub BUILDARGS {
     my $class = shift;
@@ -33,10 +33,7 @@ sub BUILDARGS {
         if defined $args{connect_attrs} && ref($args{connect_attrs}) ne 'HASH';
 
     my $base_url = _normalize_base_url($args{base_url});
-    my $dbh = defined $args{dbh} ? _validate_dbh($args{dbh}) : _connect(%args);
-    my ($schema) = $dbh->selectrow_array(q{SELECT current_schema()});
-    croak "Postgres connection has no current schema"
-        unless defined $schema && length $schema;
+    my $dbh = defined $args{dbh} ? $args{dbh} : _connect(%args);
 
     my $metadata_store = Net::Blossom::Server::Backend::Postgres::MetadataStore->new(dbh => $dbh);
     my $blob_store = Net::Blossom::Server::Backend::Postgres::BlobStore->new(dbh => $dbh);
@@ -46,7 +43,7 @@ sub BUILDARGS {
     return {
         dbh            => $dbh,
         base_url       => $base_url,
-        _schema        => $schema,
+        _schema        => $metadata_store->schema,
         metadata_store => $metadata_store,
         blob_store     => $blob_store,
     };
@@ -54,6 +51,9 @@ sub BUILDARGS {
 
 sub deploy_schema {
     my ($self) = @_;
+    my $dbh = $self->dbh;
+    _require_idle($dbh, "schema deployment requires AutoCommit");
+    local @{$dbh}{qw(RaiseError PrintError HandleError)} = (1, 0, undef);
     $self->_migrate_legacy_schema;
     $self->blob_store->deploy_schema;
     $self->metadata_store->deploy_schema;
@@ -239,6 +239,9 @@ sub _connect {
     croak "username must be a scalar" if defined $args{username} && ref($args{username});
     croak "password must be a scalar" if defined $args{password} && ref($args{password});
 
+    croak "connect_attrs requires pg_placeholder_dollaronly disabled"
+        if $args{connect_attrs} && $args{connect_attrs}{pg_placeholder_dollaronly};
+
     eval 'use DBD::Pg (); 1'
         or die $@;
 
@@ -256,21 +259,6 @@ sub _connect {
         $args{password},
         \%attrs,
     );
-}
-
-sub _validate_dbh {
-    my ($dbh) = @_;
-    croak "dbh must be a DBI database handle"
-        unless blessed($dbh) && $dbh->can('do') && $dbh->can('selectrow_array');
-    my $driver = eval { $dbh->{Driver}{Name} };
-    croak "dbh must be a Postgres DBI handle"
-        unless defined $driver && $driver eq 'Pg';
-    croak "dbh must have AutoCommit enabled"
-        unless $dbh->{AutoCommit};
-    $dbh->{RaiseError} = 1;
-    $dbh->{PrintError} = 0;
-    eval { $dbh->{pg_enable_utf8} = 0 };
-    return $dbh;
 }
 
 sub _normalize_base_url {
@@ -430,8 +418,20 @@ created. It may include a path prefix, but not userinfo, query, or fragment
 parts. Trailing slashes are removed.
 
 Instead of C<dsn>, callers may pass an existing DBI handle as C<dbh>. The handle
-must be a Postgres handle with C<AutoCommit> enabled so the backend can manage
-its transactions. The backend clones this handle for each active blob download.
+must be a connected, idle PostgreSQL handle with C<AutoCommit> enabled.
+A transaction opened with SQL C<BEGIN> also makes the handle ineligible.
+Construction enables C<RaiseError> and disables C<PrintError> and
+C<pg_enable_utf8> on the supplied handle.
+
+The backend uses question-mark placeholders. Construction rejects
+C<pg_placeholder_dollaronly> when enabled in C<connect_attrs> or on a
+supplied handle. Keep it disabled. Schema deployment, managed transactions,
+reads and writes recheck the handle. Download clones explicitly disable
+C<pg_placeholder_dollaronly> even if it was enabled at connection time.
+
+The caller retains ownership of the primary connection. Give the backend
+exclusive use of it during each operation. The backend closes only the clones
+it creates for downloads.
 
 The backend uses the connection's current schema at construction time. All
 later operations, including cloned download connections, remain bound to that
@@ -470,9 +470,13 @@ Returns the PostgreSQL large-object store component.
 Creates the required Postgres tables and indexes if they do not already exist.
 They are created in the schema captured by C<new>. This method is safe to call
 more than once. Metadata indexes are built concurrently, so existing tables
-remain writable while an index is added. The method requires C<AutoCommit> and
-repairs an invalid index left by an interrupted build. It migrates the
-C<0.001001> schema automatically.
+remain writable while an index is added. Deployment requires an idle handle
+with C<AutoCommit> enabled. It repairs an invalid index left by an interrupted
+build and migrates the C<0.001001> schema automatically.
+
+During deployment and managed transactions, the backend enables C<RaiseError>,
+disables C<PrintError> and temporarily clears C<HandleError>. It restores
+the previous error settings when the operation returns or throws.
 
 =head2 begin_upload
 

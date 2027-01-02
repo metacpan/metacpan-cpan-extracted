@@ -1,0 +1,17 @@
+severity = 4
+verbose = 8
+
+[-BuiltinFunctions::ProhibitStringyEval]
+[-ErrorHandling::RequireCarping]
+[-InputOutput::RequireBriefOpen]
+[-Modules::ProhibitAutomaticExportation]
+[-Modules::ProhibitMultiplePackages]
+[-Modules::RequireExplicitPackage]
+[-Subroutines::ProhibitBuiltinHomonyms]
+[-Subroutines::ProhibitSubroutinePrototypes]
+[-Subroutines::RequireArgUnpacking]
+[-Subroutines::RequireFinalReturn]
+[-TestingAndDebugging::RequireUseStrict]
+[-TestingAndDebugging::RequireUseWarnings]
+[-ValuesAndExpressions::ProhibitConstantPragma]
+[-ValuesAndExpressions::ProhibitMixedBooleanOperators]

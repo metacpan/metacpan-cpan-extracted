@@ -1,6 +1,10 @@
 Revision history for PDL-ML-Quantize
 
 {{$NEXT}}
+    - Fix to_fp8_e4m3() to encode NaN and +/-Inf as 0x7F/0xFF (FP8 E4M3FN NaN) instead of saturating to 448.0.
+
+0.017  2027-01-01
+    - Document public functions with =for ref under =head1 FUNCTIONS for PDL::Doc indexing.
 
 0.016  2026-12-24
     - ci(windows): run windows-ci in cjacgoog/pdl-ml-ci-windows:5.42-pdl-base

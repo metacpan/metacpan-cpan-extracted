@@ -1,0 +1,23 @@
+0.001000   2027-01-01
+
+  - Share equivalent tag index lookups before applying the scan budget.
+    Let PostgreSQL plan a single tag lookup and event join together to
+    avoid unnecessary sorting for common values on freshly loaded tables.
+
+  - Read ordered tag matches from the existing index and merge
+    compatible tag, author and kind lookups before loading events.
+    Count without ordering candidates and stop checking filters after
+    the first exact match for each unexpired event.
+
+  - Add an optional PostgreSQL relay store with explicit schema
+    deployment, serializable event and application writes on one DBI
+    handle, indexed queries and server cursors for retained history.
+
+  - Read all filters in a query, count or relay request from one
+    candidate snapshot while allowing fresh group access checks.
+
+  - Preserve non-ASCII schema names when another user of the DBI
+    handle changes pg_enable_utf8. Reject pg_placeholder_dollaronly
+    at construction and on later handle checks.
+
+  - Roll back deletions if a trigger suppresses tag cleanup.

@@ -29,7 +29,7 @@ if (defined $ARGV[0]) {
 
 printf "Vocab size: %d\n", $tok->vocab_size;
 
-# 2. Encode text into a 1-D PDL long ndarray of token IDs
+# 2. Encode text into a 1-D PDL ndarray of token IDs
 my $ids = $tok->encode('hello pdl world');
 printf "Encoded %d tokens: %s\n", $ids->nelem, $ids;
 

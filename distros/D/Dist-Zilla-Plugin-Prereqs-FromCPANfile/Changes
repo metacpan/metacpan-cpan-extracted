@@ -1,5 +1,8 @@
 Revision history for Perl extension Dist::Zilla::Plugin::Prereqs::FromCPANfile
 
+0.09  2027-01-01 16:39:40 PST
+        - Declare x_static_install in META.json so cpanm and Caravan can install it without running Build.PL
+
 0.08  2014-12-14 12:36:40 PST
         - Fixed test (ether) #3
 

@@ -6,6 +6,7 @@ README.md
 t/01-num2word.t
 t/02-special-cases.t
 t/03-misc.t
+t/04-format-euros.t
 META.yml                                 Module meta-data (added by MakeMaker)
 t/pod.t
 t/pod-coverage.t

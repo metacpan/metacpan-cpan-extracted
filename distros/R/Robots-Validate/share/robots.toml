@@ -31,6 +31,17 @@ network=[
   "213.175.93.181",
 ]
 
+[agentnativebot]
+## Date: 2026-12-31
+## About: https://crawler.agentnativeco.ai/
+## Network: AgentNativeBot
+
+agents="AgentNativeBot"
+network=[
+  "5.222.80.107/32",
+  "78.47.24.143/32"
+]
+
 [ahrefs]
 ## Date: 2026-11-25
 ## About: https://ahrefs.com/robot
@@ -2330,6 +2341,12 @@ domain=".nuk.uni-lj.si"
 agents="Arquivo-web-crawler"
 domain=".archivo.pt"
 network="194.210.235.0/24"
+
+[askfinzbot]
+## About: https://askfinz.com/crawler
+
+agents="askFinzBot"
+auth="askfinz.com"
 
 [askrobots]
 ## Date: 2026-12-21
@@ -6964,6 +6981,18 @@ network=[
   "34.171.183.27/32"
 ]
 
+[halobot]
+## Date: 2026-12-26
+## About: https://www.haloscan.com/en/crawler-haloscan
+## Network: https://www.haloscan.com/halobot.json
+
+agents="HaloBot"
+domain=".haloscan.com"
+network=[
+  "54.36.150.170/32",
+  "51.68.102.162/32",
+]
+
 [harambis]
 ## Date: 2026-10-15
 ## About: https://harambis.com/bot
@@ -7265,6 +7294,23 @@ network=[
   "99.76.146.125"
 ]
 
+[jobsglitchbot]
+## About: https://jobsglitch.com/bot
+
+agents="JobsGlitchBot"
+auth="jobsglitch.com"
+
+[jobroutebot]
+## Date: 2026-12-26
+## About: https://jobroute.io/about-bot
+
+agents="JobrouteBot"
+auth="jobroute.io"
+network=[
+  "138.201.59.162",
+  "2a01:4f8:172:14ae::2",
+]
+
 [justsearchuk]
 ## Date: 2026-09-16
 ## About: https://justsearchuk.co.uk/bot.html
@@ -7385,6 +7431,12 @@ network=[
   "104.128.74.12",
 ]
 
+[kwizebot]
+## About: https://kwize.com/bot
+
+agents="KwizeBot"
+domain=".kwize.com"
+
 [kyprosabot]
 ## Date: 2026-12-07
 ## About: https://crawl.kyprosa.com/
@@ -7478,6 +7530,38 @@ network=[
   "51.77.32.93/32",
 ]
 
+[localindexbot]
+## Date: 2026-12-31
+## About: https://uk.localindex.cloud/bot
+## Network: https://eu.localindex.cloud/localindexbot.json
+
+agents="LocalindexBot"
+auth="eu.localindex.cloud"
+domain=".localindex.cloud"
+network=[
+  "5.222.36.8/32",
+  "5.222.110.126/32",
+  "5.222.167.166/32",
+  "77.42.69.18/32",
+  "95.217.168.193/32",
+  "178.104.92.217/32",
+  "178.105.80.226/32",
+  "188.245.249.179/32",
+  "188.245.248.51/32",
+  "188.245.254.196/32",
+  "2.28.105.53/32",
+  "78.18.41.143/32",
+  "2.31.241.235/32",
+  "78.18.36.146/32",
+  "78.18.40.90/32",
+  "91.99.168.103/32",
+  "2.30.148.35/32",
+  "2.30.157.52/32",
+  "178.104.191.245/32",
+  "178.105.197.151/32",
+  "138.199.197.245/32",
+]
+
 [lockleybot]
 ## About: https://lockley.ai/bot
 
@@ -7541,6 +7625,16 @@ network=[
 [mail-ru]
 agents="Mail.RU_Bot"
 domain=".mail.ru"
+
+[mapindexbot]
+## Date: 2026-12-26
+## About: https://mapindex.org/bot
+
+agents="MapIndexBot"
+network=[
+  "59.195.87.229",
+  "2a03:4000:63:1d57:6858:e0ff:fea6:79b9",
+]
 
 [mapthenetbot]
 ## About: https://www.mapthenet.org/bot
@@ -8013,6 +8107,24 @@ network=[
 
 agents="PlytikBot"
 domain=".plytik.com"
+
+[poliasbot]
+## Date: 2027-01-01
+## About: https://polias.eu/bot
+## Network: https://polias.eu/bot/ips.json
+
+agents=[ "PoliasBot", "Polias-KI" ]
+auth="polias.eu"
+network=[
+  "94.130.206.143/32",
+  "176.9.51.167/32",
+  "176.9.51.168/32",
+  "176.9.51.171/32",
+  "2a01:4f8:13b:1db0::2/128",
+  "2a01:4f8:150:718f::2/128",
+  "2a01:4f8:150:7190::2/128",
+  "2a01:4f8:150:7191::2/128",
+]
 
 [postelix]
 ## Date: 2026-12-17
@@ -9475,6 +9587,46 @@ network=[
   "52.199.41.160",
 ]
 
+[sitemappedbot]
+## Date: 2026-12-25
+## About: https://sitemapped.app/bot
+
+agents="SitemappedBot"
+domain=".sitemapped.app"
+network=[
+  "51.11.108.35",
+]
+
+[sledbot]
+## Date: 2026-12-31
+## About: https://sled.run/bot
+## Network: https://sled.run/bot/ips.json
+
+agents="SledBot"
+auth="sled.run"
+network=[
+  "65.108.199.121/32",
+  "46.62.187.157/32",
+  "95.216.24.184/32",
+  "178.63.54.88/32",
+  "65.109.49.43/32",
+  "176.9.24.215/32",
+  "136.243.38.35/32",
+  "2a01:4f9:1a:9b71::/64",
+  "2a01:4f9:3090:1c04::/64",
+  "2a01:4f9:2a:18c6::/64",
+  "2a01:4f8:120:82ff::/64",
+  "2a01:4f9:5a:269c::/64",
+  "2a01:4f8:150:22cb::/64",
+  "2a01:4f8:212:61a::/64",
+]
+
+[slopsearch]
+## About: https://search.sloppy.at/about
+
+agents="slopsearch"
+auth="search.sloppy.at"
+
 [socialcontext]
 ## About: https://socialcontext.ai/
 
@@ -9548,6 +9700,18 @@ auth="stackradar.betrgrowth.xyz"
 agents="StackStratumBot"
 domain=".stackstratum.com"
 network="198.244.244.69"
+
+[starankbot]
+## About: https://starank.org/robot
+
+agents="StarankBot"
+auth="starank.org"
+
+[subspacebot]
+## About: https://api.subspace.directory/privacy#subspacebot
+
+agents="SubspaceBot"
+domain=".subspace.directory"
 
 [surfingdogbot]
 ## About: https://network.surfingdog.ai/bot
@@ -9642,11 +9806,23 @@ network=[
   "184.149.21.115",
 ]
 
+[tickerzbot]
+## About: https://tickerz.com/crawler
+
+agents="TickerzBot"
+auth="tickerz.com"
+
 [tphotobot]
 ## About: https://crawler.estidraft.com/bot
 
 agents="tphotobot"
 domain=".crawler.estidraft.com"
+
+[truthsignalbot]
+## About: https://truthsignal.com/bot
+
+agents="TruthSignal"
+auth="truthsignal.com"
 
 [turnitin]
 ## Date: 2026-10-17
@@ -9772,6 +9948,12 @@ domain=[
   ".vuhuv.com",
   ".vuhuv.net",
 ]
+
+[wayrungbot]
+## About: https://wayrung.com/bot
+
+agents="WayrungBot"
+auth="wayrung.com"
 
 [webarchiv-cz]
 ## About: http://webarchiv.cz/kontakty
@@ -10029,3 +10211,20 @@ network=[
   "37.59.94.28",
   "2001:41d0:20a:900::2cc9",
 ]
+
+[zeprabot]
+## Date: 2026-12-29
+## About: https://ketivee.com/bot
+## Network: https://ketivee.com/crawler-ips.json
+
+agents="ZepraBot"
+domain=".bot.ketivee.com"
+network=[
+  "136.113.243.137/32"
+]
+
+[zuviabot]
+## About: https://redmarshdigital.co.uk/bot
+
+agents="ZuviaBot"
+domain=".redmarshdigital.co.uk"

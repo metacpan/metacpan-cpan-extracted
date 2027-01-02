@@ -7,7 +7,7 @@ my $H    = 5.5  * 72;
 
 my $pdf = PeGS::PDF->new(
 	{
-	file => "/Users/brian/Desktop/mypdffile.pdf",
+	file => "mypdffile.pdf",
 	x    => $W,
 	'y'  => $H,
 	}
@@ -25,7 +25,7 @@ $pdf->make_hash( '%foo', { map {$_, $_ x 5 } 'a' .. 'd' }, 10, 300 );
 
 $pdf->make_reference( '$ref', \$foo, 200, 250 );
 
-$pdf->make_magic_circle( 175, 225, 10 );
+$pdf->make_magic_circle( XYPoint->new( 175, 225 ), 10 );
 #$pdf->rectangle( 165, 215, 20, 20 );
 
 $pdf->close;

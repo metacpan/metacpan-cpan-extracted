@@ -4,7 +4,7 @@
       "Net::Blossom contributors"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.76, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013",
    "license" : [
       "gpl_3"
    ],
@@ -33,7 +33,8 @@
       "develop" : {
          "requires" : {
             "Pod::Coverage" : "0.23",
-            "Test::Pod" : "1.52"
+            "Test::Pod" : "1.52",
+            "YAML::PP" : "0"
          }
       },
       "runtime" : {
@@ -43,7 +44,7 @@
             "JSON" : "0",
             "Net::Nostr::Core" : "0",
             "URI" : "0",
-            "perl" : "5.016",
+            "perl" : "5.036",
             "strictures" : "2"
          }
       }
@@ -60,6 +61,6 @@
          "web" : "https://github.com/NicholasBHubbard/Net-Blossom"
       }
    },
-   "version" : "0.001001",
-   "x_serialization_backend" : "JSON::PP version 4.16"
+   "version" : "0.001002",
+   "x_serialization_backend" : "JSON::PP version 4.18"
 }

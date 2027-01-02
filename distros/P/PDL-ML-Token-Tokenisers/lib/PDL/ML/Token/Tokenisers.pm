@@ -8,7 +8,7 @@ use JSON::MaybeXS qw(decode_json);
 use PDL::Core ();
 use PDL::Lite ();
 
-our $VERSION = '0.015';
+our $VERSION = '0.016';
 
 sub new {
     my ($class, %args) = @_;
@@ -119,20 +119,20 @@ PDL::ML::Token::Tokenisers - Pure-Perl BPE and HuggingFace tokenizer.json suppor
     use PDL::ML::Token::Tokenisers;
 
     my $tok = PDL::ML::Token::Tokenisers->from_file('tokenizer.json');
-    my $ids = $tok->encode('hello world');   # PDL long ndarray
+    my $ids = $tok->encode('hello world');   # PDL indx ndarray
     my $txt = $tok->decode($ids);
 
 =head1 DESCRIPTION
 
 C<PDL::ML::Token::Tokenisers> provides BPE tokenization and HuggingFace C<tokenizer.json>
-loading in pure Perl, encoding text directly into L<PDL> C<long> token-ID
+loading in pure Perl, encoding text directly into L<PDL> token-ID
 ndarrays for downstream inference in L<PDL::Torch>, L<PDL::ONNX>, or L<PDL::GGML>.
 
 =head1 TUTORIAL
 
 This tutorial shows how to build a BPE tokenizer from an in-memory vocabulary
 and merge table (or load a HuggingFace C<tokenizer.json> with C<from_file>),
-encode text into a 1-D C<long> L<PDL> token-ID ndarray, and decode it back to
+encode text into a 1-D L<PDL> token-ID ndarray, and decode it back to
 text.
 
     use strict;
@@ -160,7 +160,7 @@ text.
 
     printf "Vocab size: %d\n", $tok->vocab_size;
 
-    # 2. Encode text into a 1-D PDL long ndarray
+    # 2. Encode text into a 1-D PDL ndarray
     my $ids = $tok->encode('hello pdl world');
     print "Token IDs: $ids\n";
 
@@ -174,9 +174,128 @@ text.
 See C<examples/quickstart.pl> in the distribution for a runnable version of this
 tutorial.
 
+=head1 METHODS
+
+=head2 new
+
+=for ref
+
+Make a tokenizer from a vocabulary and merge rules.
+
+=for usage
+
+    my $tok = PDL::ML::Token::Tokenisers->new(
+        vocab  => { '<unk>' => 0, h => 1, i => 2, hi => 3 },
+        merges => [ 'h i' ],
+        unk_id => 0,
+    );
+
+C<merges> is in order of priority, and each rule is a string as above or an
+arrayref of the two parts. C<unk_id> is the ID for unknown text. The default is
+that of C<< <unk> >> or C<[UNK]> in the vocabulary, or else 0.
+
+=head2 from_file
+
+=for ref
+
+Make a tokenizer from a Hugging Face tokenizer.json file.
+
+=for usage
+
+    my $tok = PDL::ML::Token::Tokenisers->from_file('tokenizer.json');
+
+Only the vocabulary and the merge rules are used. The file's normalizer,
+pre-tokenizer, decoder, and special tokens are not, so the IDs can differ from
+those of the original tokenizer.
+
+=head2 load
+
+=for ref
+
+Make a tokenizer from a file, like from_file.
+
+=for usage
+
+    my $tok = PDL::ML::Token::Tokenisers->load('tokenizer.json');
+
+=head2 encode
+
+=for ref
+
+Turn text into a 1-D ndarray of token IDs.
+
+=for usage
+
+    my $ids = $tok->encode('hello world');
+    my $ids = $tok->encode('hello world', long);
+
+The text is split at white space, which is not kept. The ndarray has the type
+C<indx>, or the one given.
+
+=head2 decode
+
+=for ref
+
+Turn token IDs back into text.
+
+=for usage
+
+    my $text = $tok->decode($ids);
+
+Takes an ndarray or an arrayref. The tokens are joined with spaces, and unknown
+IDs are left out.
+
+=head2 vocab_size
+
+=for ref
+
+Return the number of tokens in the vocabulary.
+
+=for usage
+
+    my $n = $tok->vocab_size;
+
 =head1 TYPES
 
-Returns 1-D integer token-ID ndarrays of type C<long> (32-bit signed integer).
+Returns 1-D token-ID ndarrays of type C<indx>, or of the type given to L</encode>.
+
+=head1 FUNCTIONS
+
+=head2 new
+
+=for ref
+
+C<new> in L<PDL::ML::Token::Tokenisers> (Pure-Perl BPE and HuggingFace tokenizer.json support for PDL).
+
+=head2 load
+
+=for ref
+
+C<load> in L<PDL::ML::Token::Tokenisers> (Pure-Perl BPE and HuggingFace tokenizer.json support for PDL).
+
+=head2 from_file
+
+=for ref
+
+C<from_file> in L<PDL::ML::Token::Tokenisers> (Pure-Perl BPE and HuggingFace tokenizer.json support for PDL).
+
+=head2 encode
+
+=for ref
+
+C<encode> in L<PDL::ML::Token::Tokenisers> (Pure-Perl BPE and HuggingFace tokenizer.json support for PDL).
+
+=head2 decode
+
+=for ref
+
+C<decode> in L<PDL::ML::Token::Tokenisers> (Pure-Perl BPE and HuggingFace tokenizer.json support for PDL).
+
+=head2 vocab_size
+
+=for ref
+
+C<vocab_size> in L<PDL::ML::Token::Tokenisers> (Pure-Perl BPE and HuggingFace tokenizer.json support for PDL).
 
 =head1 AUTHOR
 

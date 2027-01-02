@@ -4,6 +4,11 @@ use Test::More;
 use File::Path;
 use FindBin;
 use Cwd ();
+use CPAN::Meta;
+use ExtUtils::MakeMaker;
+
+# EUMM < 6.57_07 doesn't generate MYMETA.json
+my $has_mymeta = eval { ExtUtils::MakeMaker->VERSION('6.57_07'); 1 };
 
 my $cwd = Cwd::cwd();
 my $testdir = "$FindBin::Bin/tmp-$$";
@@ -72,12 +77,25 @@ my $makefile = do { local $/; open my $fh, '<', "Makefile"; <$fh> };
 ok $makefile && $makefile =~ /(?:_REQUIRES|PREREQ_PM)\s*=>\s*{\s*[^{]*ExtUtils::MakeMaker\s*=>\s*q\[/, "EUMM is listed as some kind of prereqs";
 ok $makefile && $makefile =~ /(?:_REQUIRES|PREREQ_PM)\s*=>\s*{\s*[^{]*Test::More\s*=>\s*q\[/, "Test::More is listed as some kind of prereqs";
 
-my $mymeta = do { local $/; open my $fh, '<', "$testdir/MYMETA.json"; <$fh> };
-ok $mymeta && $mymeta =~ /github\.com/, "repository is kept intact";
-ok $mymeta && $mymeta =~ /Exporter/, "Exporter is kept intact";
-ok $mymeta && $mymeta =~ /ExtUtils::Manifest/, "ExtUtils::Manifest is kept intact";
+SKIP: {
+  skip "EUMM $ExtUtils::MakeMaker::VERSION doesn't generate MYMETA.json", 5 unless $has_mymeta;
 
-note $mymeta;
+  my $meta = eval { CPAN::Meta->load_file("$testdir/MYMETA.json") };
+  ok $meta, "loaded MYMETA.json" or diag $@;
+  my $prereqs = $meta ? $meta->effective_prereqs : undef;
+  my $get = sub {
+    my $req = $prereqs ? $prereqs->requirements_for(@_) : undef;
+    $req ? $req->as_string_hash : {};
+  };
+
+  my $repository = $meta ? $meta->resources->{repository} : undef;
+  is $repository && $repository->{url} => 'https://github.com/charsbar/Test-EUMM-CPANfile', "repository is kept intact";
+  ok exists $get->('runtime', 'recommends')->{'Exporter'}, "Exporter is kept intact as a runtime recommends";
+  ok exists $get->('runtime', 'requires')->{'ExtUtils::Manifest'}, "ExtUtils::Manifest is kept intact as a runtime requires";
+  is $get->('runtime', 'requires')->{'ExtUtils::MakeMaker'} => '6.17', "EUMM is listed as a runtime requires";
+
+  note do { local $/; open my $fh, '<', "$testdir/MYMETA.json"; <$fh> };
+}
 
 done_testing;
 

@@ -11,8 +11,7 @@ requires 'XML::XPathEngine', '0.08';
 requires 'YAML';
 requires 'perl', '5.008001';
 
-on build => sub {
-    requires 'ExtUtils::MakeMaker', '6.59';
+on test => sub {
     requires 'Test::Base';
     requires 'Test::More';
     requires 'Test::Requires';

@@ -1,5 +1,11 @@
 Revision history for PDL-ML-Hub
 
+{{$NEXT}}
+    - Security: enable verify_SSL => 1 in HTTP::Tiny->new() for TLS verification.
+
+0.016  2027-01-01
+    - Document public functions with =for ref under =head1 FUNCTIONS for PDL::Doc indexing.
+
 0.015  2026-12-24
     - ci(windows): run windows-ci in cjacgoog/pdl-ml-ci-windows:5.42-pdl-base
     - ci(win32): use cached Strawberry Perl 5.42.3.2 PDL edition

@@ -1,5 +1,9 @@
 Revision history for Perl extension Plack::Middleware::ReverseProxy
 
+0.18  2027-01-01 16:40:03 PST
+        - Move test prerequisites from build to test in cpanfile, and drop the unused ExtUtils::MakeMaker one
+        - Declare x_static_install in META.json so cpanm and Caravan can install it without running Makefile.PL
+
 0.17  2026-10-13 14:57:28 PDT
         - SECURITY: Ignore non-numeric X-Forwarded-Port instead of copying it verbatim
           into SERVER_PORT and HTTP_HOST (related to CVE-2026-110335)

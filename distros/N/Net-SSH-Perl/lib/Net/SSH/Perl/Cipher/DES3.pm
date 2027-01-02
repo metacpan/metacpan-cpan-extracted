@@ -116,6 +116,11 @@ __END__
 
 Net::SSH::Perl::Cipher::DES3 - Wrapper for SSH 3DES support
 
+=head1 DEPRECATED
+
+B<This module is part of Net::SSH::Perl, which is deprecated.> Use
+L<Net::OpenSSH> instead.
+
 =head1 SYNOPSIS
 
     use Net::SSH::Perl::Cipher;

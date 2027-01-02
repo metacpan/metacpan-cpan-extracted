@@ -41,15 +41,31 @@ Finally, the signature will be checked if there is one.
 
 # RECENT CHANGES
 
-Changes for version v0.6.3 (2026-12-24)
+Changes for version v0.6.4 (2027-01-01)
 
 - Enhancements
     - Added or updated the robot rules for the following:
-        - HirescootBot
-        - Parsebot
-        - SpeysBot
-        - SynoraBot
-        - TermsCheckResearchBot
+        - AgentNativeBot
+        - askFinzBot
+        - HaloBot
+        - JobsGlitchBot
+        - JobrouteBot
+        - KwizeBot
+        - LocalindexBot
+        - MapIndexBot
+        - PoliasBot and Polias-KI
+        - SitemappedBot
+        - SledBot
+        - slopsearch
+        - StarankBot
+        - SubspaceBot
+        - TickerzBot
+        - TruthSignal
+        - WayrungBot
+        - ZepraBot
+        - ZuviaBot
+- Documentation
+    - Updated copyright year.
 
 See the `Changes` file for more details.
 
@@ -172,7 +188,7 @@ Some of the development of this module was sponsored by Science Photo Library [h
 
 # COPYRIGHT AND LICENSE
 
-This software is Copyright (c) 2018-2026 by Robert Rothenberg.
+This software is Copyright (c) 2018-2027 by Robert Rothenberg.
 
 This is free software, licensed under:
 

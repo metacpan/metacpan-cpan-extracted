@@ -7,3 +7,10 @@ Host foo
 Host dummy
   Port 5000
   BatchMode no
+
+Host with-user
+  User from-file
+
+Host=with-equals
+  Port = 2022
+  User=c=d

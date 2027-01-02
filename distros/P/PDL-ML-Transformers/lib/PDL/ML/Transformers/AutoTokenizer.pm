@@ -6,7 +6,7 @@ use warnings;
 use Carp qw(croak);
 use File::Spec;
 
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 
 sub from_pretrained {
     my ($class, $dir) = @_;
@@ -49,3 +49,69 @@ sub decode {
 }
 
 1;
+
+<<<<<<< HEAD
+=pod
+
+=head1 FUNCTIONS
+=======
+__END__
+
+=head1 NAME
+
+PDL::ML::Transformers::AutoTokenizer - Load the right tokenizer for a model
+
+=head1 METHODS
+>>>>>>> upstream/main
+
+=head2 from_pretrained
+
+=for ref
+
+<<<<<<< HEAD
+C<from_pretrained> in L<PDL::ML::Transformers::AutoTokenizer> (PDL::ML::Transformers::AutoTokenizer public interface).
+=======
+Load the tokenizer from a model directory.
+
+=for usage
+
+    my $tokenizer = PDL::ML::Transformers::AutoTokenizer->from_pretrained($dir);
+
+F<tokenizer.model> is read with L<PDL::ML::Token::SentencePiece>. If there is none,
+F<tokenizer.json> is read with L<PDL::ML::Token::Tokenisers>. Dies if both are
+missing.
+>>>>>>> upstream/main
+
+=head2 encode
+
+=for ref
+
+<<<<<<< HEAD
+C<encode> in L<PDL::ML::Transformers::AutoTokenizer> (PDL::ML::Transformers::AutoTokenizer public interface).
+=======
+Turn text into an ndarray of token IDs.
+
+=for usage
+
+    my $ids = $tokenizer->encode($text);
+>>>>>>> upstream/main
+
+=head2 decode
+
+=for ref
+
+<<<<<<< HEAD
+C<decode> in L<PDL::ML::Transformers::AutoTokenizer> (PDL::ML::Transformers::AutoTokenizer public interface).
+=======
+Turn token IDs back into text.
+
+=for usage
+
+    my $text = $tokenizer->decode($ids);
+
+=head1 COPYRIGHT AND LICENSE
+
+Copyright (c) 2026 by Google LLC. Same terms as Perl itself.
+>>>>>>> upstream/main
+
+=cut

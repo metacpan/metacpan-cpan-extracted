@@ -7,6 +7,11 @@ use base 'Net::SSH::Perl';
 
 Net::SSH::Perl::Proxy - Use TCP proxy to connect to a host via SSH
 
+=head1 DEPRECATED
+
+B<This module is part of Net::SSH::Perl, which is deprecated.> Use
+L<Net::OpenSSH> instead.
+
 =head1 SYNOPSIS
 
     my $ssh = Net::SSH::Perl::Proxy->new('myhost',
@@ -21,7 +26,15 @@ Net::SSH::Perl::Proxy - Use TCP proxy to connect to a host via SSH
 =head1 DESCRIPTION
 
 This class extends C<Net::SSH::Perl> to allow connections through
-a SOCKS proxy.
+a SOCKS proxy. It needs C<IO::Socket::Socks>, which isn't installed
+with C<Net::SSH::Perl>.
+
+C<new> takes the same arguments as the one in C<Net::SSH::Perl>, and
+also C<proxy>, a hash reference with the C<host> and C<port> of the
+proxy. Without C<proxy>, it connects directly.
+
+The proxy has to support version 5 of SOCKS, and not need a username or
+a password. It has 5 seconds to connect, whatever C<ConnectTimeout> is.
 
 =cut
 

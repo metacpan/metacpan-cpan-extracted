@@ -9,14 +9,14 @@ use IPC::Open2 qw(open2);
 use HTTP::Tiny;
 use JSON::PP qw(encode_json decode_json);
 
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 
 sub new {
     my ($class, %args) = @_;
     return bless {
         command  => $args{command},   # arrayref for stdio transport
         url      => $args{url},       # string for HTTP transport
-        http     => $args{http} // HTTP::Tiny->new(timeout => 30),
+        http     => $args{http} // HTTP::Tiny->new(timeout => 30, verify_SSL => 1),
         next_id  => 1,
         pid      => undef,
         in_fh    => $args{in_fh},
@@ -111,6 +111,50 @@ PDL::ML::MCP::Client - Pure-Perl Model Context Protocol (MCP) stdio client for P
     my $tools  = $client->list_tools;
     my $result = $client->call_tool('add', { a => 2, b => 3 });
     $client->close;
+
+=head1 FUNCTIONS
+
+=head2 new
+
+=for ref
+
+C<new> in L<PDL::ML::MCP::Client> (Pure-Perl Model Context Protocol (MCP) stdio client for PDL::ML).
+
+=head2 connect
+
+=for ref
+
+C<connect> in L<PDL::ML::MCP::Client> (Pure-Perl Model Context Protocol (MCP) stdio client for PDL::ML).
+
+=head2 rpc
+
+=for ref
+
+C<rpc> in L<PDL::ML::MCP::Client> (Pure-Perl Model Context Protocol (MCP) stdio client for PDL::ML).
+
+=head2 initialize
+
+=for ref
+
+C<initialize> in L<PDL::ML::MCP::Client> (Pure-Perl Model Context Protocol (MCP) stdio client for PDL::ML).
+
+=head2 list_tools
+
+=for ref
+
+C<list_tools> in L<PDL::ML::MCP::Client> (Pure-Perl Model Context Protocol (MCP) stdio client for PDL::ML).
+
+=head2 call_tool
+
+=for ref
+
+C<call_tool> in L<PDL::ML::MCP::Client> (Pure-Perl Model Context Protocol (MCP) stdio client for PDL::ML).
+
+=head2 close
+
+=for ref
+
+C<close> in L<PDL::ML::MCP::Client> (Pure-Perl Model Context Protocol (MCP) stdio client for PDL::ML).
 
 =head1 COPYRIGHT AND LICENSE
 

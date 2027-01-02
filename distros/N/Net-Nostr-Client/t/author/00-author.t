@@ -268,9 +268,9 @@ sub _check_component_requirements {
     for my $module (qw(Net::Nostr::Core)) {
         ok(exists $requires->{$module}, "$module is required");
         ok(!$requirements->accepts_module($module, '1.001002'), "$module rejects July components");
-        ok(!$requirements->accepts_module($module, '1.001999'), "$module requires the September API");
-        ok($requirements->accepts_module($module, '1.002000'), "$module accepts the new release");
-        ok($requirements->accepts_module($module, '1.003000'), "$module permits later compatible releases");
+        ok(!$requirements->accepts_module($module, '1.003000'), "$module rejects versions below 1.003001");
+        ok($requirements->accepts_module($module, '1.003001'), "$module accepts the new release");
+        ok($requirements->accepts_module($module, '1.004000'), "$module permits later compatible releases");
     }
 }
 

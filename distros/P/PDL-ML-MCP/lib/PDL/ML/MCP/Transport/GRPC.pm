@@ -6,7 +6,7 @@ use warnings;
 use Carp qw(croak);
 use JSON::PP qw(encode_json decode_json);
 
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 
 sub new {
     my ($class, %args) = @_;
@@ -63,3 +63,39 @@ sub register_with_grpc_server {
 }
 
 1;
+
+=pod
+
+=head1 FUNCTIONS
+
+=head2 new
+
+=for ref
+
+C<new> in L<PDL::ML::MCP::Transport::GRPC> (PDL::ML::MCP::Transport::GRPC public interface).
+
+=head2 service_name
+
+=for ref
+
+C<service_name> in L<PDL::ML::MCP::Transport::GRPC> (PDL::ML::MCP::Transport::GRPC public interface).
+
+=head2 rpc_methods
+
+=for ref
+
+C<rpc_methods> in L<PDL::ML::MCP::Transport::GRPC> (PDL::ML::MCP::Transport::GRPC public interface).
+
+=head2 handle_unary
+
+=for ref
+
+C<handle_unary> in L<PDL::ML::MCP::Transport::GRPC> (PDL::ML::MCP::Transport::GRPC public interface).
+
+=head2 register_with_grpc_server
+
+=for ref
+
+C<register_with_grpc_server> in L<PDL::ML::MCP::Transport::GRPC> (PDL::ML::MCP::Transport::GRPC public interface).
+
+=cut

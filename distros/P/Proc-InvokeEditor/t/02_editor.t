@@ -2,7 +2,7 @@
 
 use strict;
 use Proc::InvokeEditor;
-use Test::More tests => 8;
+use Test::More tests => 11;
 
 # create a new object?
 my $e = new Proc::InvokeEditor;
@@ -13,6 +13,13 @@ is(ref($e), 'Proc::InvokeEditor', 'Object type correct');
 $e->editors(['vi', 'emacs', 'ed']);
 my $editors = $e->editors;
 ok(eq_array($editors, ['vi', 'emacs', 'ed']), 'can set editors');
+
+# constructor defaults and explicit false values
+is($e->cleanup, 1, 'Cleanup defaults to enabled');
+is(Proc::InvokeEditor->new(cleanup => 0)->cleanup, 0,
+   'Constructor accepts cleanup => 0');
+is(Proc::InvokeEditor->new(cleanup => undef)->cleanup, 1,
+   'Undefined cleanup preserves the default');
 
 # set and get cleanup
 $e->cleanup(1);

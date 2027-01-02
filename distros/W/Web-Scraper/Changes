@@ -1,5 +1,9 @@
 Revision history for Perl extension Web::Scraper
 
+0.39  2027-01-01 16:41:17 PST
+        - Move test prerequisites from build to test in cpanfile, and drop the unused ExtUtils::MakeMaker one
+        - Declare x_static_install in META.json so cpanm and Caravan can install it without running Build.PL
+
 0.38  2014-10-19 17:25:53 PDT
         - Improved documentation #8 (vti)
         - Add regexp filter #10 (creaktive)

@@ -7,6 +7,7 @@ build_requires:
   Test::More: '0.88'
 configure_requires:
   ExtUtils::MakeMaker: '6.64'
+  XML::LibXML: '0'
 dynamic_config: 1
 generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
 license: perl
@@ -25,5 +26,5 @@ resources:
   bugtracker: https://github.com/pmarguinaud/libxml2-morefunctions-perl/issues
   homepage: https://github.com/pmarguinaud/libxml2-morefunctions-perl
   repository: https://github.com/pmarguinaud/libxml2-morefunctions-perl.git
-version: '0.03'
+version: '0.04'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

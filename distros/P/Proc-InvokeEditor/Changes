@@ -1,5 +1,9 @@
 Revision history for Perl extension Proc::InvokeEditor.
 
+1.15  Fri Jan  1 2027
+	- Honour cleanup => 0 in the constructor so temporary files can be
+	  retained on exit. Thanks to xzsxhcs for reporting GitHub issue #12.
+
 1.14  Wed Dec  9 2026
 	- security hardening: keep_file/edit avoid following symlinks and
 	  verify the file is a regular file owned by the current user

@@ -10,7 +10,7 @@ use File::Path qw(make_path);
 use JSON::PP qw(decode_json encode_json);
 use Scalar::Util qw(blessed looks_like_number);
 
-our $VERSION   = '0.007';
+our $VERSION   = '0.010';
 our @EXPORT_OK = qw(train_loop lr_cosine lr_step);
 
 my $VALID_ID_RE = qr/\A[A-Za-z0-9._-]+\z/;

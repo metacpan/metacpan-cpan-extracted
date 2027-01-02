@@ -33,7 +33,7 @@ use vars qw(@ISA %EXPORT_TAGS @EXPORT_OK @EXPORT $VERSION
 @EXPORT = qw(
 	
 );
-$VERSION = '1.14';
+$VERSION = '1.15';
 
 @DEFAULT_EDITORS = ( $ENV{'VISUAL'}, $ENV{'EDITOR'}, '/usr/bin/vi',
                      '/bin/vi', '/bin/ed',
@@ -54,7 +54,7 @@ sub new {
   croak("$class requires an even number of parameters") if @_ % 2;
   my %args = @_;
   foreach my $param (qw(editors cleanup keep_file)) {
-    if ($args{$param}) {
+    if (defined $args{$param}) {
       $self->{$param} = $args{$param};
     }
   }
@@ -310,10 +310,10 @@ most simple cases.
 
 =head1 METHODS
 
-=head2 new(editors => [ editor list ], cleanup => 1)
+=head2 new(editors => [ editor list ], cleanup => 1, keep_file => 0)
 
-This method creates a new Proc::InvokeEditor object. It takes two optional
-arguments in key => value form:
+This method creates a new Proc::InvokeEditor object. It accepts three
+optional arguments. Omitted or undefined arguments use their defaults.
 
 =over 4
 
@@ -326,8 +326,8 @@ default list will be used.
 
 =item C<cleanup>
 
-This specifies whether the temporary file created should be unlinked
-when the program exits. The default is to unlink the file.
+By default, temporary files are removed when the program exits.
+Pass C<cleanup =E<gt> 0> to leave them on disk.
 
 =item C<keep_file>
 
@@ -359,17 +359,16 @@ to the currently stored list.
 
 =head2 cleanup()
 
-This method gets or sets whether to cleanup temporary files after the
-program exits. If no argument is supplied, it returns the current value
-from the object. If an argument is supplied, it changes the value and
-returns the new object. The argument should be any true or false value.
+This method returns the current cleanup setting. A defined argument
+sets the value before returning it. Call C<$editor-E<gt>cleanup(0)>
+before C<edit> to leave newly created files on disk when the program
+exits. Changing this setting does not affect files already created.
 
 =head2 keep_file()
 
-This method gets or sets whether to reuse temporary files. If no
-argument is supplied, it returns the current value from the object. If
-an argument is supplied, it changes the value and returns the new
-object. The argument should be any true or false value.
+This method returns the current setting for reusing temporary files.
+A defined argument sets the value before returning it. Reuse is
+independent of whether files are removed when the program exits.
 
 =head2 first_usable()
 

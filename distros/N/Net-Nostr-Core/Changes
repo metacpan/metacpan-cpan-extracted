@@ -1,3 +1,24 @@
+1.003001   2027-01-01
+
+  - Raise the minimum supported Perl version from 5.16 to 5.36.
+
+  - Require Crypt::PK::ECC::Schnorr 0.03 or later for corrected CPAN
+    metadata that declares its Crypt::PRNG dependency.
+
+  - Normalize decimal event kinds to integers at construction so filters
+    match before and after serialization. Reject references (including
+    JSON booleans), non-ASCII digits and scalars whose numeric and
+    decimal string values disagree.
+
+  - Preserve large decimal time bounds and limits in local filter copies.
+    JSON export continues to use native numeric scalars.
+
+  - Normalize decimal kind strings in filters so leading zeros do not
+    change matches after serialization or during indexed queries.
+
+  - Skip tags without a first value when matching filters. A flag tag
+    no longer interrupts a query or hides a later matching tag.
+
 1.002003   2026-12-03
 
   - Restore NIP-19 encoding of nprofile, nevent, and naddr identifiers

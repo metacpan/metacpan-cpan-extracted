@@ -9,7 +9,7 @@ use JSON::PP ();
 use PDL::Lite;
 use Scalar::Util qw(looks_like_number);
 
-our $VERSION = '0.009';
+our $VERSION = '0.010';
 
 my $BQ_LOC_RE   = qr/\A[A-Za-z0-9-]+\z/;
 my $MODEL_REF_RE = qr/\A[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){1,2}\z/;

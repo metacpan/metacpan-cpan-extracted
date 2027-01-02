@@ -8,7 +8,7 @@ use warnings::register;
 use Crypt::URandom ();
 use Encode ();
 
-our $VERSION = '1.090';
+our $VERSION = '1.091';
 
 =encoding utf8
 
@@ -96,8 +96,8 @@ not know how to compare its string:
 and C<< <=> >>. Any value that these returned could make a check for the
 wrong password succeed.
 
-=item * Numbers - the numeric value is 0, but arithmetic such as
-C<$string + 5> dies.
+=item * Numbers - always die, such as C<int($string)>, C<$string + 5>, or
+using the object as an array index.
 
 =item * File tests - always false.
 
@@ -111,6 +111,9 @@ placeholder:
 
 	$input =~ /\A\Q$password\E\z/;  # WRONG
 	sha256_hex( $password );        # WRONG
+	lc $input eq lc $password;      # WRONG
+	"$input" eq "$password";        # WRONG
+	$valid{$password};              # WRONG
 
 Don't use these to check a password. The placeholder isn't a secret, so
 anyone can get in by typing it. Also, every password has the same hash, so
@@ -125,6 +128,11 @@ it. To turn that off:
 
 	no warnings qw(String::Redactable);
 
+To die instead, which catches mistakes such as those in
+L</Regexes and hashing>, make the warnings fatal:
+
+	use warnings FATAL => qw(String::Redactable);
+
 =head2 Methods
 
 =over 4
@@ -133,7 +141,7 @@ it. To turn that off:
 
 use overload
 	q("") => sub { $_[0]->placeholder },
-	'0+'  => sub { 0 },
+	'0+'  => \&_no_number,
 	'bool' => sub { 1 },
 	'-X'  => sub { () },
 
@@ -166,12 +174,20 @@ sub _at_caller ($message) {
 	"$message at $file line $line.\n";
 	}
 
-sub _warn ($message) { warn _at_caller( $message ) }
+sub _warn ($message) {
+	my $text = _at_caller( $message );
+	die $text if warnings::fatal_enabled(); # plain warn ignores FATAL
+	warn $text;
+	}
 
 # Any return value would be the wrong one for some login check, so die.
 sub _no_comparison {
 	@_ = ('<redacted data>') x @_; # one of these might be a typed password
 	die _at_caller( "Can't compare a redactable string. Use to_str_unsafe" );
+	}
+
+sub _no_number {
+	die _at_caller( "Can't use a redactable string as a number. Use to_str_unsafe" );
 	}
 
 =item new( STRING )
@@ -196,6 +212,10 @@ list.
 If STRING has surrogates (U+D800 to U+DFFF), this warns, because UTF-8 can't
 encode them. C<to_str_unsafe> returns U+FFFD in place of each one.
 
+The same thing happens, but without a warning, to noncharacters (such as
+U+FFFE and U+FFFF) and to anything above U+10FFFF. Strings that differ only
+in these characters come back the same.
+
 If there isn't exactly one argument, this warns and returns the empty list.
 
 =cut
@@ -207,7 +227,10 @@ sub new {
 	# have a signature because it uses @_. Take references first, because
 	# reading a tied argument can warn.
 	my $count = @_;
-	my( $class, $string ) = \( @_ );
+	# A reference to a missing hash or array element creates it, so don't take
+	# one for undef. Reading a tied argument here could show it in a trace.
+	my $undef = $count == 2 && ! tied $_[1] && ! defined $_[1];
+	my( $class, $string ) = $undef ? \( $_[0] ) : \( @_ );
 	@_ = ('<redacted data>') x $count;
 	( $class, $string ) = map { $_ ? $$_ : undef } $class, $string;
 
@@ -273,8 +296,9 @@ Redact strings used in L<Storable>.
 
 =cut
 
+# These hooks redact on purpose, so they don't call placeholder, which warns.
 sub STORABLE_freeze ($self, $cloning) {
-	$self->placeholder;
+	'<redacted data>';
 	}
 
 =item TO_JSON
@@ -284,7 +308,7 @@ Redact the string in serializers that respect C<TO_JSON>.
 =cut
 
 sub TO_JSON {
-	$_[0]->placeholder;
+	'<redacted data>';
 	}
 
 =item FREEZE
@@ -303,9 +327,9 @@ Redact the string in L<Data::Printer>.
 
 =cut
 
-sub FREEZE        { $_[0]->placeholder }
-sub TO_CBOR       { $_[0]->placeholder }
-sub _data_printer { $_[0]->placeholder }
+sub FREEZE        { '<redacted data>' }
+sub TO_CBOR       { '<redacted data>' }
+sub _data_printer { '<redacted data>' }
 
 =item to_str_unsafe
 

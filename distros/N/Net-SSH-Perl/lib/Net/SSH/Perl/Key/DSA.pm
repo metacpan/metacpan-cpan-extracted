@@ -63,6 +63,7 @@ sub write_private {
     my($key_file, $passphrase) = @_;
 
     my $pem = $key->{dsa}->export_key_pem('private', $passphrase) or return;
+    return $pem unless defined $key_file;
     open my $fh, '>', $key_file or croak "Can't write to $key_file: $!";
     print $fh $pem;
     close $fh or croak "Can't close $key_file: $!";
@@ -164,6 +165,11 @@ __END__
 =head1 NAME
 
 Net::SSH::Perl::Key::DSA - DSA key object
+
+=head1 DEPRECATED
+
+B<This module is part of Net::SSH::Perl, which is deprecated.> Use
+L<Net::OpenSSH> instead.
 
 =head1 SYNOPSIS
 

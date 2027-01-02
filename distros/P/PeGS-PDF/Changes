@@ -1,5 +1,13 @@
 Revision history for Perl module Pegs::PDF
 
+0.104 2027-01-01T19:16:31Z
+	* Fix GitHub #1: nested data no longer draws on top of itself.
+	Each array or hash inside an array now goes below the one
+	before it.
+	* make_reference draws the array it points to again, and its
+	arrow now clears a long name.
+	* A second reference to an array points at that array's bar.
+
 0.103 2025-01-11T11:49:07Z
 	* this used to be under BDFOY, then I think I deleted it maybe.
 	Now I'm moving it to BRIANDFOY.

@@ -6,7 +6,7 @@ use warnings;
 use Carp qw(croak);
 use PDL::LiteF;
 
-our $VERSION = '0.016';
+our $VERSION = '0.017';
 
 =head1 NAME
 
@@ -17,6 +17,44 @@ PDL::ML::Quantize::Calibrator - O(1)-memory streaming activation observer for AW
 Accumulates per-ndarray C<amax> (for NVFP4/FP8 static scaling) and
 per-channel C<mean(|x|)> (for AWQ/SmoothQuant) in constant memory per
 layer, enabling layer-by-layer calibration of 100B+ parameter models.
+
+=head1 FUNCTIONS
+
+=head2 new
+
+=for ref
+
+C<new> in L<PDL::ML::Quantize::Calibrator> (O(1)-memory streaming activation observer for AWQ and NVFP4).
+
+=head2 observe
+
+=for ref
+
+C<observe> in L<PDL::ML::Quantize::Calibrator> (O(1)-memory streaming activation observer for AWQ and NVFP4).
+
+=head2 amax
+
+=for ref
+
+C<amax> in L<PDL::ML::Quantize::Calibrator> (O(1)-memory streaming activation observer for AWQ and NVFP4).
+
+=head2 channel_mean_abs
+
+=for ref
+
+C<channel_mean_abs> in L<PDL::ML::Quantize::Calibrator> (O(1)-memory streaming activation observer for AWQ and NVFP4).
+
+=head2 layers
+
+=for ref
+
+C<layers> in L<PDL::ML::Quantize::Calibrator> (O(1)-memory streaming activation observer for AWQ and NVFP4).
+
+=head2 reset
+
+=for ref
+
+C<reset> in L<PDL::ML::Quantize::Calibrator> (O(1)-memory streaming activation observer for AWQ and NVFP4).
 
 =cut
 

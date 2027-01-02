@@ -7,5 +7,6 @@ MANIFEST			This list of files
 MY.pm
 README
 t/basic.t
-t/critic.t
 t/load.t
+xt/critic.t
+xt/kwalitee.t

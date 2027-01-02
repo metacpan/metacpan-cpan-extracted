@@ -25,7 +25,7 @@ my $dist        = 'Net-Nostr';
 my $main_module = 'lib/Net/Nostr.pm';
 my @expected_modules = qw(lib/Net/Nostr.pm);
 my @expected_tests   = qw(t/*.t t/nip/*.t);
-my @all_dists        = qw(Net-Nostr-Core Net-Nostr-Client Net-Nostr-Relay Net-Nostr);
+my @all_dists        = qw(Net-Nostr-Core Net-Nostr-Client Net-Nostr-Relay Net-Nostr-RelayStore-SQLite Net-Nostr-RelayStore-Postgres Net-Nostr);
 
 subtest 'author tests are distribution-owned' => sub {
     skip_all 'monorepo author layout checks require repository root'
@@ -386,12 +386,18 @@ sub _check_component_requirements {
     my ($meta) = @_;
     my $requires = $meta->{prereqs}{runtime}{requires};
     my $requirements = CPAN::Meta::Requirements->from_string_hash($requires);
-    for my $module (qw(Net::Nostr::Core Net::Nostr::Client Net::Nostr::Relay)) {
+    my %minimum = (
+        'Net::Nostr::Core'   => '1.003001',
+        'Net::Nostr::Client' => '1.003000',
+        'Net::Nostr::Relay'  => '1.004000',
+    );
+    for my $module (sort keys %minimum) {
+        my $version = $minimum{$module};
+        my $previous = sprintf '%.6f', $version - 0.000001;
         ok(exists $requires->{$module}, "$module is required");
-        ok(!$requirements->accepts_module($module, '1.001002'), "$module rejects July components");
-        ok(!$requirements->accepts_module($module, '1.001999'), "$module requires the September API");
-        ok($requirements->accepts_module($module, '1.002000'), "$module accepts the new release");
-        ok($requirements->accepts_module($module, '1.003000'), "$module permits later compatible releases");
+        ok(!$requirements->accepts_module($module, $previous), "$module rejects $previous");
+        ok($requirements->accepts_module($module, $version), "$module accepts $version");
+        ok($requirements->accepts_module($module, '1.005000'), "$module permits later compatible releases");
     }
 }
 

@@ -2,6 +2,10 @@ $Id$
 
 Revision history for XML::Atom
 
+0.44  2027-01-01 16:40:12 PST
+    * Drop the unused ExtUtils::MakeMaker build prerequisite from cpanfile
+    * Declare x_static_install in META.json so cpanm and Caravan can install it without running Build.PL
+
 0.43  2021-04-28 13:39:09 PDT
     * Use Digest::SHA instead of Digest::SHA1 #13
     * Fix tests when no '.' is in @INC #14

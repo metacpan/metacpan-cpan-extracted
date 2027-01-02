@@ -68,8 +68,7 @@ sub exchange {
         SSH2_MSG_KEX_DH_GEX_REPLY);
 
     my $host_key_blob = $packet->get_str;
-    my $s_host_key = Net::SSH::Perl::Key->new_from_blob($host_key_blob,
-        \$ssh->{datafellows});
+    my $s_host_key = $kex->_host_key($host_key_blob, \$ssh->{datafellows});
     $ssh->debug("Received host key, type '" . $s_host_key->ssh_name . "'.");
 
     # step 5 in rfc 4419
@@ -163,6 +162,11 @@ __END__
 
 Net::SSH::Perl::Kex::DHGEX - Diffie-Hellman Group Exchange Base
 Class.
+
+=head1 DEPRECATED
+
+B<This module is part of Net::SSH::Perl, which is deprecated.> Use
+L<Net::OpenSSH> instead.
 
 =head1 SYNOPSIS
 

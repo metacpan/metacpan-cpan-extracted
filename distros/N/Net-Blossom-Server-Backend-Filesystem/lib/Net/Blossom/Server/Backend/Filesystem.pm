@@ -11,7 +11,7 @@ use Net::Blossom::Server::BlobResult;
 use Net::Blossom::Server::BlobStore;
 use Net::Blossom::Server::MetadataStore;
 
-our $VERSION = '0.001001';
+our $VERSION = '0.001002';
 
 my @BLOB_STORE_ARGS = qw(root generation);
 

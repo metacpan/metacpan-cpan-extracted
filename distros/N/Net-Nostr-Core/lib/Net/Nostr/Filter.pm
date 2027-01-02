@@ -72,10 +72,14 @@ sub new {
             croak "$f must be a non-empty array"
                 unless ref($args{$f}) eq 'ARRAY' && @{$args{$f}};
             _validate_hex64($f, $args{$f}) if $HEX64_REQUIRED{$f};
-            _validate_kinds($args{$f}) if $f eq 'kinds';
-            $self->{$f} = [@{$args{$f}}];
-            # Pre-build hash set for O(1) matching
-            $self->{"_${f}_set"} = { map { $_ => 1 } @{$args{$f}} };
+            if ($f eq 'kinds') {
+                _validate_kinds($args{$f});
+                $self->{$f} = [map { 0 + $_ } @{$args{$f}}];
+            } else {
+                $self->{$f} = [@{$args{$f}}];
+            }
+            # Index the same normalized values that accessors return.
+            $self->{"_${f}_set"} = { map { $_ => 1 } @{$self->{$f}} };
         }
     }
 
@@ -136,7 +140,8 @@ sub matches {
             # Build hash set of event's tag values for this letter
             my %event_vals;
             for my $tag (@{ $event->_tags }) {
-                $event_vals{$tag->[1]} = 1 if $tag->[0] eq $letter;
+                next unless @$tag >= 2 && $tag->[0] eq $letter;
+                $event_vals{$tag->[1]} = 1;
             }
             my $found = 0;
             for my $fv (@$filter_values) {
@@ -177,17 +182,21 @@ sub parse_search_extensions {
     return { terms => \@terms, extensions => \%extensions };
 }
 
-sub to_hash {
+# Local copies must survive another constructor pass. Numeric wire
+# conversion can turn large decimal strings into scientific notation.
+sub _copy_args {
     my ($self) = @_;
     my %h;
 
     for my $f (@LIST_FIELDS) {
-        $h{$f} = [map { $f eq 'kinds' ? 0 + $_ : $_ } @{$self->{$f}}]
+        $h{$f} = [@{$self->{$f}}]
             if defined $self->{$f};
     }
     for my $f (@SCALAR_FIELDS) {
         my $val = $self->$f;
-        $h{$f} = $f eq 'search' ? $val : 0 + $val if defined $val;
+        next unless defined $val;
+        $val =~ s/\A0+(?=[0-9])// unless $f eq 'search';
+        $h{$f} = $val;
     }
 
     if ($self->_tag_filters) {
@@ -197,6 +206,15 @@ sub to_hash {
     }
 
     return \%h;
+}
+
+sub to_hash {
+    my ($self) = @_;
+    my $h = $self->_copy_args;
+    for my $field (qw(since until limit)) {
+        $h->{$field} = 0 + $h->{$field} if exists $h->{$field};
+    }
+    return $h;
 }
 
 1;
@@ -267,7 +285,9 @@ Accepts named arguments as either a flat list or a single hash reference.
 All fields are optional. C<ids>, C<authors>, C<kinds>, and tag filters must
 be non-empty array references. C<ids>, C<authors>, C<#e>, and C<#p> values
 must be exactly 64 lowercase ASCII hex characters. C<kinds> values must be
-integers between 0 and 65535. C<since>, C<until>, and C<limit> must be
+integers between 0 and 65535. Decimal kind strings are normalized to
+numbers before matching, so C<'01'> and C<1> select the same kind.
+C<since>, C<until>, and C<limit> must be
 non-negative integers. Integer fields accept only ASCII decimal digits.
 C<search> must be a plain string (not a reference), or C<undef>. Tag filter
 keys use the form C<#E<lt>nameE<gt>> where the name starts with an ASCII
@@ -290,6 +310,8 @@ L</parse_search_extensions>.
     my $bool = $filter->matches($event);
 
 Returns true if the event matches all conditions in this filter.
+A tag filter compares only the first value after the tag name. Tags with
+no value are skipped. An explicit empty string is a value.
 When C<search> is set, performs case-insensitive matching of all search terms
 against the event's C<content> field. Extension pairs (C<key:value>) in the
 search string are ignored for client-side matching.
@@ -331,6 +353,8 @@ tag name was not specified.
 Returns a hashref suitable for JSON encoding in a REQ message. Only
 includes fields that were set. C<kinds>, C<since>, C<until>, and C<limit>
 are exported as numeric scalars so JSON encoders preserve their wire types.
+Conversion to a native number can round very large decimal values. Local
+relay cursors copy the filter without this wire conversion.
 
 =head2 ids
 

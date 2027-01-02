@@ -3,6 +3,7 @@ abstract: 'Generate CycloneDX components from module metadata'
 author:
   - 'Robert Rothenberg <perl@rhizomnic.com>'
 build_requires:
+  Devel::PPPort: '0'
   Digest::SHA: '0'
   File::Spec: '0'
   HTTP::Response: '0'
@@ -36,7 +37,7 @@ name: Dist-CycloneDX
 provides:
   Dist::CycloneDX:
     file: lib/Dist/CycloneDX.pm
-    version: v0.4.5
+    version: v0.4.6
 recommends:
   Cpanel::JSON::XS: '4.84'
   Email::Address::XS: '1.06'
@@ -71,7 +72,7 @@ resources:
   Security_contact: https://github.com/robrwo/perl-Dist-CycloneDX/security/advisories
   bugtracker: https://github.com/robrwo/perl-Dist-CycloneDX/issues
   repository: git://github.com/robrwo/perl-Dist-CycloneDX.git
-version: v0.4.5
+version: v0.4.6
 x_authority: cpan:RRWO
 x_contributors:
   - 'Leon Timmermans <fawaka@gmail.com>'

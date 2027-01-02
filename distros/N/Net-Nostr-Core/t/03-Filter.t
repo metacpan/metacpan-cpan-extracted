@@ -23,6 +23,19 @@ my %BASE_EVENT = (
 # Construction
 ###############################################################################
 
+subtest 'decimal kind strings match before and after serialization' => sub {
+    my $kinds = ['01', '000'];
+    my $filter = Net::Nostr::Filter->new(kinds => $kinds);
+    is($filter->kinds, [1, 0], 'canonical values for indexed queries');
+    is($kinds, ['01', '000'], 'caller array untouched');
+    my $copy = Net::Nostr::Filter->new($filter->to_hash);
+    for my $kind (0, 1, 2) {
+        my $event = Net::Nostr::Event->new(%BASE_EVENT, kind => $kind);
+        is(0 + $filter->matches($event), 0 + ($kind < 2), "original kind $kind");
+        is($copy->matches($event), $filter->matches($event), "round trip kind $kind");
+    }
+};
+
 subtest 'new() with all fields' => sub {
     my $filter = Net::Nostr::Filter->new(
         ids     => ['bb' x 32],
@@ -835,6 +848,30 @@ subtest 'invalid multi-letter tag names rejected' => sub {
          'tag starting with digit rejected');
     like(dies { Net::Nostr::Filter->new('#' => ['v']) }, qr/unknown argument/,
          'bare # rejected');
+};
+
+subtest 'a tag with no value does not match an empty string or hide later values' => sub {
+    my $filter = Net::Nostr::Filter->new('#t' => ['']);
+    my $flag = Net::Nostr::Event->new(%BASE_EVENT, tags => [[], ['t']]);
+    my $empty = Net::Nostr::Event->new(%BASE_EVENT, tags => [['t'], ['t','']]);
+    ok(!$filter->matches($flag), 'no first value');
+    ok($filter->matches($empty), 'explicit empty first value still matches');
+};
+
+subtest 'local filter copies preserve the full decimal range' => sub {
+    my $huge = '9' x 21;
+    my $original = Net::Nostr::Filter->new(since => '001', until => $huge,
+        limit => '00', kinds => [1], '#t' => ['one']);
+    my $args = $original->_copy_args;
+    my $copy = Net::Nostr::Filter->new($args);
+    is($copy->until, $huge, 'no floating point conversion before reconstruction');
+    is($copy->since, '1', 'canonical decimal bound');
+    is($copy->limit, '0', 'zero stays false');
+    $args->{kinds}[0] = 2;
+    $args->{'#t'}[0] = 'two';
+    is($original->kinds, [1], 'independent list');
+    is($original->tag_filter('t'), ['one'], 'independent tag values');
+    is($original->limit, '00', 'caller untouched');
 };
 
 done_testing;

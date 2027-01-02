@@ -10,7 +10,7 @@ WriteMakefile(
     ABSTRACT         => 'Perl client and protocol support for Blossom',
     AUTHOR           => 'Net::Blossom contributors',
     LICENSE          => 'gpl_3',
-    MIN_PERL_VERSION => '5.016',
+    MIN_PERL_VERSION => '5.036',
     CONFIGURE_REQUIRES => {
         'strictures' => '2',
     },
@@ -32,6 +32,7 @@ WriteMakefile(
                 requires => {
                     'Pod::Coverage' => '0.23',
                     'Test::Pod' => '1.52',
+                    'YAML::PP' => '0',
                 },
             },
         },

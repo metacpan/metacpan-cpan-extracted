@@ -11,6 +11,7 @@ use Net::SSH::Perl::Constants qw(
 
 use constant CHUNK_SIZE => 32000;
 
+use Scalar::Util qw( weaken );
 use Tie::Handle;
 use base qw( Tie::Handle );
 
@@ -27,8 +28,10 @@ sub TIEHANDLE {
             $incoming->append($packet->get_str);
             $ssh->break_client_loop;
         });
+        # $handle has $ssh, so a handler in $ssh can't keep $handle alive
+        weaken(my $weak = $handle);
         $ssh->register_handler(SSH_SMSG_EXITSTATUS,
-            sub { $handle->{exit} = $_[1]->get_int32 });
+            sub { $weak->{exit} = $_[1]->get_int32 });
     }
     $handle;
 }

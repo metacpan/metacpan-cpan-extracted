@@ -1,5 +1,31 @@
 Revision history for Robots-Validate:
 
+v0.6.4    2027-01-01 11:26:12+00:00 Europe/London
+  [Enhancements]
+  - Added or updated the robot rules for the following:
+    - AgentNativeBot
+    - askFinzBot
+    - HaloBot
+    - JobsGlitchBot
+    - JobrouteBot
+    - KwizeBot
+    - LocalindexBot
+    - MapIndexBot
+    - PoliasBot and Polias-KI
+    - SitemappedBot
+    - SledBot
+    - slopsearch
+    - StarankBot
+    - SubspaceBot
+    - TickerzBot
+    - TruthSignal
+    - WayrungBot
+    - ZepraBot
+    - ZuviaBot
+
+  [Documentation]
+  - Updated copyright year.
+
 v0.6.3    2026-12-24 20:15:29+00:00 Europe/London
   [Enhancements]
   - Added or updated the robot rules for the following:

@@ -9,7 +9,7 @@ use PDL::Core ();
 use PDL::Lite ();
 use PDL::Ufunc ();
 
-our $VERSION   = '0.016';
+our $VERSION   = '0.017';
 our @EXPORT_OK = qw(
     accuracy
     precision_recall_f1
@@ -188,6 +188,62 @@ tutorial.
 Operates on real numeric PDL ndarrays (C<float>, C<double>, and integer class
 labels such as C<long>). Complex ndarrays are not supported because standard
 classification and regression loss/score metrics are defined over real values.
+
+=head1 FUNCTIONS
+
+=head2 accuracy
+
+=for ref
+
+C<accuracy> in L<PDL::ML::Metrics> (Classification, regression, and similarity metrics for PDL).
+
+=head2 confusion_matrix
+
+=for ref
+
+C<confusion_matrix> in L<PDL::ML::Metrics> (Classification, regression, and similarity metrics for PDL).
+
+=head2 precision_recall_f1
+
+=for ref
+
+C<precision_recall_f1> in L<PDL::ML::Metrics> (Classification, regression, and similarity metrics for PDL).
+
+=head2 mse
+
+=for ref
+
+C<mse> in L<PDL::ML::Metrics> (Classification, regression, and similarity metrics for PDL).
+
+=head2 rmse
+
+=for ref
+
+C<rmse> in L<PDL::ML::Metrics> (Classification, regression, and similarity metrics for PDL).
+
+=head2 mae
+
+=for ref
+
+C<mae> in L<PDL::ML::Metrics> (Classification, regression, and similarity metrics for PDL).
+
+=head2 r2_score
+
+=for ref
+
+C<r2_score> in L<PDL::ML::Metrics> (Classification, regression, and similarity metrics for PDL).
+
+=head2 cosine_similarity
+
+=for ref
+
+C<cosine_similarity> in L<PDL::ML::Metrics> (Classification, regression, and similarity metrics for PDL).
+
+=head2 roc_auc
+
+=for ref
+
+C<roc_auc> in L<PDL::ML::Metrics> (Classification, regression, and similarity metrics for PDL).
 
 =head1 AUTHOR
 

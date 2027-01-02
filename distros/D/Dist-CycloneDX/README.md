@@ -21,12 +21,12 @@ This module generates a [SBOM::CycloneDX::Component](https://metacpan.org/pod/SB
 
 # RECENT CHANGES
 
-Changes for version v0.4.5 (2026-12-30)
+Changes for version v0.4.6 (2027-01-01)
 
-- Bug Fixes
-    - Bumped the minimum version of URI::PackageURL and URI::Template.
-- Security
-    - Added recommended minimum versions of some prerequisites.
+- Documentation
+    - Updated copyright year.
+- Tests
+    - Fixed tests for dual-life modules that were upgraded.
 
 See the `Changes` file for more details.
 
@@ -125,7 +125,7 @@ Leon Timmermans <fawaka@gmail.com>
 
 # COPYRIGHT AND LICENSE
 
-This software is Copyright (c) 2026 by Robert Rothenberg.
+This software is Copyright (c) 2026-2027 by Robert Rothenberg.
 
 This is free software, licensed under:
 

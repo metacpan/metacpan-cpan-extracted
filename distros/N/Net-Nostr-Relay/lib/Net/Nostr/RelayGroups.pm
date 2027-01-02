@@ -39,11 +39,34 @@ sub _state {
     };
 }
 
+# Only explicit policy failures are safe to send to a publisher. Store
+# exceptions can have identical text prefixes and must stay local.
+{
+    package Net::Nostr::RelayGroups::_Rejection;
+    use overload '""' => sub { ${$_[0]} }, fallback => 1;
+}
+
+sub _reject {
+    my ($reason) = @_;
+    croak bless \$reason, 'Net::Nostr::RelayGroups::_Rejection';
+}
+
+sub _validate_input {
+    my ($check) = @_;
+    my $result = eval { $check->() };
+    if ($@) {
+        my $reason = "$@";
+        $reason =~ s/ at .*//s;
+        _reject "invalid: $reason";
+    }
+    return $result;
+}
+
 sub _group_id {
     my ($event,$name) = @_;
     my @tags = grep { $_->[0] eq $name } @{$event->tags};
     return unless @tags;
-    croak "invalid: group $name tag must occur once with a non-empty id"
+    _reject "invalid: group $name tag must occur once with a non-empty id"
         unless @tags == 1 && @{$tags[0]} == 2 && length($tags[0][1]);
     return $tags[0][1];
 }
@@ -76,30 +99,52 @@ sub _membership_event {
     return $generated;
 }
 
+sub _check_previous {
+    my ($event, $store) = @_;
+    my %needed;
+    for my $tag (@{$event->tags}) {
+        next unless $tag->[0] eq 'previous';
+        for my $prefix (@$tag[1 .. $#$tag]) {
+            _reject 'invalid: previous reference must be eight lowercase hex characters'
+                unless $prefix =~ /\A[0-9a-f]{8}\z/;
+            $needed{$prefix} = 1;
+        }
+    }
+    return unless %needed;
+
+    my $filter = Net::Nostr::Filter->new;
+    my $next;
+    if ($store->can('query_cursor')) {
+        $next = $store->query_cursor($filter);
+    } else {
+        my $rows = $store->query([$filter]);
+        my $i = 0;
+        $next = sub { $rows->[$i++] };
+    }
+    while (%needed) {
+        my $previous = $next->();
+        _reject 'invalid: previous reference is absent from this relay timeline'
+            unless defined $previous;
+        next if $previous->pubkey eq $event->pubkey;
+        delete $needed{substr($previous->id, 0, 8)};
+    }
+}
+
 sub prepare {
     my ($self,$event,$store) = @_;
     croak 'event must be a Net::Nostr::Event'
         unless blessed($event) && $event->isa('Net::Nostr::Event');
-    $event->validate;
+    _validate_input(sub { $event->validate });
     my $kind = $event->kind;
-    croak 'restricted: group metadata is generated through moderation'
+    _reject 'restricted: group metadata is generated through moderation'
         if $kind >= 39000 && $kind <= 39005;
     my $id = _group_id($event,'h');
     my $moderation = $kind >= 9000 && $kind <= 9022;
-    croak 'invalid: group action requires an h tag' if $moderation && !defined($id);
+    _reject 'invalid: group action requires an h tag' if $moderation && !defined($id);
     return {events=>[],delete_ids=>[]} unless defined $id;
-    croak 'invalid: late group publication' if $event->created_at < time - 3600;
-    croak 'invalid: future group publication' if $event->created_at > time + 600;
-    for my $tag (@{$event->tags}) {
-        next unless $tag->[0] eq 'previous';
-        for my $prefix (@$tag[1 .. $#$tag]) {
-            croak 'invalid: previous reference must be eight lowercase hex characters'
-                unless $prefix =~ /\A[0-9a-f]{8}\z/;
-            my $history = $store->query([Net::Nostr::Filter->new]);
-            croak 'invalid: previous reference is absent from this relay timeline'
-                unless grep { substr($_->id,0,8) eq $prefix && $_->pubkey ne $event->pubkey } @$history;
-        }
-    }
+    _reject 'invalid: late group publication' if $event->created_at < time - 3600;
+    _reject 'invalid: future group publication' if $event->created_at > time + 600;
+    _check_previous($event, $store);
     my (%states,%touch,%rosters,%pins,@extra,@delete);
     my $load = sub {
         my ($group_id) = @_;
@@ -109,51 +154,53 @@ sub prepare {
     my $state = $load->($id);
     my $author = $event->pubkey;
     if ($kind == 9007) {
-        croak 'duplicate: group already exists' if $state;
+        _reject 'duplicate: group already exists' if $state;
         $state = $states{$id} = {meta=>{group_id=>$id,restricted=>1},
             admins=>{$author=>['admin']},members=>{$author=>1}};
         $touch{$id} = $rosters{$id} = 1;
         $pins{$id} = [];
         push @extra, $self->_membership_event($store,$event,$id,$author,0,['admin']);
     } else {
-        croak 'restricted: group does not exist' unless $state;
-        croak 'restricted: group admin required'
+        _reject 'restricted: group does not exist' unless $state;
+        _reject 'restricted: group admin required'
             if $kind >= 9000 && $kind <= 9020 && !$state->{admins}{$author};
         if ($kind == 9002) {
             my @tags = map { [@$_] } grep { $_->[0] ne 'h' && $_->[0] ne 'previous' } @{$event->tags};
             my %allowed = map { $_=>1 } qw(name picture about banner parent child private public
                 restricted unrestricted hidden visible closed open supported_kinds);
-            croak 'restricted: unsupported group metadata field' if grep { !$allowed{$_->[0]} } @tags;
+            _reject 'restricted: unsupported group metadata field' if grep { !$allowed{$_->[0]} } @tags;
             my %flags;
             for my $tag (@tags) {
                 next unless $tag->[0] =~ /\A(?:private|public|restricted|unrestricted|hidden|visible|closed|open)\z/;
-                croak 'invalid: metadata flag must occur once without a value'
+                _reject 'invalid: metadata flag must occur once without a value'
                     unless @$tag == 1 && !$flags{$tag->[0]}++;
             }
             for my $pair ([qw(private public)], [qw(closed open)], [qw(hidden visible)], [qw(restricted unrestricted)]) {
-                croak 'invalid: conflicting metadata flags' if $flags{$pair->[0]} && $flags{$pair->[1]};
+                _reject 'invalid: conflicting metadata flags' if $flags{$pair->[0]} && $flags{$pair->[1]};
             }
-            my $edited = Net::Nostr::Group->metadata_from_event(Net::Nostr::Event->new(
-                pubkey=>$self->pubkey,kind=>39000,content=>'',tags=>[['d',$id],@tags]));
+            my $edited = _validate_input(sub {
+                Net::Nostr::Group->metadata_from_event(Net::Nostr::Event->new(
+                    pubkey=>$self->pubkey,kind=>39000,content=>'',tags=>[['d',$id],@tags]));
+            });
             my @old_children = @{$state->{meta}{children} || []};
             my @new_children = @{$edited->{children} || []};
             my %children = map { $_ => 1 } @old_children;
-            croak 'invalid: child list must contain every current child exactly once'
+            _reject 'invalid: child list must contain every current child exactly once'
                 unless @old_children == @new_children && !grep { !$children{$_} } @new_children;
             my $parent = $edited->{parent};
             if (defined $parent) {
-                my $parent_state = $load->($parent) or croak 'invalid: parent does not exist';
-                croak 'restricted: author must also be an admin of the parent' unless $parent_state->{admins}{$author};
+                my $parent_state = $load->($parent) or _reject 'invalid: parent does not exist';
+                _reject 'restricted: author must also be an admin of the parent' unless $parent_state->{admins}{$author};
                 my ($cursor,%seen) = ($parent);
                 while (defined $cursor) {
-                    croak 'invalid: parent would create a cycle' if $cursor eq $id || $seen{$cursor}++;
-                    my $ancestor = $load->($cursor) or croak 'invalid: parent tree is incomplete';
+                    _reject 'invalid: parent would create a cycle' if $cursor eq $id || $seen{$cursor}++;
+                    my $ancestor = $load->($cursor) or _reject 'invalid: parent tree is incomplete';
                     $cursor = $ancestor->{meta}{parent};
                 }
             }
             my $old_parent = $state->{meta}{parent};
             if (defined($old_parent) && (!defined($parent) || $old_parent ne $parent)) {
-                my $previous = $load->($old_parent) or croak 'invalid: previous parent is missing';
+                my $previous = $load->($old_parent) or _reject 'invalid: previous parent is missing';
                 $previous->{meta}{children} = [grep { $_ ne $id } @{$previous->{meta}{children} || []}];
                 $touch{$old_parent} = 1;
             }
@@ -167,19 +214,19 @@ sub prepare {
             for my $tag (@tags) { delete $state->{meta}{$opposite{$tag->[0]}} if $opposite{$tag->[0]} }
             $touch{$id} = 1;
         } elsif ($kind == 9010) {
-            my $list = Net::Nostr::Group->pins_from_event($event)->{pins};
-            croak 'restricted: pin count exceeds max_pins'
+            my $list = _validate_input(sub { Net::Nostr::Group->pins_from_event($event)->{pins} });
+            _reject 'restricted: pin count exceeds max_pins'
                 if defined($self->_max_pins) && @$list > $self->_max_pins;
             $pins{$id} = $list;
         } elsif ($kind == 9008) {
             my $parent = $state->{meta}{parent};
             if (defined $parent) {
-                my $parent_state = $load->($parent) or croak 'invalid: parent is missing';
+                my $parent_state = $load->($parent) or _reject 'invalid: parent is missing';
                 $parent_state->{meta}{children} = [grep { $_ ne $id } @{$parent_state->{meta}{children} || []}];
                 $touch{$parent} = 1;
             }
             for my $child (@{$state->{meta}{children} || []}) {
-                my $child_state = $load->($child) or croak 'invalid: child is missing';
+                my $child_state = $load->($child) or _reject 'invalid: child is missing';
                 delete $child_state->{meta}{parent};
                 $touch{$child} = 1;
             }
@@ -191,22 +238,22 @@ sub prepare {
             my ($target,@roles);
             if ($kind == 9000 || $kind == 9001) {
                 my @p = grep { $_->[0] eq 'p' } @{$event->tags};
-                croak 'invalid: membership action needs one p tag'
+                _reject 'invalid: membership action needs one p tag'
                     unless @p == 1 && @{$p[0]} >= 2 && $p[0][1] =~ /\A[0-9a-f]{64}\z/;
                 ($target,@roles) = @{$p[0]}[1 .. $#{$p[0]}];
-                croak 'invalid: remove-user p tag must contain only its pubkey' if $kind == 9001 && @roles;
-                croak 'invalid: membership roles must be non-empty' if grep { !length($_) } @roles;
+                _reject 'invalid: remove-user p tag must contain only its pubkey' if $kind == 9001 && @roles;
+                _reject 'invalid: membership roles must be non-empty' if grep { !length($_) } @roles;
             } else {
                 $target = $author;
             }
             if ($kind == 9021) {
-                croak 'duplicate: already a group member' if $state->{members}{$target};
+                _reject 'duplicate: already a group member' if $state->{members}{$target};
                 my @codes = grep { $_->[0] eq 'code' } @{$event->tags};
-                croak 'invalid: join request permits one non-empty code'
+                _reject 'invalid: join request permits one non-empty code'
                     if @codes > 1 || (@codes && (@{$codes[0]} != 2 || !length($codes[0][1])));
                 if ($state->{meta}{closed}) {
                     my $invites = $store->query([Net::Nostr::Filter->new(kinds=>[9009], '#h'=>[$id])]);
-                    croak 'restricted: closed group requires a valid invite'
+                    _reject 'restricted: closed group requires a valid invite'
                         unless @codes == 1 && grep {
                             my $inv = $_;
                             grep { $_->[0] eq 'code' && $_->[1] eq $codes[0][1] } @{$inv->tags}
@@ -226,21 +273,21 @@ sub prepare {
             $rosters{$id} = 1;
         } elsif ($kind == 9009) {
             my @code = grep { $_->[0] eq 'code' } @{$event->tags};
-            croak 'invalid: invite requires one non-empty code' unless @code == 1 && @{$code[0]} == 2 && length($code[0][1]);
+            _reject 'invalid: invite requires one non-empty code' unless @code == 1 && @{$code[0]} == 2 && length($code[0][1]);
         } elsif ($kind == 9005) {
             my @refs = grep { $_->[0] eq 'e' } @{$event->tags};
-            croak 'invalid: delete-event requires one event reference'
+            _reject 'invalid: delete-event requires one event reference'
                 unless @refs == 1 && @{$refs[0]} == 2 && $refs[0][1] =~ /\A[0-9a-f]{64}\z/;
             my $target = $store->get_by_id($refs[0][1]);
-            croak 'restricted: deletion target must belong to this group'
+            _reject 'restricted: deletion target must belong to this group'
                 unless $target && (_group_id($target,'h') // '') eq $id;
             push @delete, $target->id;
         } elsif ($moderation) {
-            croak 'restricted: unsupported moderation action';
+            _reject 'restricted: unsupported moderation action';
         } else {
-            croak 'restricted: group member required' if $state->{meta}{restricted} && !$state->{members}{$author};
+            _reject 'restricted: group member required' if $state->{meta}{restricted} && !$state->{members}{$author};
             if (exists $state->{meta}{supported_kinds}) {
-                croak 'restricted: unsupported group event kind'
+                _reject 'restricted: unsupported group event kind'
                     unless grep { $_ == $kind } @{$state->{meta}{supported_kinds}};
             }
         }
@@ -361,10 +408,22 @@ Returns the relay signing public key as lowercase hex.
 Accepts an event and a L<Net::Nostr::RelayStore>-compatible backend. Verifies
 the event ID and signature, then validates group structure, permissions,
 and state transitions. Returns a plan with C<events> (signed metadata and
-membership events) and C<delete_ids>. It does not mutate storage. Violations
-croak with a Nostr error prefix. The Relay applies the complete plan only
-after validation succeeds. This is a semantic policy operation; the input
+membership events) and C<delete_ids>. It does not mutate storage. The input
 must already be a structurally valid L<Net::Nostr::Event>.
+
+All C<previous> tags are checked together. Each prefix must be eight
+lowercase hexadecimal characters and match an event from a different
+author. The policy reads the timeline once, using C<query_cursor> when
+available and stopping when all references are resolved. Otherwise it
+uses one unlimited C<query>. A cursor error propagates as a storage
+failure.
+
+Policy violations throw exceptions that stringify with a Nostr error
+prefix. The relay distinguishes these from backend exceptions, whose
+diagnostics stay local. On transaction-aware stores the relay prepares
+and applies the plan in the same transaction as the publication. If a
+planned deletion misses, the relay verifies that the target is already
+absent, for example due to eviction. A remaining target aborts the write.
 
 =head2 can_read
 
@@ -372,7 +431,8 @@ Accepts an event, a hashref of authenticated public keys, and the backend.
 Returns whether those identities may read the event under current group
 state. Public groups do not require authentication. Unknown groups and
 foreign group metadata are hidden. This checks authorization of an already
-parsed event; it does not authenticate the supplied identity map.
+parsed event. It does not authenticate the supplied identity map. Malformed
+group tags throw a policy exception. Storage errors propagate to the caller.
 
 =head1 SEE ALSO
 

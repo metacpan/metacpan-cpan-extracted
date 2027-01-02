@@ -1,4 +1,5 @@
 Changes
+eg/tk-markdowntk-sample.pl
 lib/Tk/MarkdownTk.pm
 Makefile.PL
 MANIFEST			This list of files
@@ -7,4 +8,5 @@ t/00-load.t
 t/manifest.t
 t/pod-coverage.t
 t/pod.t
-META.yml                                 Module meta-data (added by MakeMaker)
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

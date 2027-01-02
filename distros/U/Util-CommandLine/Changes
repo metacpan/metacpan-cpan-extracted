@@ -1,5 +1,8 @@
 Revision history for Util::CommandLine
 
+1.11      2027-01-01 07:23:28-08:00 America/Los_Angeles
+        - Keep option modifiers out of the keys returned by options()
+
 1.10      2026-06-23 18:59:50-07:00 America/Los_Angeles
         - Change author email address (sadly)
 

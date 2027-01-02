@@ -1,0 +1,91 @@
+#!/usr/bin/env perl
+use 5.016;
+use strict;
+use warnings;
+use Getopt::Long qw(GetOptions);
+use Mojo::Server::Daemon;
+use Pod::Usage qw(pod2usage);
+use PDL::ML::Serve::OpenAI;
+
+my %o = (class => 'PDL::ML::Engine::TensorRT::EdgeLLM::Scheduler', listen => 'http://127.0.0.1:8080', model => 'default');
+my (%engine, %sampling);
+GetOptions(
+    'engine-class=s' => \$o{class}, 'engine=s' => \%engine, 'listen=s' => \$o{listen}, 'model=s' => \$o{model},
+    'api-key-file=s' => \$o{key_file}, 'context=i' => \$o{context}, 'thinking' => \$o{thinking},
+    'sampling=s' => \%sampling, 'help' => \$o{help},
+) or pod2usage(2);
+pod2usage(-verbose => 1, -exitval => 0) if $o{help};
+pod2usage('--engine is required') if !%engine;
+die "Invalid class name '$o{class}'\n" if $o{class} !~ /\A\w+(?:::\w+)*\z/;
+
+my $key;
+if (defined $o{key_file}) {
+    open my $fh, '<', $o{key_file} or die "Cannot open $o{key_file}: $!\n";
+    chomp($key = <$fh> // '');
+    die "$o{key_file} is empty\n" if !length $key;
+}
+
+(my $file = "$o{class}.pm") =~ s{::}{/}g;
+require $file;
+my $app = PDL::ML::Serve::OpenAI->new(
+    engine => $o{class}->new(%engine), model_name => $o{model}, api_key => $key,
+    context => $o{context} // 0, thinking => $o{thinking} ? 1 : 0,
+);
+$app->mode('production');
+$app->log->level('info');
+$app->sampling({ %{ $app->sampling }, %sampling });
+Mojo::Server::Daemon->new(app => $app, listen => [ $o{listen} ])->run;
+
+__END__
+
+=head1 NAME
+
+pdl-ml-openai-server - Serve a language model with the OpenAI chat API
+
+=head1 SYNOPSIS
+
+    pdl-ml-openai-server --engine engine_dir=/srv/engines/qwen --engine checkpoint_dir=/srv/models/qwen \
+        --listen http://127.0.0.1:8080 --model coder --context 131072
+
+=head1 OPTIONS
+
+=over 4
+
+=item B<--engine> I<name>=I<value>
+
+An option for the engine's C<new> method. Can be repeated.
+
+=item B<--engine-class> I<class>
+
+The engine, by default L<PDL::ML::Engine::TensorRT::EdgeLLM::Scheduler>.
+
+=item B<--listen> I<url>
+
+Where to listen, by default C<http://127.0.0.1:8080>, which only this computer can
+reach. Use B<--api-key-file> if others can.
+
+=item B<--model> I<name>
+
+The model's name in answers.
+
+=item B<--api-key-file> I<file>
+
+A file whose first line is the key that clients must send.
+
+=item B<--context> I<tokens>
+
+How many tokens the engine can hold.
+
+=item B<--thinking>
+
+Let the model think first, unless a request says otherwise.
+
+=item B<--sampling> I<name>=I<value>
+
+The C<temperature>, C<top_p>, or C<top_k> for requests that do not say.
+
+=back
+
+See L<PDL::ML::Serve::OpenAI>.
+
+=cut

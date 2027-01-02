@@ -76,18 +76,20 @@ sub send_data {
 
 sub process_outgoing {
     my $c = shift;
-    return unless ($c->{istate} == CHAN_INPUT_OPEN ||
-                   $c->{istate} == CHAN_INPUT_WAIT_DRAIN) &&
-                  $c->{input}->length > 0;
-    my $len = $c->{input}->length;
-    $len = $c->{remote_window} if $len > $c->{remote_window};
-    $len = $c->{remote_maxpacket} if $len > $c->{remote_maxpacket};
-    my $data = $c->{input}->bytes(0, $len, '');
-    my $packet = $c->{ssh}->packet_start(SSH2_MSG_CHANNEL_DATA);
-    $packet->put_int32($c->{remote_id});
-    $packet->put_str($data);
-    $packet->send;
-    $c->{remote_window} -= $len;
+    return unless $c->{istate} == CHAN_INPUT_OPEN ||
+                  $c->{istate} == CHAN_INPUT_WAIT_DRAIN;
+    # The server has nothing to say until the window is used up
+    while ($c->{input}->length > 0 && $c->{remote_window} > 0) {
+        my $len = $c->{input}->length;
+        $len = $c->{remote_window} if $len > $c->{remote_window};
+        $len = $c->{remote_maxpacket} if $len > $c->{remote_maxpacket};
+        my $data = $c->{input}->bytes(0, $len, '');
+        my $packet = $c->{ssh}->packet_start(SSH2_MSG_CHANNEL_DATA);
+        $packet->put_int32($c->{remote_id});
+        $packet->put_str($data);
+        $packet->send;
+        $c->{remote_window} -= $len;
+    }
 }
 
 sub check_window {
@@ -143,17 +145,27 @@ sub process_buffers {
             else {
                 #warn "No handler for '$buf' buffer set up";
             }
-            $c->{local_consumed} += $c->{$buf}->length
-                if $buf eq "output";
+            $c->{local_consumed} += $c->{$buf}->length;
             $c->{$buf}->empty;
         }
     }
 
     if ($c->{rfd} && grep { $c->{rfd} == $_ } @$rready) {
         my $buf;
-        sysread $c->{rfd}, $buf, 8192;
-        ($buf) = $buf =~ /(.*)/s;
-        $c->send_data($buf);
+        my $len = sysread $c->{rfd}, $buf, 8192;
+        if ($len) {
+            ($buf) = $buf =~ /(.*)/s;
+            $c->send_data($buf);
+        }
+        elsif (defined $len || !($!{EAGAIN} || $!{EINTR})) {
+            # It's always ready at the end of the file, so stop watching it
+            delete $c->{rfd};
+            if ($c->{only_rfd}) {
+                $c->{istate} = CHAN_INPUT_WAIT_DRAIN;
+                $c->send_eof;
+                $c->{istate} = CHAN_INPUT_CLOSED;
+            }
+        }
     }
 }
 
@@ -190,7 +202,9 @@ sub drain_outgoing {
     });
     while ($c->{input}->length) {
         $c->process_outgoing;
-        $c->{ssh}->client_loop if $c->{input}->length;
+        last unless $c->{input}->length;
+        $c->{ssh}->client_loop;
+        croak "Connection closed by remote host." if $c->{ssh}{_remote_closed};
     }
     $c->drop_handler(SSH2_MSG_CHANNEL_WINDOW_ADJUST);
     $c->{ssh}->restore_client_loop;
@@ -299,6 +313,11 @@ __END__
 =head1 NAME
 
 Net::SSH::Perl::Channel - SSH2 channel object
+
+=head1 DEPRECATED
+
+B<This module is part of Net::SSH::Perl, which is deprecated.> Use
+L<Net::OpenSSH> instead.
 
 =head1 SYNOPSIS
 

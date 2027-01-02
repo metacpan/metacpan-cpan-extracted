@@ -4,7 +4,7 @@ use 5.010;
 use strict;
 use warnings;
 
-our $VERSION = '0.009';
+our $VERSION = '0.010';
 
 sub info {
     return ('ml', 'PDL::ML unified machine learning inference interface');
@@ -152,6 +152,20 @@ of the best checkpoint into a temporary L<PDL::ML::Registry>, then runs a
 prediction and notes the handoff to L<PDL::ML::Serve>.
 
 =back
+
+=head1 FUNCTIONS
+
+=head2 info
+
+=for ref
+
+C<info> in L<PDL::Demos::ML> (Interactive PDL::Demos showcase for PDL::ML).
+
+=head2 demo
+
+=for ref
+
+C<demo> in L<PDL::Demos::ML> (Interactive PDL::Demos showcase for PDL::ML).
 
 =head1 SEE ALSO
 

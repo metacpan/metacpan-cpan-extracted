@@ -10,17 +10,19 @@ use Carp qw( croak );
     BindAddress             => [ \&_set_str, 'bind_address' ],
     Host                    => [ \&_host ],
     BatchMode               => [ \&_batch_mode ],
+    CertificateFile         => [ \&_certificate_file ],
     ChallengeResponseAuthentication => [ \&_set_yesno, 'auth_ch_res' ],
     CheckHostIP             => [ \&_set_yesno, 'check_host_ip' ],
     Cipher                  => [ \&_cipher ],
     Ciphers                 => [ \&_set_str, 'ciphers', KEX_DEFAULT_ENCRYPT, KEX_ALL_ENCRYPT ],
     Compression             => [ \&_set_yesno, 'compression' ],
     CompressionLevel        => [ \&_set_str, 'compression_level' ],
+    ConnectTimeout          => [ \&_set_time, 'connect_timeout' ],
     DSAAuthentication       => [ \&_set_yesno, 'auth_dsa' ],
     FingerprintHash         => [ \&_set_str, 'fingerprint_hash' ],
     GlobalKnownHostsFile    => [ \&_set_str, 'global_known_hosts' ],
     HashKnownHosts          => [ \&_set_yesno, 'hash_known_hosts' ],
-    HostKeyAlgorithms       => [ \&_set_str, 'host_key_algorithms', KEX_DEFAULT_PK_ALG, KEX_ALL_PK_ALG ],
+    HostKeyAlgorithms       => [ \&_set_host_keys, 'host_key_algorithms', KEX_DEFAULT_PK_ALG, KEX_ALL_PK_ALG ],
     HostName                => [ \&_set_str, 'hostname' ],
     IdentityFile            => [ \&_identity_file ],
     IdentitiesOnly          => [ \&_set_yesno, 'identities_only' ],
@@ -32,15 +34,21 @@ use Carp qw( croak );
     PasswordPromptLogin     => [ \&_set_yesno, 'password_prompt_login' ],
     Port                    => [ \&_set_str, 'port' ],
     Protocol                => [ \&_protocol ],
+    ProxyCommand            => [ \&_proxy_command ],
     RhostsAuthentication    => [ \&_set_yesno, 'auth_rhosts' ],
     RhostsRSAAuthentication => [ \&_set_yesno, 'auth_rhosts_rsa' ],
     RSAAuthentication       => [ \&_set_yesno, 'auth_rsa' ],
+    ServerAliveCountMax     => [ \&_set_str, 'server_alive_count_max' ],
+    ServerAliveInterval     => [ \&_set_time, 'server_alive_interval' ],
     StrictHostKeyChecking   => [ \&_set_str, 'strict_host_key_checking' ],
     UpdateHostKeys          => [ \&_set_str, 'update_host_keys' ],
     UsePrivilegedPort       => [ \&_set_yesno, 'privileged' ],
     User                    => [ \&_set_str, 'user' ],
     UserKnownHostsFile      => [ \&_set_str, 'user_known_hosts' ],
 );
+
+# Either "Port 22" or "Port=22"
+my $DIRECTIVE_LINE = qr/^\s*([^\s=]+)(?:\s*=\s*|\s+)(.+)$/;
 
 sub new {
     my $class = shift;
@@ -66,11 +74,12 @@ sub read_config {
     open my $fh, '<', $conf_file or return;
     while (<$fh>) {
         next if !/\S/ || /^#/;
-        my($key, $args) = $_ =~ /^\s*(\S+)\s+(.+)$/;
-        next unless $key && $args;
+        my($key, $args) = $_ =~ $DIRECTIVE_LINE;
+        next unless $key && defined $args && length $args;
         next unless $cfg->{_state}{host_matched} || $key eq "Host";
 
         my $code = $DIRECTIVES{$key}[0] or next;
+        $cfg->{_state}{where} = "$conf_file line $.: ";
         $code->($cfg, $key, $args);
     }
     close $fh or warn qq{Could not close "$conf_file": $!\n};
@@ -78,8 +87,8 @@ sub read_config {
 
 sub merge_directive {
     my($cfg, $line) = @_;
-    my($key, $args) = $line =~ /^\s*(\S+)\s+(.+)$/;
-    return unless $key && $args;
+    my($key, $args) = $line =~ $DIRECTIVE_LINE;
+    return unless $key && defined $args && length $args;
 
     my $code = $DIRECTIVES{$key}[0] or return;
     $code->($cfg, $key, $args);
@@ -107,9 +116,23 @@ sub _identity_file {
     my($cfg, $key, $id_file) = @_;
     $cfg->{identity_files} = []
         unless ref $cfg->{o}{identity_files} eq "ARRAY";
-    $id_file =~ s!~!$ENV{HOME}!;
+    $id_file =~ s!\A~!$ENV{HOME}!;
     push @{ $cfg->{o}{identity_files} }, $id_file;
 }
+
+sub _certificate_file {
+    my($cfg, $key, $file) = @_;
+    $file =~ s!\A~!$ENV{HOME}!;
+    push @{ $cfg->{o}{certificate_files} }, $file;
+}
+
+# Not _set_str, since a command can start with a + or -
+sub _proxy_command {
+    my($cfg, $key, $command) = @_;
+    return if exists $cfg->{o}{proxy_command};
+    $command =~ s/\s+\z//s;
+    $cfg->{o}{proxy_command} = $command;
+    }
 
 sub _protocol {
     my($cfg, $key, $p_list) = @_;
@@ -124,30 +147,66 @@ sub _protocol {
     }
 }
 
+# Find what matches a list of names, which can have wildcards. These are
+# in the same order as the names, with only one of each.
+sub _matching {
+    my($names, @list) = @_;
+    $names =~ s/\s+\z//;
+    my %seen;
+    return grep { !$seen{$_}++ } map {
+        ( my $pattern = quotemeta ) =~ s/\\([*?])/$1 eq '*' ? '.*' : '.'/ge;
+        grep { /^$pattern\z/ } @list;
+        } split /,/, $names;
+    }
+
 sub _set_str {
     my($cfg, $key, $value) = @_;
     return if exists $cfg->{o}{ $DIRECTIVES{$key}[1] };
     if ($value =~ s/^-//) {
-        my @list;
-        $value =~ s/\*/\.\*/g;
         my $defaults = $DIRECTIVES{$key}[2] or return;
-        foreach (split(',', $defaults)) {
-            next if /^$value$/;
-            push @list, $_;
-        }
-        $value = join(',',@list);
+        my @defaults = split /,/, $defaults;
+        my %remove = map { $_ => 1 } _matching($value, @defaults);
+        $value = join ',', grep { !$remove{$_} } @defaults;
     }
     elsif ($value =~ s/^\+//) {
-        my @list;
-        $value =~ s/\*/\.\*/g;
         my $all = $DIRECTIVES{$key}[3] or return;
-        foreach (split(',', $all)) {
-            push @list, $_ if /^$value$/;
-        }
-        $value = join(',', $DIRECTIVES{$key}[2], @list);
+        my @defaults = split /,/, $DIRECTIVES{$key}[2];
+        my %default = map { $_ => 1 } @defaults;
+        $value = join ',', @defaults,
+            grep { !$default{$_} } _matching($value, split /,/, $all);
     }
     $cfg->{o}{ $DIRECTIVES{$key}[1] } = $value;
 }
+
+# These are all of the types that ssh knows. We don't support some of them,
+# but they can be in the config files that we share with ssh.
+{
+    my @known = (
+        map( { my $suffix = /^(?:sk|webauthn)-/ ? '@openssh.com' : '';
+            ( "$_$suffix", "$_-cert-v01\@openssh.com" ) } qw(
+            ssh-ed25519 rsa-sha2-512 rsa-sha2-256
+            ecdsa-sha2-nistp521 ecdsa-sha2-nistp384 ecdsa-sha2-nistp256
+            ssh-rsa ssh-dss
+            sk-ssh-ed25519 sk-ecdsa-sha2-nistp256 sk-ecdsa-sha2-nistp384
+            webauthn-sk-ecdsa-sha2-nistp256 webauthn-sk-ecdsa-sha2-nistp384
+            ) ),
+        map( { ( $_, "$_-cert" ) } qw( ssh-mldsa44-ed25519 ssh-mldsa87-p384 ) ),
+        );
+
+    sub _set_host_keys {
+        my($cfg, $key, $value) = @_;
+        $value =~ s/\s+\z//;
+        my($sign, $types) = $value =~ /^([-+^]?)(.*)/;
+        my @types;
+        for my $type ( $sign eq '-' ? () : split /,/, $types ) {
+            my @matches = _matching($type, @known)
+                or croak $cfg->{_state}{where} || '', "Bad key types '$value'";
+            push @types, @matches;
+            }
+        $value = join ',', @types unless $sign;
+        _set_str($cfg, $key, $value);
+        }
+    }
 
 {
     my %cipher_map = (
@@ -180,6 +239,23 @@ sub _set_yesno {
     }
 }
 
+# Seconds, or a time such as 1m30s
+{
+    my %seconds = ( '' => 1, s => 1, m => 60, h => 3600, d => 86_400, w => 604_800 );
+
+    sub _set_time {
+        my($cfg, $key, $value) = @_;
+        return if exists $cfg->{o}{ $DIRECTIVES{$key}[1] };
+        unless ($value =~ /^(?:none|(?:\d+[smhdw]?)+)\s*$/i) {
+            warn "Configuration setting for '$key' must be a time, such as 30 or 1m30s\n";
+            return;
+            }
+        my $total = 0;
+        $total += $1 * $seconds{lc $2} while $value =~ /(\d+)([smhdw]?)/gi;
+        $cfg->{o}{ $DIRECTIVES{$key}[1] } = $total;
+        }
+    }
+
 sub AUTOLOAD {
     my $cfg = shift;
     (my $variable = $AUTOLOAD) =~ s/.*:://;
@@ -197,6 +273,11 @@ __END__
 =head1 NAME
 
 Net::SSH::Perl::Config - Load and manage SSH configuration
+
+=head1 DEPRECATED
+
+B<This module is part of Net::SSH::Perl, which is deprecated.> Use
+L<Net::OpenSSH> instead.
 
 =head1 SYNOPSIS
 

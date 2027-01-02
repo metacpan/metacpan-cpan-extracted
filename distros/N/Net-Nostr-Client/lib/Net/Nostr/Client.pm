@@ -2,7 +2,7 @@ package Net::Nostr::Client;
 
 use strictures 2;
 
-our $VERSION = '1.002000';
+our $VERSION = '1.003000';
 
 use Net::Nostr::_ConstructorArgs ();
 

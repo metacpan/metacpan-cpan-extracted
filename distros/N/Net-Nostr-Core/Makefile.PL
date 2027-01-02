@@ -8,7 +8,7 @@ my %runtime_requires = (
     'JSON'                     => 0,
     'Class::Tiny'              => 0,
     'CryptX'                   => 0,
-    'Crypt::PK::ECC::Schnorr'  => 0,
+    'Crypt::PK::ECC::Schnorr'  => '0.03',
     'Crypt::ScryptKDF'         => 0,
     'Bitcoin::Crypto'          => 0,
     'Bitcoin::BIP39'           => 0,
@@ -30,7 +30,7 @@ WriteMakefile(
     ABSTRACT         => 'Core tooling for the Nostr protocol',
     VERSION_FROM     => 'lib/Net/Nostr/Core.pm',
     LICENSE          => 'gpl_3',
-    MIN_PERL_VERSION => '5.016',
+    MIN_PERL_VERSION => '5.036',
     PREREQ_PM        => \%runtime_requires,
     TEST_REQUIRES    => \%test_requires,
     test => {
@@ -41,7 +41,7 @@ WriteMakefile(
         prereqs => {
             runtime => {
                 requires => {
-                    perl => '5.016',
+                    perl => '5.036',
                     %runtime_requires,
                 },
                 recommends => {

@@ -29,6 +29,11 @@ __END__
 Net::SSH::Perl::Kex::DHGEXSHA256 - Diffie-Hellman Group Exchange
 using SHA256 hashing.
 
+=head1 DEPRECATED
+
+B<This module is part of Net::SSH::Perl, which is deprecated.> Use
+L<Net::OpenSSH> instead.
+
 =head1 SYNOPSIS
 
     use Net::SSH::Perl::Kex;

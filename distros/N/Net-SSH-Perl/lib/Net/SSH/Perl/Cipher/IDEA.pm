@@ -40,6 +40,11 @@ __END__
 
 Net::SSH::Perl::Cipher::IDEA - Wrapper for SSH IDEA support
 
+=head1 DEPRECATED
+
+B<This module is part of Net::SSH::Perl, which is deprecated.> Use
+L<Net::OpenSSH> instead.
+
 =head1 SYNOPSIS
 
     use Net::SSH::Perl::Cipher;

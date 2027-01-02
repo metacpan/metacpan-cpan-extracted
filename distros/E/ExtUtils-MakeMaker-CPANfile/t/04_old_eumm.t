@@ -4,16 +4,37 @@ use Test::More;
 use File::Path;
 use FindBin;
 use Cwd ();
+use ExtUtils::MakeMaker;
+use version;
 
-# With an EUMM that doesn't know TEST_REQUIRES (< 6.66_03) or BUILD_REQUIRES
+# With an EUMM that doesn't know TEST_REQUIRES (< 6.63_03) or BUILD_REQUIRES
 # (< 6.56), the test/build requires from cpanfile are moved to an older key.
 # Pretend to be such an EUMM by lowering $ExtUtils::MakeMaker::VERSION.
+
+# Compares the (pretended) EUMM version with a minimum version
+my $at_least = sub {
+  my ($eumm_version, $min) = @_;
+  eval { version->parse($eumm_version) >= version->parse($min) } ? 1 : 0;
+};
 
 my $cwd = Cwd::cwd();
 my $testdir = "$FindBin::Bin/tmp-$$";
 
-for my $eumm_version ('6.66', '6.55') {
-  my $expected_key = $eumm_version eq '6.66' ? 'BUILD_REQUIRES' : 'PREREQ_PM';
+for my $eumm_version ('6.66', '6.63_02', '6.55', '') {
+  # The installed EUMM can't pretend to be a newer one: it doesn't know
+  # the params that this module keeps for the newer one.
+  if ($eumm_version && !eval { ExtUtils::MakeMaker->VERSION($eumm_version); 1 }) {
+    note "skipped EUMM $eumm_version with the older EUMM $ExtUtils::MakeMaker::VERSION";
+    next;
+  }
+  my $label = $eumm_version ? "EUMM $eumm_version" : "installed EUMM";
+  my $set_version = $eumm_version
+    ? "\$ExtUtils::MakeMaker::VERSION = '$eumm_version';"
+    : "";
+  my $v = $eumm_version || $ExtUtils::MakeMaker::VERSION;
+  my $expected_key = $at_least->($v, '6.63_03') ? 'TEST_REQUIRES'
+                   : $at_least->($v, '6.56')    ? 'BUILD_REQUIRES'
+                   :                              'PREREQ_PM';
   my $ok = eval {
     rmtree $testdir if -d $testdir;
     mkpath $testdir;
@@ -24,7 +45,7 @@ for my $eumm_version ('6.66', '6.55') {
         use strict;
         use warnings;
         use ExtUtils::MakeMaker::CPANfile;
-        \$ExtUtils::MakeMaker::VERSION = '$eumm_version';
+        $set_version
         WriteMakefile(
           NAME => 'Test::EUMM::CPANfile',
           AUTHOR => 'Test',
@@ -59,7 +80,7 @@ CF_END
   };
   plan skip_all => "failed to set up a test distribution" unless $ok;
 
-  ok !system($^X, "Makefile.PL"), "ran Makefile.PL as EUMM $eumm_version";
+  ok !system($^X, "Makefile.PL"), "ran Makefile.PL as $label";
   ok -f "Makefile", "generated Makefile";
 
   my $makefile = do { local $/; open my $fh, '<', "Makefile"; <$fh> } || '';

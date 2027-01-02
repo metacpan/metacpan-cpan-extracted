@@ -1,5 +1,12 @@
 Release history for Dist-Starter
 
+v0.4.0    2027-01-01T09:44:53Z
+          - Add new kwalitee test script to xt directory
+          - Move critic test script to xt directory
+          - Override dist_test method in MY module: run xt/*.t test scripts
+            too
+          - Mention another alternative implementation found in CPAN
+
 v0.3.0    2026-09-29T07:16:34Z
           - Add test runner PATH setup logic
           - Improve test runner t/lib setup logic

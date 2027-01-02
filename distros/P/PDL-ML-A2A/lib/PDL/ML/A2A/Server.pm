@@ -6,7 +6,7 @@ use warnings;
 use Carp qw(croak);
 use JSON::PP qw(decode_json);
 
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 
 sub new {
     my ($class, %args) = @_;
@@ -91,3 +91,27 @@ sub handle_message {
 }
 
 1;
+
+=pod
+
+=head1 FUNCTIONS
+
+=head2 new
+
+=for ref
+
+C<new> in L<PDL::ML::A2A::Server> (PDL::ML::A2A::Server public interface).
+
+=head2 agent_card
+
+=for ref
+
+C<agent_card> in L<PDL::ML::A2A::Server> (PDL::ML::A2A::Server public interface).
+
+=head2 handle_message
+
+=for ref
+
+C<handle_message> in L<PDL::ML::A2A::Server> (PDL::ML::A2A::Server public interface).
+
+=cut

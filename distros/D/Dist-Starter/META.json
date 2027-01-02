@@ -37,6 +37,7 @@
             "File::Basename" : "0",
             "File::ShareDir::Install" : "0",
             "File::Spec::Functions" : "0",
+            "Module::Load" : "0.40",
             "Module::Load::Conditional" : "0",
             "Module::Loaded" : "0",
             "strict" : "0",
@@ -77,7 +78,7 @@
    "provides" : {
       "Dist::Starter" : {
          "file" : "lib/Dist/Starter.pm",
-         "version" : "v0.3.0"
+         "version" : "v0.4.0"
       }
    },
    "release_status" : "stable",
@@ -91,6 +92,6 @@
          "web" : "https://codeberg.org/XSven/Dist-Starter"
       }
    },
-   "version" : "v0.3.0",
-   "x_serialization_backend" : "JSON::PP version 4.18"
+   "version" : "v0.4.0",
+   "x_serialization_backend" : "JSON::PP version 4.19"
 }

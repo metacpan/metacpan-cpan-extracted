@@ -87,9 +87,11 @@ do { my $x = {
        'test' => {
                    'recommends' => {
                                      'CPAN::Meta' => '2.120900',
+                                     'Devel::PPPort' => '3.41',
                                      'Digest::SHA' => '5.96'
                                    },
                    'requires' => {
+                                   'Devel::PPPort' => '0',
                                    'Digest::SHA' => '0',
                                    'File::Spec' => '0',
                                    'HTTP::Response' => '0',

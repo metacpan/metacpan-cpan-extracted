@@ -42,13 +42,11 @@ sub init {
         $key->{datafellows} = $datafellows;
     }
 
-    my @types;
-    push @types, split(',',$sig_algs) if $sig_algs;
-    push @types, 'ssh-rsa';
-    foreach my $t (@types) {
-        $key->ssh_name($t) if $key->{digest} = $dgst_map{$t};
-        last if $key->{digest};
-    }
+    # The server's order isn't a preference, so use the strongest it has
+    my %server = map { $_ => 1 } split /,/, $sig_algs || '';
+    my($name) = grep { $server{$_} } qw( rsa-sha2-512 rsa-sha2-256 );
+    $key->ssh_name( $name || 'ssh-rsa' );
+    $key->{digest} = $dgst_map{ $key->ssh_name };
 }
 
 sub keygen {
@@ -88,6 +86,7 @@ sub write_private {
     my($key_file, $passphrase, $cipher) = @_;
 
     my $pem = $key->{rsa_priv}->export_key_pem('private', $passphrase, $cipher) or return;
+    return $pem unless defined $key_file;
     open my $fh, '>', $key_file or croak "Can't write to $key_file: $!";
     print $fh $pem;
     close $fh or croak "Can't close $key_file: $!";
@@ -137,7 +136,7 @@ sub as_blob {
     my $key = shift;
     my $b = Net::SSH::Perl::Buffer->new( MP => 'SSH2' );
     my $hash = defined $key->{rsa_pub} && $key->{rsa_pub}->key2hash;
-    $b->put_str($key->ssh_name);
+    $b->put_str('ssh-rsa');    # for every signature algorithm (RFC 8332)
     my $e = substr('0',0,length($hash->{e}) % 2) . $hash->{e}; # prepend 0 if hex string is odd length, ie: 10001 (65537 decimal)
     $b->put_mp_int(pack('H*',$e));
     $b->put_mp_int(pack('H*',$hash->{N}));
@@ -152,6 +151,11 @@ __END__
 =head1 NAME
 
 Net::SSH::Perl::Key::RSA - RSA key object
+
+=head1 DEPRECATED
+
+B<This module is part of Net::SSH::Perl, which is deprecated.> Use
+L<Net::OpenSSH> instead.
 
 =head1 SYNOPSIS
 

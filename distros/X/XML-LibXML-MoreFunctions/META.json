@@ -27,7 +27,8 @@
       },
       "configure" : {
          "requires" : {
-            "ExtUtils::MakeMaker" : "6.64"
+            "ExtUtils::MakeMaker" : "6.64",
+            "XML::LibXML" : "0"
          }
       },
       "runtime" : {
@@ -54,6 +55,6 @@
          "web" : "https://github.com/pmarguinaud/libxml2-morefunctions-perl"
       }
    },
-   "version" : "0.03",
+   "version" : "0.04",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

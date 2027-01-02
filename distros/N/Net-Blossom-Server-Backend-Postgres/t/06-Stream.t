@@ -49,6 +49,10 @@ sub dies(&) {
     sub commit {
         my ($self) = @_;
         $self->{committed}++;
+        if ($self->{commit_ended}) {
+            $self->{AutoCommit} = 1;
+            die "commit ended transaction\n";
+        }
         die "commit failed\n" if $self->{commit_error};
         return 1;
     }
@@ -178,6 +182,14 @@ subtest 'transaction commit failure attempts rollback' => sub {
     like(dies { $stream->close }, qr/commit failed/, 'commit error is preserved');
     is($dbh->{rolled_back}, 1, 'commit failure attempts rollback');
     is($dbh->{disconnected}, 1, 'commit failure disconnects the reader');
+};
+
+subtest 'failed reader commit that ended the transaction only disconnects' => sub {
+    my $dbh = Local::StreamDBH->new(commit_ended => 1);
+    my $stream = stream($dbh);
+    like(dies { $stream->close }, qr/commit ended transaction/, 'original error preserved');
+    ok(!$dbh->{rolled_back}, 'avoids rollback in AutoCommit mode');
+    is($dbh->{disconnected}, 1, 'the clone is released');
 };
 
 done_testing;

@@ -34,10 +34,10 @@ most simple cases.
 
 # METHODS
 
-## new(editors => \[ editor list \], cleanup => 1)
+## new(editors => \[ editor list \], cleanup => 1, keep\_file => 0)
 
-This method creates a new Proc::InvokeEditor object. It takes two optional
-arguments in key => value form:
+This method creates a new Proc::InvokeEditor object. It accepts three
+optional arguments. Omitted or undefined arguments use their defaults.
 
 - `editors`
 
@@ -48,8 +48,8 @@ arguments in key => value form:
 
 - `cleanup`
 
-    This specifies whether the temporary file created should be unlinked
-    when the program exits. The default is to unlink the file.
+    By default, temporary files are removed when the program exits.
+    Pass `cleanup => 0` to leave them on disk.
 
 - `keep_file`
 
@@ -79,17 +79,16 @@ to the currently stored list.
 
 ## cleanup()
 
-This method gets or sets whether to cleanup temporary files after the
-program exits. If no argument is supplied, it returns the current value
-from the object. If an argument is supplied, it changes the value and
-returns the new object. The argument should be any true or false value.
+This method returns the current cleanup setting. A defined argument
+sets the value before returning it. Call `$editor->cleanup(0)`
+before `edit` to leave newly created files on disk when the program
+exits. Changing this setting does not affect files already created.
 
 ## keep\_file()
 
-This method gets or sets whether to reuse temporary files. If no
-argument is supplied, it returns the current value from the object. If
-an argument is supplied, it changes the value and returns the new
-object. The argument should be any true or false value.
+This method returns the current setting for reusing temporary files.
+A defined argument sets the value before returning it. Reuse is
+independent of whether files are removed when the program exits.
 
 ## first\_usable()
 

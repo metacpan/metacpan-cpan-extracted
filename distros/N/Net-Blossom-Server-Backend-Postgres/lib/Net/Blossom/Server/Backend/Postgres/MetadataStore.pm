@@ -4,7 +4,9 @@ use strictures 2;
 
 use Carp qw(croak);
 use Class::Tiny qw(dbh schema);
-use Scalar::Util qw(blessed);
+use Net::Blossom::Server::Backend::Postgres::_Handle qw(
+    _validate_dbh _require_idle _require_transaction _require_placeholders
+);
 
 my $SCHEMA_LOCK_KEY = '-6335862357210207029';
 
@@ -22,7 +24,8 @@ sub BUILDARGS {
 sub deploy_schema {
     my ($self) = @_;
     my $dbh = $self->dbh;
-    croak "schema deployment requires AutoCommit" unless $dbh->{AutoCommit};
+    _require_idle($dbh, "schema deployment requires AutoCommit");
+    local @{$dbh}{qw(RaiseError PrintError HandleError)} = (1, 0, undef);
 
     # One-key advisory locks do not overlap the two-key per-blob lock space.
     $self->_acquire_schema_lock;
@@ -253,31 +256,37 @@ sub with_transaction {
     my $wantarray = wantarray;
     my (@result, $result);
 
-    croak "dbh must have AutoCommit enabled" unless $dbh->{AutoCommit};
-    $dbh->begin_work;
+    _require_idle($dbh);
+    local @{$dbh}{qw(RaiseError PrintError HandleError)} = (1, 0, undef);
+    $dbh->begin_work or die $dbh->errstr || "begin_work failed";
     my $ok = eval {
+        # Both stores must participate in this callback on the same handle.
+        local $dbh->{private_net_blossom_transaction} = 1;
         if ($wantarray) {
             @result = $code->();
         }
         else {
             $result = $code->();
         }
+        croak "PostgreSQL transaction ended before commit" if $dbh->{AutoCommit};
+        # COMMIT on an aborted PostgreSQL transaction succeeds as ROLLBACK.
+        croak "cannot commit an aborted PostgreSQL transaction" if $dbh->pg_ping == 4;
+        $dbh->commit or die $dbh->errstr || "commit failed";
         1;
     };
-    my $error = $@;
 
     if (!$ok) {
-        eval { $dbh->rollback };
+        my $error = $@;
+        eval { $dbh->rollback if $dbh->{Active} && !$dbh->{AutoCommit} };
         die $error;
     }
 
-    $dbh->commit;
     return $wantarray ? @result : $result;
 }
 
 sub lock_blob {
     my ($self, $sha256) = @_;
-    $self->_require_transaction;
+    _require_transaction($self->dbh, 'metadata change');
     my @keys = map {
         my $key = unpack 'N', pack 'H8', substr($sha256, $_, 8);
         $key -= 4_294_967_296 if $key > 2_147_483_647;
@@ -289,6 +298,7 @@ sub lock_blob {
 
 sub find_blob {
     my ($self, $sha256) = @_;
+    _require_placeholders($self->dbh);
     my $blobs = $self->_table('blossom_blobs');
     return $self->dbh->selectrow_hashref(
         qq{SELECT sha256, storage_key, size, type, uploaded FROM $blobs WHERE sha256 = ?},
@@ -299,7 +309,7 @@ sub find_blob {
 
 sub insert_blob {
     my ($self, %record) = @_;
-    $self->_require_transaction;
+    _require_transaction($self->dbh, 'metadata change');
     my $blobs = $self->_table('blossom_blobs');
     my $rows = $self->dbh->do(
         qq{
@@ -315,7 +325,7 @@ sub insert_blob {
 
 sub upsert_owner {
     my ($self, %owner) = @_;
-    $self->_require_transaction;
+    _require_transaction($self->dbh, 'metadata change');
     my $owners = $self->_table('blossom_owners');
     $self->dbh->do(
         qq{
@@ -333,7 +343,7 @@ sub upsert_owner {
 
 sub delete_owner {
     my ($self, $sha256, $pubkey) = @_;
-    $self->_require_transaction;
+    _require_transaction($self->dbh, 'metadata change');
     my $owners = $self->_table('blossom_owners');
     my $rows = $self->dbh->do(
         qq{DELETE FROM $owners WHERE sha256 = ? AND pubkey = ?},
@@ -346,7 +356,7 @@ sub delete_owner {
 
 sub delete_owners {
     my ($self, $sha256) = @_;
-    $self->_require_transaction;
+    _require_transaction($self->dbh, 'metadata change');
     my $owners = $self->_table('blossom_owners');
     my $rows = $self->dbh->do(qq{DELETE FROM $owners WHERE sha256 = ?}, undef, $sha256);
     return _changed_rows($rows) ? 1 : 0;
@@ -354,6 +364,7 @@ sub delete_owners {
 
 sub owner_count {
     my ($self, $sha256) = @_;
+    _require_placeholders($self->dbh);
     my $owners = $self->_table('blossom_owners');
     my ($count) = $self->dbh->selectrow_array(
         qq{SELECT COUNT(*) FROM $owners WHERE sha256 = ?},
@@ -365,7 +376,7 @@ sub owner_count {
 
 sub delete_blob {
     my ($self, $sha256) = @_;
-    $self->_require_transaction;
+    _require_transaction($self->dbh, 'metadata change');
     my $blobs = $self->_table('blossom_blobs');
     my $rows = $self->dbh->do(qq{DELETE FROM $blobs WHERE sha256 = ?}, undef, $sha256);
     return _changed_rows($rows) ? 1 : 0;
@@ -373,6 +384,7 @@ sub delete_blob {
 
 sub list_blobs {
     my ($self, $pubkey, %opts) = @_;
+    _require_placeholders($self->dbh);
     my $blobs = $self->_table('blossom_blobs');
     my $owners = $self->_table('blossom_owners');
     my @where = ('o.pubkey = ?');
@@ -413,26 +425,6 @@ sub _table {
     return $self->dbh->quote_identifier($self->schema, $name);
 }
 
-sub _validate_dbh {
-    my ($dbh) = @_;
-    croak "dbh must be a DBI database handle"
-        unless blessed($dbh) && $dbh->can('do') && $dbh->can('selectrow_array');
-    my $driver = eval { $dbh->{Driver}{Name} };
-    croak "dbh must be a Postgres DBI handle" unless defined $driver && $driver eq 'Pg';
-    croak "dbh must have AutoCommit enabled" unless $dbh->{AutoCommit};
-    $dbh->{RaiseError} = 1;
-    $dbh->{PrintError} = 0;
-    eval { $dbh->{pg_enable_utf8} = 0 };
-    return $dbh;
-}
-
-sub _require_transaction {
-    my ($self) = @_;
-    croak "metadata change requires an active transaction"
-        if $self->dbh->{AutoCommit};
-    return;
-}
-
 sub _changed_rows {
     my ($rows) = @_;
     return defined $rows && $rows ne '0E0' && $rows > 0;
@@ -461,8 +453,9 @@ Use the same DBI handle for the paired
 L<Net::Blossom::Server::Backend::Postgres::BlobStore> so their changes share one
 transaction.
 
-C<lock_blob> and all methods that change records require a transaction started
-by C<with_transaction>.
+Call C<lock_blob> and all methods that change records inside this store's
+C<with_transaction> callback. Calling C<begin_work> yourself does not
+authorize metadata changes.
 
 C<deploy_schema> requires C<AutoCommit>. It serializes concurrent deployments
 and builds missing indexes without blocking ordinary metadata writes. An
@@ -476,8 +469,13 @@ invalid index left by an interrupted build is replaced automatically.
         dbh => $dbh,
     );
 
-Creates a metadata store in the current PostgreSQL schema using a PostgreSQL
-DBI handle with C<AutoCommit> enabled.
+Uses the current schema of a connected, idle PostgreSQL handle with
+C<AutoCommit> enabled. The store enables C<RaiseError> and disables
+C<PrintError> and C<pg_enable_utf8>. The caller owns the connection.
+
+The store requires question-mark placeholders. It rejects a handle with
+C<pg_placeholder_dollaronly> enabled at construction, before deployment
+and before managed transactions, metadata reads and writes.
 
 =head1 METHODS
 
@@ -492,11 +490,26 @@ Returns the schema selected when the component was created.
 =head2 deploy_schema
 
 Creates storage-neutral metadata tables and the owner lookup indexes. Missing
-indexes are built concurrently.
+indexes are built concurrently. Requires an idle handle with C<AutoCommit>
+enabled.
 
 =head2 with_transaction
 
-Runs a callback in a PostgreSQL transaction.
+Requires C<AutoCommit> and an idle PostgreSQL connection, including when
+SQL C<BEGIN> was used directly. Runs the callback once and returns its
+result only after commit. A caught statement error that leaves PostgreSQL
+in an aborted transaction causes this method to throw.
+
+If the callback dies or commit fails, the store propagates the original
+error without replaying the callback. On an active connection it attempts
+to roll back any remaining DBI transaction.
+
+If the connection is lost during commit, the write may already be durable.
+Check the stored data on a new connection before retrying.
+
+Do not commit or roll back inside the callback. During deployment and
+managed transactions the store temporarily enables C<RaiseError>, disables
+C<PrintError> and clears C<HandleError> so statement errors propagate.
 
 =head2 lock_blob
 

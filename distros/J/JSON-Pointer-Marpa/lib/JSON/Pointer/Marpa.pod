@@ -29,15 +29,15 @@ error conditions is raised:
 
 =over 2
 
-=item * Handling of '-' array index isn't implemented!"
+=item * Handling of '-' array index isn't implemented
 
-=item * Currently referenced type '%s' isn't a JSON structured type (array or object)!
+=item * Currently referenced type '%s' isn't a JSON structured type (array or object)
 
-=item * Currently referenced type '%s' isn't a JSON object!"
+=item * Currently referenced type '%s' isn't a JSON object
 
-=item * JSON array has been accessed with an index %d that is greater than or equal to the size of the array!
+=item * JSON array has been accessed with an index %d that is greater than or equal to the size of the array
 
-=item * JSON object has been accessed with a member '%s' that does not exist!
+=item * JSON object has been accessed with a member '%s' that does not exist
 
 =back
 
@@ -90,7 +90,7 @@ Sven Willenbuecher <sven.willenbuecher@gmx.de>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is copyright (c) 2025 by Sven Willenbuecher.
+This software is copyright (c) 2025-2027 by Sven Willenbuecher.
 
 This is free software; you can redistribute it and/or modify it under
 the same terms as the Perl 5 programming language system itself.

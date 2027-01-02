@@ -9,7 +9,7 @@ use PDL::Core ();
 use PDL::Lite ();
 use PDL::Types ();
 
-our $VERSION   = '0.016';
+our $VERSION   = '0.017';
 our @EXPORT_OK = qw(rgguf wgguf gguf_header);
 
 # GGUF v3 constants
@@ -340,6 +340,10 @@ and L<PDL>.
 
 =head2 1. Write Tensors and Model Metadata to a GGUF File
 
+=for ref
+
+Pass the output filename, a hashref of named L<PDL> ndarrays, and an optional metadata hashref to C<wgguf>:
+
 Pass the output filename, a hashref of named L<PDL> ndarrays, and an optional
 metadata hashref to C<wgguf>:
 
@@ -365,6 +369,10 @@ metadata hashref to C<wgguf>:
 
 =head2 2. Inspect Header Metadata Without Loading Payloads
 
+=for ref
+
+Use C<gguf_header> to inspect the GGUF version, key-value metadata, and ndarray directory (names, dimensions, GGML types, and byte offsets) without reading ndarray data into memory:
+
 Use C<gguf_header> to inspect the GGUF version, key-value metadata, and ndarray
 directory (names, dimensions, GGML types, and byte offsets) without reading
 ndarray data into memory:
@@ -379,6 +387,10 @@ ndarray data into memory:
     }
 
 =head2 3. Load Tensors and Run PDL Diagnostics
+
+=for ref
+
+Call C<rgguf> in list context to retrieve both the ndarray hashref and metadata hashref (or in scalar context for just the ndarray hashref):
 
 Call C<rgguf> in list context to retrieve both the ndarray hashref and metadata
 hashref (or in scalar context for just the ndarray hashref):

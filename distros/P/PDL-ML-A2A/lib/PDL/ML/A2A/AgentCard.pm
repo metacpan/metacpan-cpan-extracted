@@ -6,7 +6,7 @@ use warnings;
 use Carp qw(croak);
 use JSON::PP qw(encode_json decode_json);
 
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 
 sub new {
     my ($class, %args) = @_;
@@ -39,3 +39,33 @@ sub from_json {
 }
 
 1;
+
+=pod
+
+=head1 FUNCTIONS
+
+=head2 new
+
+=for ref
+
+C<new> in L<PDL::ML::A2A::AgentCard> (PDL::ML::A2A::AgentCard public interface).
+
+=head2 to_hash
+
+=for ref
+
+C<to_hash> in L<PDL::ML::A2A::AgentCard> (PDL::ML::A2A::AgentCard public interface).
+
+=head2 to_json
+
+=for ref
+
+C<to_json> in L<PDL::ML::A2A::AgentCard> (PDL::ML::A2A::AgentCard public interface).
+
+=head2 from_json
+
+=for ref
+
+C<from_json> in L<PDL::ML::A2A::AgentCard> (PDL::ML::A2A::AgentCard public interface).
+
+=cut

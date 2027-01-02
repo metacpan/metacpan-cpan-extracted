@@ -217,12 +217,14 @@ sub write_private {
     $b->put_str($bytes);
     $b->put_chars($tag) if $tag;
 
-    local *FH;
-    open FH, ">$key_file" or die "Cannot write key file";
-    print FH MARK_BEGIN;
-    print FH encode_b64($b->bytes),"\n";
-    print FH MARK_END;
-    close FH;
+    (my $b64 = encode_b64($b->bytes)) =~ s/(.{1,64})/$1\n/g;
+    my $content = MARK_BEGIN . $b64 . MARK_END;
+    return $content unless defined $key_file;
+
+    local $\;
+    open my $fh, '>', $key_file or croak "Can't write to $key_file: $!";
+    print $fh $content;
+    close $fh or croak "Can't close $key_file: $!";
 }
 
 sub sign {
@@ -329,6 +331,11 @@ __END__
 =head1 NAME
 
 Net::SSH::Perl::Key::Ed25519 - Ed25519 key object
+
+=head1 DEPRECATED
+
+B<This module is part of Net::SSH::Perl, which is deprecated.> Use
+L<Net::OpenSSH> instead.
 
 =head1 SYNOPSIS
 

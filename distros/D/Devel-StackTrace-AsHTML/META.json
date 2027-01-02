@@ -4,7 +4,7 @@
       "Tatsuhiko Miyagawa <miyagawa@bulknews.net>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Dist::Zilla version 5.043, Dist::Milla version v1.0.15, CPAN::Meta::Converter version 2.150005",
+   "generated_by" : "Dist::Milla version v1.0.22, Dist::Zilla version 6.040, CPAN::Meta::Converter version 2.150013",
    "license" : [
       "perl_5"
    ],
@@ -31,7 +31,7 @@
       },
       "develop" : {
          "requires" : {
-            "Dist::Milla" : "v1.0.15",
+            "Dist::Milla" : "v1.0.22",
             "Test::Perl::Critic" : "0",
             "Test::Pod" : "1.41",
             "Test::Spelling" : "0",
@@ -61,13 +61,18 @@
          "web" : "https://github.com/miyagawa/Devel-StackTrace-AsHTML"
       }
    },
-   "version" : "0.15",
+   "version" : "0.16",
    "x_authority" : "cpan:MIYAGAWA",
    "x_contributors" : [
       "Graham Knop <haarg@haarg.org>",
       "RickFord <ford.rick@gmail.com>",
       "Shawn M Moore <sartak@gmail.com>",
+      "Tatsuhiko Miyagawa <miyagawa@gmail.com>",
       "tokuhirom <tokuhirom@gmail.com>"
-   ]
+   ],
+   "x_generated_by_perl" : "v5.34.1",
+   "x_serialization_backend" : "Cpanel::JSON::XS version 4.27",
+   "x_spdx_expression" : "Artistic-1.0-Perl OR GPL-1.0-or-later",
+   "x_static_install" : 1
 }
 

@@ -57,6 +57,6 @@
          "web" : "https://github.com/PDLPorters/PDL-ML-Token-Tokenisers"
       }
    },
-   "version" : "0.015",
+   "version" : "0.016",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

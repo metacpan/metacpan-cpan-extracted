@@ -1,5 +1,7 @@
 use strictures 2;
 
+use DBI ();
+use DBD::SQLite::Constants qw(SQLITE_DENY SQLITE_OK SQLITE_TRANSACTION);
 use Digest::SHA qw(sha256_hex);
 use File::Temp qw(tempdir);
 use Test::More;
@@ -166,6 +168,11 @@ subtest 'direct blob preparation requires a metadata transaction' => sub {
         qr/blob preparation requires an active transaction/,
         'prepare outside the coordinator transaction is rejected',
     );
+    $storage->dbh->begin_work;
+    like(dies { $upload->prepare(sha256 => sha256_hex('uncoordinated body')) },
+        qr/blob preparation requires an active transaction/,
+        'manual begin_work does not authorize blob preparation');
+    $storage->dbh->rollback;
     is(
         $storage->dbh->selectrow_array(q{SELECT COUNT(*) FROM blossom_blob_data}),
         0,
@@ -185,11 +192,230 @@ subtest 'direct blob deletion requires a metadata transaction' => sub {
         qr/blob deletion requires an active transaction/,
         'delete outside the coordinator transaction is rejected',
     );
+    $storage->dbh->begin_work;
+    like(dies { $storage->blob_store->delete_blob($sha256) },
+        qr/blob deletion requires an active transaction/,
+        'manual begin_work does not authorize blob deletion');
+    $storage->dbh->rollback;
     my $result = $storage->get_blob($sha256);
     isa_ok($result, 'Net::Blossom::Server::BlobResult',
         'rejected deletion preserves metadata');
     is(defined $result ? $result->body : undef, $body,
         'rejected deletion preserves bytes');
+};
+
+subtest 'schema errors reach the caller even with a DBI error handler' => sub {
+    my $storage = storage();
+    my $dbh = $storage->dbh;
+    $dbh->do('DROP TABLE blossom_owners');
+    $dbh->do('CREATE TABLE blossom_owners (wrong_column integer)');
+    my $handler = sub { 1 };
+    $dbh->{HandleError} = $handler;
+    local $dbh->{RaiseError} = 0;
+    like(dies { $storage->metadata_store->deploy_schema }, qr/pubkey/,
+        'a failed index creation is reported');
+    is($dbh->{HandleError}, $handler, 'the handler is restored after deployment');
+    ok(!$dbh->{RaiseError}, 'the caller error mode is restored after deployment');
+    $dbh->{HandleError} = undef;
+};
+
+subtest 'a Unicode-enabled caller connection preserves binary uploads' => sub {
+    my $dbh = DBI->connect('dbi:SQLite:dbname=:memory:', '', '', {
+        RaiseError => 1, PrintError => 0, sqlite_unicode => 1,
+    });
+    my $storage = Net::Blossom::Server::Backend::SQLite->new(
+        dbh => $dbh, base_url => 'https://cdn.example.test',
+    );
+    $storage->deploy_schema;
+    my $bytes = pack 'C*', 0xff, 0x00, 0xc3, 0xa9;
+    my $sha256 = sha256_hex($bytes);
+    Net::Blossom::Server->new(storage => $storage)->receive_blob($bytes);
+    is($storage->get_blob($sha256)->body, $bytes, 'bytes match the uploaded hash');
+    is($storage->get_blob_range($sha256, offset => 1, length => 2), substr($bytes, 1, 2),
+        'range boundaries count the original bytes');
+    is($dbh->selectrow_array(q{SELECT CAST(x'C3A9' AS TEXT)}), "\x{e9}",
+        'the caller keeps Unicode text handling');
+};
+
+subtest 'the caller retains ownership of the primary connection' => sub {
+    my $dbh = DBI->connect('dbi:SQLite:dbname=:memory:', '', '', { RaiseError => 1, PrintError => 0 });
+    my $storage = Net::Blossom::Server::Backend::SQLite->new(
+        dbh => $dbh, base_url => 'https://cdn.example.test',
+    );
+    $storage->deploy_schema;
+    my $metadata = $storage->metadata_store;
+    $dbh->begin_work;
+    for my $component ($storage, $metadata, $storage->blob_store) {
+        like(dies { $component->deploy_schema }, qr/schema deployment requires AutoCommit/,
+            ref($component) . ' refuses schema changes during caller work');
+    }
+    like(dies { $metadata->lock_blob('a' x 64) }, qr/metadata change requires an active transaction/,
+        'manual begin_work does not authorize metadata changes');
+    my $called = 0;
+    like(dies { $metadata->with_transaction(sub { $called++ }) }, qr/AutoCommit/,
+        'cannot nest inside caller work');
+    is($called, 0, 'the nested callback was skipped');
+    ok(!$dbh->{AutoCommit}, 'the caller still owns its transaction');
+    $dbh->rollback;
+    undef $metadata;
+    undef $storage;
+    is($dbh->selectrow_array('SELECT 1'), 1, 'destroying the store leaves the handle open');
+    $dbh->disconnect;
+    like(dies { Net::Blossom::Server::Backend::SQLite->new(
+        dbh => $dbh, base_url => 'https://cdn.example.test',
+    ) }, qr/active DBI handle/, 'a disconnected handle is rejected up front');
+};
+
+subtest 'reject incompatible SQLite handles before configuring them' => sub {
+    for my $setting (qw(HandleSetErr count_changes)) {
+        my $dbh = DBI->connect('dbi:SQLite:dbname=:memory:', '', '', { RaiseError => 0, PrintError => 1 });
+        if ($setting eq 'HandleSetErr') {
+            $dbh->{HandleSetErr} = sub { 1 };
+        }
+        else {
+            $dbh->do('PRAGMA count_changes = ON');
+        }
+        for my $class (qw(
+            Net::Blossom::Server::Backend::SQLite
+            Net::Blossom::Server::Backend::SQLite::MetadataStore
+            Net::Blossom::Server::Backend::SQLite::BlobStore
+        )) {
+            my %args = (dbh => $dbh);
+            $args{base_url} = 'https://cdn.example.test' if $class =~ /::SQLite$/;
+            like(dies { $class->new(%args) }, qr/$setting/, "$class rejects $setting");
+        }
+        ok(!$dbh->{RaiseError} && $dbh->{PrintError}, 'rejection preserves caller error settings');
+    }
+};
+
+subtest 'HandleSetErr cannot turn a rejected owner into a partial upload' => sub {
+    my $storage = storage();
+    my $dbh = $storage->dbh;
+    my $server = Net::Blossom::Server->new(storage => $storage);
+    $dbh->do(q{
+        CREATE TRIGGER reject_owner BEFORE INSERT ON blossom_owners
+        BEGIN SELECT RAISE(ABORT, 'owner refused'); END
+    });
+    my $handler = sub { 1 };
+    $dbh->{HandleSetErr} = $handler;
+    like(dies { $storage->deploy_schema }, qr/HandleSetErr/, 'deployment refuses the handler');
+    like(dies { $server->receive_blob('a', pubkey => $PUBKEY) }, qr/HandleSetErr/,
+        'upload refuses the handler before writing');
+    is($dbh->{HandleSetErr}, $handler, 'the caller retains the handler');
+    $dbh->{HandleSetErr} = undef;
+    like(dies { $server->receive_blob('a', pubkey => $PUBKEY) }, qr/owner refused/,
+        'without the handler the owner error propagates');
+    for my $table (qw(blossom_blob_data blossom_blobs blossom_owners)) {
+        is($dbh->selectrow_array("SELECT count(*) FROM $table"), 0, "no partial write to $table");
+    }
+    ok($dbh->{AutoCommit} && $dbh->sqlite_get_autocommit, 'handle remains idle');
+};
+
+subtest 'count_changes cannot misreport an upload or duplicate owner' => sub {
+    my $storage = storage();
+    my $dbh = $storage->dbh;
+    my $server = Net::Blossom::Server->new(storage => $storage);
+    $dbh->do('PRAGMA count_changes = ON');
+    like(dies { $storage->deploy_schema }, qr/count_changes/, 'deployment refuses count_changes');
+    like(dies { $server->receive_blob('a', pubkey => $PUBKEY) }, qr/count_changes/,
+        'refuse to report a fresh upload as a duplicate');
+    is($dbh->selectrow_array('PRAGMA count_changes'), 1, 'caller pragma unchanged');
+    is($dbh->selectrow_array('SELECT count(*) FROM blossom_blobs'), 0, 'no blob committed');
+    $dbh->do('PRAGMA count_changes = OFF');
+    ok($server->receive_blob('a', pubkey => $PUBKEY)->created, 'first upload creates a blob');
+    $dbh->do('PRAGMA count_changes = ON');
+    like(dies { $server->receive_blob('a', pubkey => $PUBKEY) }, qr/count_changes/,
+        'duplicate upload fails before a spurious owner insert');
+    $dbh->do('PRAGMA count_changes = OFF');
+    ok(!$server->receive_blob('a', pubkey => $PUBKEY)->created, 'duplicate succeeds on reuse');
+    is($dbh->selectrow_array('SELECT count(*) FROM blossom_owners'), 1, 'single owner remains');
+};
+
+subtest 'a missing count_changes result cannot authorize a transaction' => sub {
+    my $storage = storage();
+    my $dbh = $storage->dbh;
+    my $called = 0;
+    local $dbh->{Callbacks} = {
+        selectrow_array => sub {
+            undef $_ if $_[1] =~ /PRAGMA count_changes/i;
+            return;
+        },
+    };
+    like(dies { $storage->metadata_store->with_transaction(sub { ++$called }) },
+        qr/count_changes/, 'refuse an unknown pragma state');
+    is($called, 0, 'callback skipped');
+};
+
+subtest 'settings changed inside a managed callback are checked before writes' => sub {
+    my $storage = storage();
+    my $dbh = $storage->dbh;
+    my $metadata = $storage->metadata_store;
+    like(dies {
+        $metadata->with_transaction(sub {
+            $dbh->{HandleSetErr} = sub { 1 };
+            $metadata->delete_owner('a' x 64, $PUBKEY);
+        });
+    }, qr/HandleSetErr/, 'metadata change refuses a new error handler');
+    $dbh->{HandleSetErr} = undef;
+    like(dies {
+        $metadata->with_transaction(sub {
+            $dbh->do('PRAGMA count_changes = ON');
+            $storage->blob_store->delete_blob('a' x 64);
+        });
+    }, qr/count_changes/, 'blob change refuses changed row counts');
+    $dbh->do('PRAGMA count_changes = OFF');
+};
+
+subtest 'caller error settings cannot hide a failed write' => sub {
+    my $storage = storage();
+    my $dbh = $storage->dbh;
+    my $metadata = $storage->metadata_store;
+    my $handler = sub { 1 };
+    $dbh->{HandleError} = $handler;
+    local $dbh->{RaiseError} = 0;
+    my $error = dies {
+        $metadata->with_transaction(sub {
+            $dbh->do(q{INSERT INTO blossom_blobs VALUES ('partial', 'key', 1, 'text/plain', 1)});
+            $dbh->do('INSERT INTO blossom_missing_table VALUES (1)');
+        });
+    };
+    like($error, qr/blossom_missing_table/, 'the statement error reaches the caller');
+    is(scalar $metadata->find_blob('partial'), undef, 'the earlier write rolled back');
+    is($dbh->{HandleError}, $handler, 'the caller error handler is restored');
+    ok(!$dbh->{RaiseError}, 'the caller error mode is restored');
+    $dbh->{HandleError} = undef;
+};
+
+subtest 'standalone metadata enforces ownership references' => sub {
+    my $dbh = DBI->connect('dbi:SQLite:dbname=:memory:', '', '', { RaiseError => 1, PrintError => 0 });
+    $dbh->do('PRAGMA foreign_keys = OFF');
+    my $metadata = Net::Blossom::Server::Backend::SQLite::MetadataStore->new(dbh => $dbh);
+    $metadata->deploy_schema;
+    my $error = dies {
+        $metadata->with_transaction(sub {
+            $metadata->upsert_owner(pubkey => $PUBKEY, sha256 => 'd' x 64,
+                type => 'text/plain', uploaded => 1725107000);
+        });
+    };
+    like($error, qr/foreign key/i, 'rejects ownership of a missing blob');
+    is($metadata->owner_count('d' x 64), 0, 'no orphaned owner');
+};
+
+subtest 'an automatic rollback cannot report success' => sub {
+    my $storage = storage();
+    my $metadata = $storage->metadata_store;
+    my $dbh = $storage->dbh;
+    $dbh->do('CREATE TEMP TABLE unique_ids (id INTEGER PRIMARY KEY)');
+    my $error = dies {
+        $metadata->with_transaction(sub {
+            $dbh->do('INSERT INTO unique_ids VALUES (1)');
+            eval { $dbh->do('INSERT OR ROLLBACK INTO unique_ids VALUES (1)') };
+            return 'success';
+        });
+    };
+    like($error, qr/SQLite transaction ended/, 'reports automatic rollback after a caught error');
+    ok($dbh->{AutoCommit} && $dbh->sqlite_get_autocommit, 'the connection is idle');
+    is(scalar $metadata->with_transaction(sub { return 42 }), 42, 'an empty transaction succeeds');
 };
 
 subtest 'direct metadata mutation requires a transaction' => sub {
@@ -215,7 +441,7 @@ subtest 'direct metadata mutation requires a transaction' => sub {
         'rejected metadata deletion preserves bytes');
 };
 
-subtest 'commit failure rolls back and aborts upload' => sub {
+subtest 'upload preserves a missing-schema error' => sub {
     my $dir = tempdir(CLEANUP => 1);
     my $storage = Net::Blossom::Server::Backend::SQLite->new(
         database => "$dir/missing-schema.sqlite",
@@ -226,6 +452,94 @@ subtest 'commit failure rolls back and aborts upload' => sub {
     like(dies { $server->receive_blob('body', pubkey => $PUBKEY) },
         qr/blossom_blobs|no such table/i,
         'database failure is preserved');
+};
+
+subtest 'a failed commit cannot leak into a later upload' => sub {
+    my $storage = storage();
+    my $server = Net::Blossom::Server->new(storage => $storage);
+    my $dbh = $storage->dbh;
+    $dbh->do('PRAGMA journal_mode = DELETE');
+    $dbh->sqlite_busy_timeout(10);
+
+    # A shared reader lock permits the writes but blocks COMMIT.
+    my $reader = $dbh->clone;
+    $reader->do('BEGIN DEFERRED');
+    $reader->selectrow_array('SELECT count(*) FROM blossom_blobs');
+    my $error = dies { $server->receive_blob('first', pubkey => $PUBKEY) };
+    $reader->do('ROLLBACK');
+
+    like($error, qr/commit failed.*locked/i, 'the original commit error reaches the caller');
+    ok($dbh->{AutoCommit}, 'DBI is back in autocommit mode');
+    ok($dbh->sqlite_get_autocommit, 'SQLite has ended the transaction');
+
+    my $upload = $server->receive_blob('second', pubkey => $PUBKEY);
+    ok($upload->created, 'the same handle accepts a new upload');
+    my $second = sha256_hex('second');
+    is_deeply($reader->selectcol_arrayref('SELECT storage_key FROM blossom_blob_data'),
+        [$second], 'only the second payload was committed');
+    is_deeply($reader->selectcol_arrayref('SELECT sha256 FROM blossom_blobs'),
+        [$second], 'only the second descriptor was committed');
+    is_deeply($reader->selectall_arrayref('SELECT pubkey, sha256 FROM blossom_owners'),
+        [[$PUBKEY, $second]], 'only the second ownership record was committed');
+};
+
+subtest 'a deferred constraint failure leaves the metadata handle reusable' => sub {
+    my $storage = storage();
+    my $dbh = $storage->dbh;
+    my $metadata = $storage->metadata_store;
+    my $calls = 0;
+    my $error = dies {
+        $metadata->with_transaction(sub {
+            $calls++;
+            $dbh->do('PRAGMA defer_foreign_keys = ON');
+            $metadata->upsert_owner(pubkey => $PUBKEY, sha256 => 'b' x 64,
+                type => 'text/plain', uploaded => 1725107000);
+        });
+    };
+    like($error, qr/commit failed.*foreign key/i, 'deferred constraint fails at commit');
+    is($calls, 1, 'the callback is never replayed');
+    ok($dbh->sqlite_get_autocommit, 'no transaction remains open');
+    is($metadata->owner_count('b' x 64), 0, 'the failed owner change was rolled back');
+    my @result = eval { $metadata->with_transaction(sub { return (1, 2) }) };
+    is_deeply(\@result, [1, 2],
+        'a later transaction returns its list result');
+};
+
+subtest 'an unsuccessful rollback cannot be committed by a later transaction' => sub {
+    my $storage = storage();
+    my $dbh = $storage->dbh;
+    my $metadata = $storage->metadata_store;
+    my $denied = 0;
+    $dbh->sqlite_set_authorizer(sub {
+        if ($_[0] == SQLITE_TRANSACTION && $_[1] eq 'ROLLBACK') {
+            $denied++;
+            return SQLITE_DENY;
+        }
+        return SQLITE_OK;
+    });
+    my $error = dies {
+        $metadata->with_transaction(sub {
+            $dbh->do('PRAGMA defer_foreign_keys = ON');
+            $metadata->upsert_owner(pubkey => $PUBKEY, sha256 => 'c' x 64,
+                type => 'text/plain', uploaded => 1725107000);
+        });
+    };
+    $dbh->sqlite_set_authorizer(undef);
+    is($denied, 1, 'SQLite denied the rollback attempt');
+    like($error, qr/commit failed.*foreign key/i, 'rollback failure preserves the commit error');
+    my $called = 0;
+    like(dies { $metadata->with_transaction(sub { $called++ }) },
+        qr/active SQLite transaction/, 'the handle must be recovered before reuse');
+    is($called, 0, 'a new callback cannot join the failed transaction');
+    for my $component ($storage, $metadata, $storage->blob_store) {
+        my $class = ref($component);
+        my %args = $component == $storage ? (base_url => 'https://cdn.example.test') : ();
+        like(dies { $class->new(dbh => $dbh, %args) }, qr/active SQLite transaction/,
+            "$class rejects a pending transaction");
+        like(dies { $component->deploy_schema }, qr/active SQLite transaction/,
+            "$class refuses deployment on a pending transaction");
+    }
+    $dbh->do('ROLLBACK') unless $dbh->sqlite_get_autocommit;
 };
 
 subtest 'upload rejects a handle changed to manual transaction mode' => sub {
@@ -268,7 +582,10 @@ done_testing;
 {
     package Local::RangeDBH;
 
+    sub sqlite_get_autocommit { 1 }
+
     use Class::Tiny qw(body), {
+        Active      => 1,
         AutoCommit  => 1,
         RaiseError  => 1,
         PrintError  => 0,
@@ -278,6 +595,7 @@ done_testing;
 
     sub BUILD {
         my ($self) = @_;
+        $self->Active;
         $self->AutoCommit;
         $self->RaiseError;
         $self->PrintError;
@@ -288,6 +606,7 @@ done_testing;
 
     sub selectrow_array {
         my ($self, @args) = @_;
+        return 0 if $args[0] eq 'PRAGMA count_changes';
         push @{$self->{select_calls}}, \@args;
         return $self->body;
     }

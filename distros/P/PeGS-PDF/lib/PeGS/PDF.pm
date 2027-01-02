@@ -10,7 +10,7 @@ no warnings;
 use subs qw();
 use vars qw($VERSION);
 
-$VERSION = '0.103';
+$VERSION = '0.104';
 
 =encoding utf8
 
@@ -94,8 +94,15 @@ sub make_reference {
 		$bottom_left_y + $pdf->box_height / 2 - $pdf->connector_height - $pdf->box_height - 2*$pdf->stroke_width,
 		);
 
-	my $target = $pdf->{refs}{"$value"} //= XYPoint->new(
-	    $arrow_start->clone->add_x( 50 )->x,
+	my $target = $pdf->{refs}{"$value"} // XYPoint->new(
+	    $arrow_start->clone->add_x(
+			max( 50,
+				( $scalar_width + 2 * $pdf->x_padding ) / 2
+				+ $pdf->pointy_width
+				+ $pdf->x_padding
+				+ $pdf->arrowhead_length
+				)
+			)->x,
 		$arrow_start->y, # ++ ,,
 		);
 
@@ -456,10 +463,12 @@ sub make_list {
 
 	$pdf->{refs}{ "$array" } = XYPoint->new(
 		$bottom_left_x,
-		$bottom_left_y + $pdf->box_height / 2
+		$bottom_left_y + $pdf->black_bar_height / 2
 		);
 
 	my $count = 0;
+	my $lowest_y = $bottom_left_y;
+	my $next_top_y;
 	foreach my $value ( @$array ) {
 		$count++;
 
@@ -478,11 +487,19 @@ sub make_list {
 				$bottom_left_y + $pdf->box_height / 2 - $count*$pdf->box_height,
 				);
 
-			my $target = $pdf->{refs}{ "$value" } //
-				XYPoint->new(
+			my $target = $pdf->{refs}{ "$value" };
+			unless( defined $target ) {
+				# put this child below the one before it, if it would overlap
+				my $half_bar = $pdf->black_bar_height / 2;
+				my $y = $center->y;
+				$y = $next_top_y - $half_bar
+					if defined $next_top_y and $y + $half_bar > $next_top_y;
+
+				$target = XYPoint->new(
 					$center->x + $pdf->arrow_length( $scalar_width + $pdf->x_padding ),
-					$center->y, # ,,
+					$y,
 					);
+				}
 
 			$pdf->make_reference_icon( $center );
 
@@ -494,15 +511,25 @@ sub make_list {
 			my $ref_start = $arrow_end->clone;
 			$ref_start->add_y( - $pdf->black_bar_height / 2 );
 
+			my $child_lowest_y;
 			if( ref $value eq ref [] ) {
-				$pdf->make_list( $value, $ref_start->xy );
+				$child_lowest_y = $pdf->make_list( $value, $ref_start->xy );
 				}
 			elsif( ref $value eq ref {} ) {
-				$pdf->make_anonymous_hash( $value, $ref_start->xy );
+				$child_lowest_y = $pdf->make_anonymous_hash( $value, $ref_start->xy );
+				}
+
+			if( defined $child_lowest_y ) {
+				$next_top_y = $child_lowest_y - $pdf->connector_height;
+				$lowest_y   = $child_lowest_y if $child_lowest_y < $lowest_y;
 				}
 			}
 		}
 
+	my $rows_bottom_y = $bottom_left_y - $count * $pdf->box_height;
+	$lowest_y = $rows_bottom_y if $rows_bottom_y < $lowest_y;
+
+	return $lowest_y;
 	}
 
 sub get_list_height {
@@ -599,6 +626,7 @@ sub make_anonymous_hash {
 			);
 		}
 
+	return $bottom_left_y - $count * $pdf->box_height;
 	}
 
 sub make_collection_bar {
@@ -679,7 +707,7 @@ brian d foy, C<< <briandfoy@pobox.com> >>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright © 2009-2025, brian d foy <briandfoy@pobox.com>. All rights reserved.
+Copyright © 2009-2027, brian d foy <briandfoy@pobox.com>. All rights reserved.
 
 You may redistribute this under the terms of the Artistic License 2.0.
 

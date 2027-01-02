@@ -1,5 +1,9 @@
 Revision history for Perl extension Class::Trigger.
 
+0.16  2027-01-01 16:39:50 PST
+        - Move test prerequisites from build to test in cpanfile, and drop the unused ExtUtils::MakeMaker one
+        - Declare x_static_install in META.json so cpanm and Caravan can install it without running Makefile.PL
+
 0.15  2020-04-05 20:41:50 PDT
         - Repackaged to avoid build issues with modern perls
 

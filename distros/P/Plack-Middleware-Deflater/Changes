@@ -1,5 +1,9 @@
 Revision history for Perl extension Plack::Middleware::Deflater
 
+0.15  2027-01-01 16:39:55 PST
+        - Move test prerequisites from build to test in cpanfile, and drop the unused ExtUtils::MakeMaker one
+        - Declare x_static_install in META.json so cpanm and Caravan can install it without running Build.PL
+
 0.14  2024-05-12 12:08:29 PDT
         - remove .bak file #18 (skaji)
 

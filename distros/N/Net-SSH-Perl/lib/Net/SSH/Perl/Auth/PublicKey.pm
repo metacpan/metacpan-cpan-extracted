@@ -45,12 +45,27 @@ sub authenticate {
     }
     return $sent if $sent;
 
-    my $if = $ssh->config->get('identity_files') || [];
-    my $idx = $auth->{_identity_idx} || 0;
-    for my $f (@$if[$idx..$#$if]) {
-        $auth->{_identity_idx}++;
-        return 1 if $auth->_auth_identity($f);
+    my $attempts = $auth->{_identity_attempts} ||= $auth->_identity_attempts;
+    while (my $attempt = shift @$attempts) {
+        return 1 if $auth->_auth_identity(@$attempt);
     }
+    return 0;
+}
+
+# Like ssh, try each key file, and then the certificates for its key: the
+# one next to it, which ssh-keygen names with -cert.pub, and any from
+# CertificateFile. _certificate skips the ones for other keys.
+sub _identity_attempts {
+    my $auth = shift;
+    my $config = $auth->{ssh}->config;
+    my @certificates = @{ $config->get('certificate_files') || [] };
+    my @attempts;
+    for my $file (@{ $config->get('identity_files') || [] }) {
+        my %seen;
+        push @attempts, [ $file ], map { [ $file, $_ ] }
+            grep { !$seen{$_}++ && -s } "$file-cert.pub", @certificates;
+    }
+    \@attempts;
 }
 
 sub _auth_agent {
@@ -61,24 +76,89 @@ sub _auth_agent {
     $iter = $auth->{_identity_iter} = $agent->identity_iterator
         unless $iter = $auth->{_identity_iter};
     my($key, $comment) = $iter->();
-    return unless $key;
-    $auth->{ssh}->debug("Publickey: testing agent key '$comment'");
+    return unless defined $comment;    # no more keys
+    unless ($key) {
+        $auth->{ssh}->debug("Publickey: skipping agent key '$comment', which we can't use");
+        return;
+    }
+    # An RSA key needs the server's list to choose its signature algorithm
+    $key = Net::SSH::Perl::Key->new_identity_from_blob($key->as_blob, undef,
+        $auth->{ssh}{'server-sig-algs'}) or return;
+    $auth->{ssh}->debug("Publickey: testing agent key '$comment', " . $key->ssh_name);
+    $auth->_debug_certificate($key);
     $auth->_test_pubkey($key, \&agent_sign);
+}
+
+sub _debug_certificate {
+    my($auth, $key) = @_;
+    return unless $key->isa('Net::SSH::Perl::Key::Certificate');
+    my $ssh = $auth->{ssh};
+    $ssh->debug(sprintf "Publickey: it's a certificate with key ID '%s' for %s",
+        $key->key_id, join(', ', $key->principals) || 'any user');
+    $ssh->debug("Publickey: the certificate isn't valid now, but the server decides")
+        unless $key->is_valid;
 }
 
 sub _auth_identity {
     my $auth = shift;
+    my($auth_file, $cert_file) = @_;
+    my $ssh = $auth->{ssh};
+
+    my $key = $auth->_private_key($auth_file) or return 0;
+    if (defined $cert_file) {
+        $key = $auth->_certificate($cert_file, $key) or return 0;
+        $ssh->debug("Trying certificate '$cert_file' with key file '$auth_file'");
+        $auth->_debug_certificate($key);
+    }
+    else {
+        $ssh->debug("Trying pubkey authentication with key file '$auth_file'");
+    }
+
+    $auth->_sign_send_pubkey($key, \&key_sign);
+}
+
+# A certificate signs with the private key from the key file, so it has
+# to be for that key
+sub _certificate {
+    my $auth = shift;
+    my($cert_file, $key) = @_;
+    my $ssh = $auth->{ssh};
+
+    my $cert = Net::SSH::Perl::Key->read_certificate($cert_file,
+        \$ssh->{datafellows}, $ssh->{'server-sig-algs'});
+    unless ($cert) {
+        $ssh->debug("Can't use the certificate in '$cert_file'");
+        return;
+    }
+    # Not equal, since an ECDSA private key isn't equal to its public key
+    return unless $cert->key->as_blob eq $key->as_blob;
+    $cert->key($key);
+    $cert;
+}
+
+# Read each key file once, since it might ask for the passphrase
+sub _private_key {
+    my $auth = shift;
+    my($auth_file) = @_;
+    my $keys = $auth->{_private_keys} ||= {};
+    $keys->{$auth_file} = $auth->_read_private_key($auth_file)
+        unless exists $keys->{$auth_file};
+    $keys->{$auth_file};
+}
+
+sub _read_private_key {
+    my $auth = shift;
     my($auth_file) = @_;
     my $ssh = $auth->{ssh};
-    my($packet);
 
-	-s $auth_file or return 0;
+	-s $auth_file or return;
 
     my($key);
-    $ssh->debug("Trying pubkey authentication with key file '$auth_file'");
+    $ssh->debug("Reading key file '$auth_file'");
 
-    $key = Net::SSH::Perl::Key->read_private_pem($auth_file, '',
-        \$ssh->{datafellows}, $ssh->{'server-sig-algs'});
+    $key = eval { Net::SSH::Perl::Key->read_private_pem($auth_file, '',
+        \$ssh->{datafellows}, $ssh->{'server-sig-algs'}) };
+    $ssh->debug("Can't read '$auth_file': $@") if $@;
     if (!$key) {
         my $passphrase = "";
         if ($ssh->config->get('interactive')) {
@@ -88,15 +168,16 @@ sub _auth_identity {
             $ssh->debug("Will not query passphrase for '$auth_file' in batch mode.");
         }
 
-        $key = Net::SSH::Perl::Key->read_private_pem($auth_file,
-            $passphrase, \$ssh->{datafellows});
+        $key = eval { Net::SSH::Perl::Key->read_private_pem($auth_file,
+            $passphrase, \$ssh->{datafellows}, $ssh->{'server-sig-algs'}) };
+        $ssh->debug("Can't read '$auth_file': $@") if $@;
         if (!$key) {
             $ssh->debug("Loading private key failed.");
-            return 0;
+            return;
         }
     }
 
-    $auth->_sign_send_pubkey($key, \&key_sign);
+    $key;
 }
 
 sub agent_sign { $_[0]->mgr->agent->sign($_[1], $_[2]) }
@@ -157,7 +238,7 @@ sub _test_pubkey {
         $ssh->debug("PK_OK received without existing key state."), return
             unless $key && $cb;
 
-        my $s_key = Net::SSH::Perl::Key->new_from_blob($blob, undef,
+        my $s_key = Net::SSH::Perl::Key->new_identity_from_blob($blob, undef,
             $ssh->{'server-sig-algs'});
         $ssh->debug("Failed extracting key from blob, pkalgorithm is '$alg'"),
             return unless $s_key;
@@ -193,6 +274,11 @@ __END__
 
 Net::SSH::Perl::Auth::PublicKey - Perform publickey authentication
 
+=head1 DEPRECATED
+
+B<This module is part of Net::SSH::Perl, which is deprecated.> Use
+L<Net::OpenSSH> instead.
+
 =head1 SYNOPSIS
 
     use Net::SSH::Perl::Auth;
@@ -220,6 +306,12 @@ agent to sign a piece of data using the key, which the client sends
 to the server. If the server accepts an identity/key, authentication
 is successful.
 
+An identity in the agent can be an OpenSSH user certificate, which
+B<ssh-add> adds along with the key when it finds a F<-cert.pub> file.
+The client sends the certificate instead of the public key, and the
+agent signs with the key in it. It skips certificates that it doesn't
+support, such as DSA ones. See L<Net::SSH::Perl::Key::Certificate>.
+
 If the agent connection attempt fails, or if none of the identities
 returned from the agent allow for successful authentication,
 I<authenticate> then tries to load each of the user's private key
@@ -232,6 +324,12 @@ The signature is generated using the corresponding private key.
 The sshd receives the message and verifies the signature using the
 client's public key. If the verification is successful, the
 authentication succeeds.
+
+After each key file, the client tries any OpenSSH user certificates for
+its key, as B<ssh> does: the one next to it, such as
+F<id_ed25519-cert.pub>, and those from I<CertificateFile>. It sends the
+certificate instead of the public key, and signs with the private key
+from the file.
 
 When loading each of the private key files, the client first
 tries to load the key using an empty passphrase. If this

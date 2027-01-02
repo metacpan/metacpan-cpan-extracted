@@ -28,12 +28,12 @@
             "Bitcoin::BIP39" : "0",
             "Bitcoin::Crypto" : "0",
             "Class::Tiny" : "0",
-            "Crypt::PK::ECC::Schnorr" : "0",
+            "Crypt::PK::ECC::Schnorr" : "0.03",
             "Crypt::ScryptKDF" : "0",
             "CryptX" : "0",
             "JSON" : "0",
             "URI" : "0",
-            "perl" : "5.016",
+            "perl" : "5.036",
             "strictures" : "2"
          }
       },
@@ -49,6 +49,6 @@
    },
    "release_status" : "stable",
    "resources" : {},
-   "version" : "1.002003",
-   "x_serialization_backend" : "JSON::PP version 4.16"
+   "version" : "1.003001",
+   "x_serialization_backend" : "JSON::PP version 4.18"
 }

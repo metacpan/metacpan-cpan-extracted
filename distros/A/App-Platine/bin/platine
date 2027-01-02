@@ -1,0 +1,39 @@
+#!/usr/bin/perl -w
+
+use strict;
+use FindBin qw ($RealBin);
+
+# In the repository, the modules, the settings and the music are next to bin/
+
+my $top;
+
+BEGIN
+{
+  $top = "$RealBin/.." if (-f "$RealBin/../platine.conf.example");
+}
+
+use if (defined ($top)), lib => "$RealBin/../lib";
+use App::Platine;
+
+'App::Platine'->run ($top);
+
+__END__
+
+=encoding UTF-8
+
+=head1 NAME
+
+platine - play the music of this machine from the browser of a phone
+
+=head1 SYNOPSIS
+
+  platine                        # then open http://localhost:8282/
+  platine --data ~/Music --card CODEC
+  platine --show                 # print the settings in use
+  platine --help                 # list all the options
+
+=head1 DESCRIPTION
+
+See L<App::Platine>.
+
+=cut

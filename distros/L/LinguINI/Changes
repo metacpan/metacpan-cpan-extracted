@@ -1,0 +1,5 @@
+# Changes for LinguINI
+
+0.001_01 2027-01-01T05:04:34Z
+	* initial release of a lean and fast core-only INI-style config parser
+

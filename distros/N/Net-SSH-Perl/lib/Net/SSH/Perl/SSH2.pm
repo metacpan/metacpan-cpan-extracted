@@ -7,7 +7,7 @@ use Net::SSH::Perl::ChannelMgr;
 use Net::SSH::Perl::Packet;
 use Net::SSH::Perl::Buffer;
 use Net::SSH::Perl::Constants qw( :protocol :msg2 :hosts
-                                  CHAN_INPUT_CLOSED CHAN_INPUT_WAIT_DRAIN
+                                  CHAN_INPUT_OPEN CHAN_INPUT_CLOSED CHAN_INPUT_WAIT_DRAIN
                                   KEX_DEFAULT_PK_ALG );
 use Net::SSH::Perl::Cipher;
 use Net::SSH::Perl::AuthMgr;
@@ -17,8 +17,9 @@ use Net::SSH::Perl::Util qw( :hosts :win32 _read_yes_or_no );
 use base qw( Net::SSH::Perl );
 
 use Carp qw( croak );
-use File::Spec::Functions qw( catfile );
+use File::Spec::Functions qw( catfile devnull );
 use File::HomeDir ();
+use Time::HiRes ();
 
 use Errno;
 
@@ -28,7 +29,7 @@ $VERSION = $Net::SSH::Perl::VERSION;
 sub select_class { 'IO::Select' }
 
 sub _dup {
-    my($fh, $mode) = @_;
+    my($fh_name, $mode) = @_;
 
     if ( $^O eq 'MSWin32' ) {
         #
@@ -43,8 +44,11 @@ sub _dup {
     }
 
     my $dup = Symbol::gensym;
-    my $str = "${mode}&$fh";
-    open ($dup, $str) or die "Could not dupe: $!\n"; ## no critic
+    my $fd = open ($dup, "${mode}&$fh_name") ? fileno $dup : undef; ## no critic
+    # There might not be a real file there, such as under mod_perl
+    if (!defined $fd || $fd < 0) {
+        open $dup, $mode, devnull or die "Could not dupe: $!\n";
+        }
     $dup;
 }
 
@@ -160,8 +164,10 @@ sub client_input_hostkeys {
         $port = $serv[2];
     }
     my $u_hostfile = $ssh->{config}->get('user_known_hosts');
+    # ssh doesn't use the address for a host behind a ProxyCommand
+    my $no_address = $ssh->{session}{proxy_command} ? 1 : 0;
     my %known_keys = map { $_->fingerprint($fp_hash) => $_ }
-       _all_keys_for_host($host, $port, $u_hostfile);
+       _all_keys_for_host($host, $port, $u_hostfile, $no_address);
 
     my $retained = 0;
     my @new_keys;
@@ -186,7 +192,7 @@ sub client_input_hostkeys {
     }
     foreach my $key (@deprecated_keys) {
         $ssh->debug('Removing deprecated ' . $key->ssh_name . 'key from known hosts');
-        _remove_host_from_hostfile($host, $port, $u_hostfile, $key);
+        _remove_host_from_hostfile($host, $port, $u_hostfile, $key, $no_address);
     }
 
     if (@new_keys) {
@@ -227,7 +233,7 @@ sub client_input_hostkeys {
         my $hash_known_hosts = $ssh->config->get('hash_known_hosts');
         foreach my $key (@verified_keys) {
             $ssh->debug('Adding ' . $key->ssh_name . ' key to known hosts');
-            _add_host_to_hostfile($host, $port, $u_hostfile, $key, $hash_known_hosts);
+            _add_host_to_hostfile($host, $port, $u_hostfile, $key, $hash_known_hosts, $no_address);
         }
     }
     return 1;
@@ -262,13 +268,17 @@ sub login {
         $ssh->debug("Got channel open confirmation, requesting shell.");
         $channel->request("shell", 0);
     }
+    return 1;
 }
 
 sub _login {
     my $ssh = shift;
 
-    my $kex = Net::SSH::Perl::Kex->new($ssh);
-    $kex->exchange;
+    {
+        local $ssh->{_timeout} = $ssh->{config}->get('connect_timeout') || undef;
+        my $kex = Net::SSH::Perl::Kex->new($ssh);
+        $kex->exchange;
+        }
 
     my $amgr = Net::SSH::Perl::AuthMgr->new($ssh);
     $amgr->authenticate;
@@ -297,9 +307,11 @@ sub _make_input_channel_req {
         if ($rtype eq "exit-status") {
             $$r_exit = $packet->get_int32;
         }
+        # This only knows exit-status, which doesn't ask for an answer, so
+        # say that anything else failed, as RFC 4254 says
         if ($reply) {
-            my $r_packet = $channel->{ssh}->packet_start(SSH2_MSG_CHANNEL_SUCCESS);
-            $r_packet->put_int($channel->{remote_id});
+            my $r_packet = $channel->{ssh}->packet_start(SSH2_MSG_CHANNEL_FAILURE);
+            $r_packet->put_int32($channel->{remote_id});
             $r_packet->send;
         }
     };
@@ -308,6 +320,7 @@ sub _make_input_channel_req {
 sub cmd {
     my $ssh = shift;
     my($cmd, $stdin) = @_;
+    $ssh->_warn_unless_encoded($cmd, $stdin);
     my $cmgr = $ssh->channel_mgr;
     my $channel = $ssh->_session_channel;
     $channel->open;
@@ -321,15 +334,15 @@ sub cmd {
 
 			my $packet = $channel->request_start('pty-req', 0);
 
-			my($term) = $ENV{TERM} =~ /(\w+)/;
+			my $term = $ENV{TERM} // '';
 			$packet->put_str($term);
 			my $foundsize = 0;
 			if (eval "require Term::ReadKey") {
 				my @sz = Term::ReadKey::GetTerminalSize($ssh->sock);
 				if (defined $sz[0]) {
 					$foundsize = 1;
-					$packet->put_int32($sz[1]); # height
 					$packet->put_int32($sz[0]); # width
+					$packet->put_int32($sz[1]); # height
 					$packet->put_int32($sz[2]); # xpix
 					$packet->put_int32($sz[3]); # ypix
 				}
@@ -372,9 +385,12 @@ sub cmd {
             $channel->send_data($stdin);
 
             $channel->drain_outgoing;
-            $channel->{istate} = CHAN_INPUT_WAIT_DRAIN;
-            $channel->send_eof;
-            $channel->{istate} = CHAN_INPUT_CLOSED;
+            # It's closed already if the command didn't read all of its input
+            if ($channel->{istate} == CHAN_INPUT_OPEN) {
+                $channel->{istate} = CHAN_INPUT_WAIT_DRAIN;
+                $channel->send_eof;
+                $channel->{istate} = CHAN_INPUT_CLOSED;
+            }
         }
     });
 
@@ -383,6 +399,8 @@ sub cmd {
         _make_input_channel_req(\$exit));
 
     my $h = $ssh->{client_handlers};
+    # All of the input is from STDIN, unless a handler might send some
+    $channel->{only_rfd} = !defined $stdin && !$h->{stdout} && !$h->{stderr};
     my($stdout, $stderr);
     if (my $r = $h->{stdout}) {
         $channel->register_handler("_output_buffer",
@@ -418,7 +436,7 @@ sub shell {
     $channel->register_handler(SSH2_MSG_CHANNEL_OPEN_CONFIRMATION, sub {
         my($channel, $packet) = @_;
         my $r_packet = $channel->request_start('pty-req', 0);
-        my($term) = $ENV{TERM} =~ /(\S+)/;
+        my $term = $ENV{TERM} // '';
         $r_packet->put_str($term);
         my $foundsize = 0;
         if (eval "require Term::ReadKey") {
@@ -452,12 +470,13 @@ sub shell {
     });
 
     $ssh->debug("Entering interactive session.");
-    $ssh->client_loop;
+    $ssh->_with_raw_terminal( sub { $ssh->client_loop } );
 }
 
 sub open2 {
     my $ssh = shift;
     my($cmd) = @_;
+    $ssh->_warn_unless_encoded($cmd);
 
     require Net::SSH::Perl::Handle::SSH2;
 
@@ -522,14 +541,23 @@ sub client_loop {
     my $h = $cmgr->handlers;
     my $select_class = $ssh->select_class;
 
+    # As ssh does, ask the server to answer after each quiet interval, and
+    # give up after ServerAliveCountMax requests in a row go unanswered
+    my $interval = $ssh->{config}->get('server_alive_interval');
+    my $count_max = $ssh->{config}->get('server_alive_count_max');
+    my $quiet_since = Time::HiRes::time();
+    my $unanswered = 0;
+
     CLOOP:
     $ssh->{_cl_quit_pending} = 0;
     while (!$ssh->_quit_pending) {
         while (my $packet = Net::SSH::Perl::Packet->read_poll($ssh)) {
+            $quiet_since = Time::HiRes::time();
+            $unanswered = 0;
             if (my $code = $h->{ $packet->type }) {
                 $code->($cmgr, $packet);
             }
-            else {
+            elsif (!$packet->_answer_unknown) {
                 $ssh->debug("Warning: ignore packet type " . $packet->type);
             }
         }
@@ -543,12 +571,32 @@ sub client_loop {
         $cmgr->prepare_channels($rb, $wb);
 
         #last unless $cmgr->any_open_channels;
-        my $oc = grep { defined } @{ $cmgr->{channels} };
-        last unless $oc > 1;
+        # Channel 0 is the one from login, which might be closed already
+        last unless grep { defined($_) && $_->{id} } @{ $cmgr->{channels} };
 
-        my($rready, $wready) = $select_class->select($rb, $wb);
+        my $wait;
+        if ($interval) {
+            $wait = $quiet_since + $interval - Time::HiRes::time();
+            $wait = 0 if $wait < 0;
+        }
+        $! = 0;
+        my($rready, $wready) = $select_class->select($rb, $wb, undef, $wait);
+        my $asked;
+        if ($interval && Time::HiRes::time() - $quiet_since >= $interval) {
+            croak "Timeout, server $ssh->{host} not responding"
+                if ++$unanswered > $count_max;
+            $ssh->debug("Asking the server to answer");
+            my $packet = $ssh->packet_start(SSH2_MSG_GLOBAL_REQUEST);
+            $packet->put_str('keepalive@openssh.com');
+            $packet->put_int8(1);
+            $packet->send;
+            $quiet_since = Time::HiRes::time();
+            $asked = 1;
+        }
         unless (defined $rready or defined $wready) {
-            next if ( $!{EAGAIN} || $!{EINTR} );
+            # With no error, the wait ended, maybe a little early, as on
+            # Windows, so wait for the rest
+            next if $asked || (defined $wait && !$!) || $!{EAGAIN} || $!{EINTR};
             die "select: $!";
         }
 
@@ -561,7 +609,10 @@ sub client_loop {
 				if (! defined $len) {
 					croak "Connection failed: $!\n";
 				}
-                $ssh->break_client_loop if $len == 0;
+                if ($len == 0) {
+                    $ssh->{_remote_closed} = 1;
+                    $ssh->break_client_loop;
+                }
                 ($buf) = $buf =~ /(.*)/s;  ## Untaint data. Anything allowed.
                 $ssh->incoming_data->append($buf);
             }
@@ -583,6 +634,11 @@ __END__
 =head1 NAME
 
 Net::SSH::Perl::SSH2 - SSH2 implementation
+
+=head1 DEPRECATED
+
+B<This module is part of Net::SSH::Perl, which is deprecated.> Use
+L<Net::OpenSSH> instead.
 
 =head1 SYNOPSIS
 

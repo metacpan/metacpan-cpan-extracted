@@ -5,7 +5,7 @@ use strict;
 use warnings;
 use JSON::PP qw(encode_json);
 
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 
 sub new {
     my ($class, %args) = @_;
@@ -31,3 +31,27 @@ sub record {
 sub events { $_[0]->{events} }
 
 1;
+
+=pod
+
+=head1 FUNCTIONS
+
+=head2 new
+
+=for ref
+
+C<new> in L<PDL::ML::Agent::Trace> (PDL::ML::Agent::Trace public interface).
+
+=head2 record
+
+=for ref
+
+C<record> in L<PDL::ML::Agent::Trace> (PDL::ML::Agent::Trace public interface).
+
+=head2 events
+
+=for ref
+
+C<events> in L<PDL::ML::Agent::Trace> (PDL::ML::Agent::Trace public interface).
+
+=cut

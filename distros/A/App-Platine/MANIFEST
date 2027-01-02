@@ -1,0 +1,28 @@
+bin/platine
+Changes
+doc/pages.png
+lib/App/Platine.pm
+lib/Platine/Player/MPlayer.pm
+lib/Platine/Player/MPV.pm
+lib/Platine/Player.pm
+lib/Platine/Settings.pm
+lib/Platine/WebServer.pm
+lib/Platine/www/platine.png
+lib/Platine/www/script.js
+lib/Platine/www/style.css
+LICENSE
+Makefile.PL
+MANIFEST
+MANIFEST.SKIP
+platine.conf.example
+platine.service
+radio.txt
+README.md
+t/bin/amixer
+t/bin/mplayer
+t/bin/mpv
+t/mplayer.t
+t/mpv.t
+t/server.pl
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

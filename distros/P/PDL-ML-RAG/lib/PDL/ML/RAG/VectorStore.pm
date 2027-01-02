@@ -10,7 +10,7 @@ use Scalar::Util qw(blessed);
 use PDL::LiteF;
 use PDL::ML::RAG qw(normalize_vec);
 
-our $VERSION = '0.017';
+our $VERSION = '0.018';
 
 sub new {
     my ($class, %args) = @_;
@@ -137,3 +137,27 @@ sub search {
 }
 
 1;
+
+=pod
+
+=head1 FUNCTIONS
+
+=head2 new
+
+=for ref
+
+C<new> in L<PDL::ML::RAG::VectorStore> (PDL::ML::RAG::VectorStore public interface).
+
+=head2 upsert
+
+=for ref
+
+C<upsert> in L<PDL::ML::RAG::VectorStore> (PDL::ML::RAG::VectorStore public interface).
+
+=head2 search
+
+=for ref
+
+C<search> in L<PDL::ML::RAG::VectorStore> (PDL::ML::RAG::VectorStore public interface).
+
+=cut

@@ -1,5 +1,15 @@
 Revision history for PDL-ML-Transformers
 
+<<<<<<< HEAD
+0.003  2027-01-01
+    - Document public functions with =for ref under =head1 FUNCTIONS for PDL::Doc indexing.
+=======
+{{$NEXT}}
+    - Document every public function under FUNCTIONS or METHODS with a =for ref line, so that pdldoc lists it, and test this in t/pdldoc.t.
+    - Remove t/00-load.t from MANIFEST: there is no such file.
+    - Add the issue-notify workflow, which reports issues and pull requests in #pdl.
+>>>>>>> upstream/main
+
 0.002  2026-12-24
     - chore: apply PDLPorters review hygiene (tests, pdldoc_add, ndarray wording, CI)
 

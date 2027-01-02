@@ -12,6 +12,7 @@ our %EXPORT_TAGS = (
   'all' => [
     qw(
       num2word
+      format_euros
       )
   ]
 );
@@ -21,7 +22,9 @@ our @EXPORT_OK = ( @{ $EXPORT_TAGS{'all'} } );
 our @EXPORT = qw(
 );
 
-our $VERSION = '1.07';
+our $VERSION = '1.08';
+
+=encoding iso-8859-1
 
 =head1 NAME
 
@@ -29,7 +32,7 @@ Lingua::PT::Nums2Words - Converts numbers to Portuguese words
 
 =head1 SYNOPSIS
 
-  use Lingua::PT::Nums2Words qw/num2word/;
+  use Lingua::PT::Nums2Words qw/num2word format_euros/;
 
   $result = num2word(5);
   # $result now holds 'cinco'
@@ -43,11 +46,11 @@ Lingua::PT::Nums2Words - Converts numbers to Portuguese words
 Nums2Words converts numbers to Portuguese words (works with numbers
 ranging from 0 to 999.999.999.999.999).
 
-Does not support negative numbers.
+Use C<format_euros> for monetary amounts.
 
 =head2 num2word
 
-This is the only function in this module. It turns numbers into words.
+Converts non-negative integers to words.
 
   $number = num2word(77);
   # $number now holds "setenta e sete"
@@ -152,6 +155,50 @@ sub num2word {
   } @numbers;
 
   return wantarray ? @results : $results[0];
+}
+
+=head2 format_euros
+
+  format_euros('1000.05');  # mil euros e cinco cêntimos
+  format_euros('1,5');      # um euro e cinquenta cêntimos
+  format_euros('.01');      # um cêntimo
+  format_euros('-2');       # menos dois euros
+
+Converts a single euro amount to Portuguese words. Pass a decimal string
+to preserve the exact amount. An optional leading minus sign is allowed.
+Use a dot or comma followed by one or two digits for cents. The whole
+part may be omitted for amounts below one euro.
+
+Zero is C<zero euros>. Otherwise, zero units are omitted.
+Returns C<undef> for invalid input, including thousands separators,
+more than two fractional digits or a whole part above 999999999999999.
+No rounding is performed.
+
+=cut
+
+sub format_euros {
+  my ($amount) = @_;
+  return undef unless @_ == 1 && defined $amount
+    && $amount =~ /\A(-?)([0-9]*)(?:[.,]([0-9]{1,2}))?\z/;
+  my ($sign, $euros, $cents) = ($1, $2, $3);
+  return undef unless length($euros) || defined $cents;
+
+  $euros =~ s/^0+//;
+  return undef if length($euros) > 15;
+  $cents = 0 unless defined $cents;
+  $cents *= 10 if length($cents) == 1;
+  return 'zero euros' unless $euros || $cents != 0;
+
+  my @parts;
+  if ($euros) {
+    my $unit = $euros == 1 ? ' euro' : ' euros';
+    $unit = ' de euros' if $euros =~ /000000\z/;
+    push @parts, num2word($euros) . $unit;
+  }
+  if ($cents != 0) {
+    push @parts, num2word($cents) . ($cents == 1 ? ' cêntimo' : ' cêntimos');
+  }
+  return ($sign ? 'menos ' : '') . join(' e ', @parts);
 }
 
 1;

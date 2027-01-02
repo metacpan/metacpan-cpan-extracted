@@ -1,3 +1,25 @@
+0.001005 2027-01-01
+    - Raise the minimum supported Perl version from 5.16 to 5.36.
+    - Reject handles with a HandleSetErr callback or PRAGMA count_changes
+      enabled at construction and before deployment, transactions and writes.
+      These settings can hide failed owner inserts or misreport new blobs.
+    - Avoid a crash when a connection closes during commit. Preserve the
+      original error without querying the closed SQLite handle.
+    - Reject disconnected or occupied handles at construction and before
+      schema deployment or a managed transaction.
+    - Require metadata changes, blob preparation and blob deletion to run
+      inside with_transaction on the same handle.
+    - Prevent DBI HandleError from hiding failures during transactions and
+      schema deployment.
+    - Enable foreign keys for standalone metadata stores and detect automatic
+      rollbacks before returning a callback result.
+    - Bind uploads as binary data to preserve bytes on Unicode-enabled handles.
+    - Roll back failed SQLite commits so a later upload cannot publish the
+      failed upload's bytes, descriptor, or ownership record.
+    - Restore foreign key enforcement after a failed legacy migration commit.
+    - Require DBD::SQLite 1.64 or later to detect open SQLite transactions
+      even when DBI reports AutoCommit enabled.
+
 0.001004 2026-07-17
     - Index owner metadata by blob hash for faster owner counts and deletion.
 

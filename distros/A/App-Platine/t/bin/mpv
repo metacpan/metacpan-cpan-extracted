@@ -1,0 +1,63 @@
+#!/usr/bin/env perl
+
+# False mpv: obeys the JSON commands used by Platine::Player::MPV, writes what it does in $PLATINE_TEST_LOG
+
+use strict;
+use warnings;
+use FileHandle;
+use IO::Socket::UNIX;
+use JSON::PP;
+
+my $log = 'FileHandle'->new ($ENV{PLATINE_TEST_LOG}, 'a') or die ("$!");
+$log->autoflush (1);
+
+my ($path) = map { m/^--input-ipc-server=(.*)/so ? $1 : () } @ARGV;
+my ($list) = map { m/^--playlist=(.*)/so         ? $1 : () } @ARGV;
+my ($pos)  = map { m/^--playlist-start=(\d+)/o   ? $1 : () } @ARGV;
+my @file = defined ($list) ? ($list) : grep { m,^(?:/|\w+://),o } @ARGV;
+$pos //= 0;
+
+$log->print ("start $$ " . (defined ($list) ? 'playlist ' : '') . join ('|', @file) . "\n");
+
+my %prop = ('time-pos' => 1.5, duration => 180, pause => JSON::PP::false (), metadata => {});
+my $json = 'JSON::PP'->new ();
+
+my $server = 'IO::Socket::UNIX'->new (Local => $path, Listen => 1) or die ("$path: $!");
+my $socket = $server->accept ();
+
+while (my $line = <$socket>)
+  {
+    my $request = $json->decode ($line);
+    my ($name, @args) = @{ $request->{command} };
+    my ($error, $data) = ('success', undef);
+
+    $log->print ("command $line") unless ($name eq 'get_property');
+
+    if ($name eq 'get_property')
+      {
+        my %value = (%prop, path => $file[$pos], 'playlist-pos' => $pos, 'playlist-count' => scalar (@file));
+        exists ($value{$args[0]}) ? ($data = $value{$args[0]}) : ($error = 'property not found');
+      }
+    elsif (($name eq 'set_property') && ($args[0] eq 'playlist-pos'))
+      {
+        $pos = $args[1];
+      }
+    elsif ($name eq 'loadfile')
+      {
+        push (@file, $args[0]);
+      }
+    elsif ($name eq 'seek')
+      {
+        exit (0) if ($args[0] == 999);   # the tests use this position to simulate the death of the player
+        $prop{'time-pos'} = $args[0] + ($args[1] eq 'relative' ? $prop{'time-pos'} : 0);
+      }
+    elsif ($name eq 'cycle')
+      {
+        $prop{pause} = $prop{pause} ? JSON::PP::false () : JSON::PP::true ();
+      }
+
+    # An event, as mpv sends them at any time, then the answer
+    print $socket $json->encode ({event => 'idle'}) . "\n";
+    print $socket $json->encode ({request_id => $request->{request_id}, error => $error, data => $data}) . "\n";
+    $socket->flush ();
+  }

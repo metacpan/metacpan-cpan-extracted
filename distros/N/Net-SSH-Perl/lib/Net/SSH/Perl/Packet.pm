@@ -16,6 +16,7 @@ use Net::SSH::Perl::Constants qw(
     SSH2_MSG_DISCONNECT
     SSH2_MSG_DEBUG
     SSH2_MSG_IGNORE
+    SSH2_MSG_UNIMPLEMENTED
     MAX_PACKET_SIZE );
 use Net::SSH::Perl::Buffer;
 
@@ -43,10 +44,10 @@ sub read {
 
     while (1) {
         if (my $packet = $class->read_poll($ssh)) {
+            next if $packet->_answer_unknown;
             return $packet;
         }
-        my $s = IO::Select->new( $sock );
-        my @ready = $s->can_read;
+        $ssh->_wait_for_server;
         my $buf;
         my $len = sysread $sock, $buf, 8192;
         croak "Connection closed by remote host." if $len == 0;
@@ -61,6 +62,25 @@ sub read {
         $ssh->incoming_data->append($buf);
     }
 }
+
+# The types of messages that SSH2 defines (RFC 4250, section 4.1)
+my %defined = map { $_ => 1 } 1 .. 7, 20 .. 21, 30 .. 53, 60 .. 82, 90 .. 100;
+
+# Answer a message that SSH2 doesn't define, so the caller can ignore it
+# (RFC 4253, section 11.4). Don't do that before the first key exchange is
+# done: nothing is encrypted yet, so the message could be from anyone.
+sub _answer_unknown {
+    my $packet = shift;
+    my $ssh = $packet->{ssh};
+    return if $ssh->protocol != PROTOCOL_SSH2 || !$ssh->kex;
+    return if $defined{ $packet->type };
+
+    $ssh->debug("Ignoring a message with the unknown type " . $packet->type);
+    my $answer = $ssh->packet_start(SSH2_MSG_UNIMPLEMENTED);
+    $answer->put_int32($ssh->{session}{seqnr_in} - 1);
+    $answer->send;
+    return 1;
+    }
 
 sub read_poll {
     my $class = shift;
@@ -321,7 +341,7 @@ sub send_ssh1 {
     $output->put_chars($data);
 
     my $sock = $ssh->sock;
-    syswrite $sock, $output->bytes, $output->length;
+    _write($sock, $output->bytes);
 }
 
 sub send_ssh2 {
@@ -373,8 +393,26 @@ sub send_ssh2 {
     $ssh->{session}{seqnr_out}++;
 
     my $sock = $ssh->sock;
-    syswrite $sock, $output->bytes, $output->length;
+    _write($sock, $output->bytes);
 }
+
+# The socket can take only part of the packet, or none of it
+sub _write {
+    my($sock, $data) = @_;
+    my $sent = 0;
+    while ($sent < length $data) {
+        my $len = syswrite $sock, $data, length($data) - $sent, $sent;
+        if (defined $len) {
+            $sent += $len;
+            }
+        elsif ($! == EAGAIN || $! == EWOULDBLOCK || $! == EINTR) {
+            IO::Select->new($sock)->can_write;
+            }
+        else {
+            croak "Write to socket failed: $!";
+            }
+        }
+    }
 
 sub type {
     my $pack = shift;
@@ -404,6 +442,11 @@ __END__
 =head1 NAME
 
 Net::SSH::Perl::Packet - Packet layer of SSH protocol
+
+=head1 DEPRECATED
+
+B<This module is part of Net::SSH::Perl, which is deprecated.> Use
+L<Net::OpenSSH> instead.
 
 =head1 SYNOPSIS
 

@@ -1,3 +1,73 @@
+1.004000   2027-01-01
+
+  - Raise the minimum supported Perl version from 5.16 to 5.36.
+
+  - Require Crypt::PK::ECC::Schnorr 0.03 or later for corrected CPAN
+    metadata that declares its Crypt::PRNG dependency.
+
+  - Check expiration when selecting limited in-memory results so a
+    clock tick cannot discard an already selected match. Look up
+    repeated tag values once per filter.
+
+  - Use the in-memory time index for small limits on popular authors,
+    kinds and tag values. Avoid sorting candidates for counts and sorting them
+    twice for unlimited queries.
+
+  - Match decimal kinds with leading zeros consistently in stored and
+    live queries, counts, replacements and coordinate lookups. Check
+    this behavior in the shared relay store tests.
+
+  - Use one PostgreSQL candidate snapshot for multi-filter each_visible,
+    REQ and COUNT reads, including during concurrent replacements.
+
+  - Preserve large decimal bounds in authorized reads and large limits
+    in retained history scans.
+
+  - Document Net::Nostr::RelayStore::SQLite and Net::Nostr::RelayStore::Postgres
+    as optional persistent stores. Only those distributions require DBI
+    and their respective database drivers.
+
+  - Require Net::Nostr::Core 1.003001 for flag tags and consistent
+    matching of decimal kind strings across query and cursor paths.
+
+  - Add RelayStore::Test contract tests for interchangeable backends.
+    Count overlapping matches toward each query filter's limit before
+    deduplicating the results. Check each filter predicate independently,
+    call cursors in scalar context and check transactions for callback
+    replay and unintended nesting.
+
+  - Add history_cursor for local scans of retained events, including
+    expired events. Add Relay->each_visible for authorized reads with
+    per-filter limits, deduplication and optional cursor streaming.
+    Recheck access and expiration before delivery. Inherited memory scans
+    require a subclass read guard. Rolling back clear invalidates active
+    scans.
+
+  - Add optional with_transaction support to relay stores. The default
+    in-memory store now rolls back failed replacements, deletion requests,
+    group updates and local batch writes, including capacity evictions.
+    RelayStore subclasses must override with_transaction to opt in.
+
+  - Reject incomplete group deletions. Resolve NIP-29 previous references
+    in a single pass using a cursor when available. Close Negentropy
+    sessions before local writes when group policy is enabled.
+
+  - Continue live delivery to other subscriptions after an authorization
+    check or send fails for one subscriber.
+
+  - Acknowledge and broadcast successful publications only after commit.
+    Report storage failures with a negative OK and keep diagnostics local.
+    Group policy exceptions now stringify to the client-facing reason.
+
+  - Stream ordered candidates from optional store cursors for REQ, COUNT
+    and Negentropy. Apply authorization before REQ limits and merge
+    overlapping filters in timestamp and ID order. Existing stores
+    continue to materialize one query at a time.
+
+  - Report stored event read failures with CLOSED or NEG-ERR. Remove
+    failed REQ subscriptions even after partial delivery and keep store
+    diagnostics out of client responses.
+
 1.002000   2026-09-08
 
   - Require Net::Nostr::Core 1.002000 or later for the September protocol

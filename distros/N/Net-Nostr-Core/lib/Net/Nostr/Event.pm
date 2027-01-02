@@ -57,6 +57,15 @@ sub sig {
     return $self->{sig};
 }
 
+# Hash indexes and signing must agree even for Perl dual-valued scalars.
+sub _normalize_kind {
+    my ($kind) = @_;
+    return undef unless defined($kind) && !ref($kind) && $kind =~ /\A[0-9]+\z/;
+    my $number = 0 + "$kind";
+    return undef if $number > 65535 || $number != $kind;
+    return $number;
+}
+
 sub new {
     my $class = shift;
     my $self = bless { Net::Nostr::_ConstructorArgs::normalize(@_) }, $class;
@@ -72,8 +81,9 @@ sub new {
 
     croak "kind is required"
         unless defined $self->{kind};
+    $self->{kind} = _normalize_kind($self->{kind});
     croak "kind must be an integer between 0 and 65535"
-        unless $self->{kind} =~ /\A\d+\z/ && $self->{kind} >= 0 && $self->{kind} <= 65535;
+        unless defined $self->{kind};
 
     croak "content is required"
         unless defined $self->{content};
@@ -396,7 +406,11 @@ Croaks if any required field is missing or if values fail format validation:
 
 =item * C<pubkey> must be 64-character lowercase hex
 
-=item * C<kind> must be an integer between 0 and 65535
+=item * C<kind> must be an integer between 0 and 65535. ASCII decimal
+strings are accepted and converted to integers. Leading zeros have no
+effect on the kind, event ID or signature verification. References,
+including decoded JSON booleans, are rejected. A scalar's numeric
+value must agree with its decimal digits.
 
 =item * C<content> must be defined and must not be a reference; empty strings are allowed
 
@@ -416,7 +430,9 @@ Strict wire parser. Constructs an event from a hashref received over the
 wire (e.g. from JSON-decoded protocol messages). All seven NIP-01 event
 fields are required: C<id>, C<pubkey>, C<created_at>, C<kind>, C<tags>,
 C<content>, C<sig>. No defaults are applied. Croaks if any field is
-missing, undefined, or fails format validation.
+missing, undefined, or fails format validation. The same C<kind> checks
+and decimal normalization as L</new> apply. Call L</validate> to verify
+the event ID and signature.
 
 Content references, including decoded JSON arrays, objects, and booleans,
 are rejected during parsing, before any later C<validate> call.
@@ -461,7 +477,7 @@ Returns the event creation timestamp. Read-only.
 
     my $kind = $event->kind;  # 1
 
-Returns the event kind (integer). Read-only.
+Returns the event kind as an integer without leading zeros. Read-only.
 
 =head2 tags
 

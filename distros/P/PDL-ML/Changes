@@ -2,6 +2,9 @@ Revision history for PDL-ML
 
 {{$NEXT}}
 
+0.010  2027-01-01
+    - Document public functions with =for ref under =head1 FUNCTIONS for PDL::Doc indexing.
+
 0.009  2026-12-31
     - Require explicit X_test in Test::PDL::ML::is_trainer_compliant() instead of silently defaulting to X.
     - Call check_badflag() before rejecting BAD losses in PDL::ML::Train and Test::PDL::ML.

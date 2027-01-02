@@ -7,7 +7,7 @@ plan skip_all => 'AUTHOR_TESTING is not set'
     unless $ENV{AUTHOR_TESTING};
 
 my $dist = "$FindBin::Bin/..";
-my $version = '0.001004';
+my $version = '0.001005';
 my $net_blossom_version = '0.001001';
 my $server_version = '0.001003';
 
@@ -42,10 +42,12 @@ if (-f $changes_path) {
         <$fh>;
     };
 
-    like($changes, qr/^$version\s+\d{4}-\d{2}-\d{2}$/m, 'Changes records release version and date');
+    like($changes, qr/\A\Q$version\E\s+\d{4}-\d{2}-\d{2}$/m, 'Changes records release version and date');
 
     my ($release_changes) = $changes =~ /^\Q$version\E\s+\d{4}-\d{2}-\d{2}\n(.*?)(?=^\S|\z)/ms;
-    like($release_changes, qr/Index owner metadata by blob hash/, 'release records the owner hash index');
+    like($release_changes, qr/pg_placeholder_dollaronly/, 'release records the placeholder restriction');
+    my ($index_changes) = $changes =~ /^0\.001004\s+2026-07-17\n(.*?)(?=^\S|\z)/ms;
+    like($index_changes, qr/Index owner metadata by blob hash/, 'previous release records the owner hash index');
     unlike($release_changes, qr/C<[^>]+>/, 'release changes use plain text');
 
     my ($range_changes) = $changes =~ /^0\.001003\s+2026-07-16\n(.*?)(?=^\S|\z)/ms;

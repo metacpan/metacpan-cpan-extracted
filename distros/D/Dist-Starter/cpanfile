@@ -8,8 +8,9 @@ on configure => sub {
   requires 'File::Basename'                => '0';
   requires 'File::ShareDir::Install'       => '0';
   requires 'File::Spec::Functions'         => '0';
-  requires 'Module::Loaded'                => '0';
+  requires 'Module::Load'                  => '0.40';    # Use by Module::Load::Conditional::can_load() under the hood
   requires 'Module::Load::Conditional'     => '0';
+  requires 'Module::Loaded'                => '0';
   requires 'strict'                        => '0';
   requires 'warnings'                      => '0'
 };
@@ -44,5 +45,6 @@ on test => sub {
 
 on develop => sub {
   requires 'Perl::Tidy'         => '0';
+  requires 'Test::Kwalitee'     => '0';
   requires 'Test::Perl::Critic' => '0'
 }

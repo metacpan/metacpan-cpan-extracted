@@ -8,7 +8,7 @@ use Exporter 'import';
 use PDL::LiteF;
 use PDL::ML::Quantize qw(to_fp16 from_fp16);
 
-our $VERSION = '0.016';
+our $VERSION = '0.017';
 
 our @EXPORT_OK = qw(
     search_awq_scales
@@ -26,6 +26,38 @@ PDL::ML::Quantize::AWQ - Vectorized Activation-Aware Weight Quantization (AWQ) i
 
 Implements chunked, fully vectorized AWQ scale search and symmetric
 group-wise INT4 weight quantization/dequantization over C<PDL> ndarrays.
+
+=head1 FUNCTIONS
+
+=head2 search_awq_scales
+
+=for ref
+
+C<search_awq_scales> in L<PDL::ML::Quantize::AWQ> (Vectorized Activation-Aware Weight Quantization (AWQ) in PDL).
+
+=head2 quantize_awq_int4
+
+=for ref
+
+C<quantize_awq_int4> in L<PDL::ML::Quantize::AWQ> (Vectorized Activation-Aware Weight Quantization (AWQ) in PDL).
+
+=head2 dequantize_awq_int4
+
+=for ref
+
+C<dequantize_awq_int4> in L<PDL::ML::Quantize::AWQ> (Vectorized Activation-Aware Weight Quantization (AWQ) in PDL).
+
+=head2 quantize_awq_int4_modelopt
+
+=for ref
+
+C<quantize_awq_int4_modelopt> in L<PDL::ML::Quantize::AWQ> (Vectorized Activation-Aware Weight Quantization (AWQ) in PDL).
+
+=head2 dequantize_awq_int4_modelopt
+
+=for ref
+
+C<dequantize_awq_int4_modelopt> in L<PDL::ML::Quantize::AWQ> (Vectorized Activation-Aware Weight Quantization (AWQ) in PDL).
 
 =cut
 

@@ -7,7 +7,7 @@ build_requires:
 configure_requires:
   strictures: '2'
 dynamic_config: 1
-generated_by: 'ExtUtils::MakeMaker version 7.76, CPAN::Meta::Converter version 2.150010'
+generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013'
 license: gpl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -19,15 +19,15 @@ no_index:
     - inc
 requires:
   Class::Tiny: '1.001'
-  DBD::SQLite: '0'
+  DBD::SQLite: '1.64'
   DBI: '0'
   Net::Blossom: '0.001001'
   Net::Blossom::Server: '0.001003'
-  perl: '5.016'
+  perl: '5.036'
   strictures: '2'
 resources:
   bugtracker: https://github.com/NicholasBHubbard/Net-Blossom/issues
   homepage: https://github.com/NicholasBHubbard/Net-Blossom
   repository: https://github.com/NicholasBHubbard/Net-Blossom.git
-version: '0.001004'
+version: '0.001005'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

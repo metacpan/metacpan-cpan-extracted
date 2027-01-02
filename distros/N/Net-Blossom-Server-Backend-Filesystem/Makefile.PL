@@ -10,7 +10,7 @@ WriteMakefile(
     ABSTRACT         => 'Filesystem storage backend for Net::Blossom::Server',
     AUTHOR           => 'Net::Blossom contributors',
     LICENSE          => 'gpl_3',
-    MIN_PERL_VERSION => '5.016',
+    MIN_PERL_VERSION => '5.036',
     CONFIGURE_REQUIRES => {
         'strictures' => '2',
     },

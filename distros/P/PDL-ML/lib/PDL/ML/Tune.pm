@@ -8,7 +8,7 @@ use Exporter qw(import);
 use PDL::LiteF;
 use Scalar::Util qw(blessed looks_like_number);
 
-our $VERSION = '0.009';
+our $VERSION = '0.010';
 
 our @EXPORT_OK = qw(
     cross_validate

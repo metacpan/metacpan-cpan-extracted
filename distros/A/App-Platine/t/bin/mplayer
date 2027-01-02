@@ -1,0 +1,54 @@
+#!/usr/bin/env perl
+
+# False mplayer: opens the files in turn, obeys the commands used by platine, writes what it does in $PLATINE_TEST_LOG
+
+use strict;
+use warnings;
+use FileHandle;
+
+STDOUT->autoflush (1);
+
+my $log = 'FileHandle'->new ($ENV{PLATINE_TEST_LOG}, 'a') or die ("$!");
+$log->autoflush (1);
+
+my ($fifo) = map { m/^file=(.*)/so ? $1 : () } @ARGV;
+my @file = grep { m,^(?:/|\w+://),o } @ARGV;
+my $list = grep { $_ eq '-playlist' } @ARGV;
+
+$log->print ("start $$ " . ($list ? 'playlist ' : '') . join ('|', @file) . "\n");
+
+my ($pos, $time) = (0, 1.5);
+my $fh = 'FileHandle'->new ($file[$pos], 'r');
+
+sysopen (my $in, $fifo, 0) or die ("$fifo: $!");
+
+while (my $line = <$in>)
+  {
+    chomp ($line);
+
+    if ($line =~ m/get_property (\w+)/o)
+      {
+        my %prop = (time_pos => $time, length => 180);
+        print exists ($prop{$1}) ? "ANS_$1=$prop{$1}\n" : "ANS_ERROR=PROPERTY_UNKNOWN\n";
+        next;
+      }
+
+    $log->print ("command $line\n");
+
+    if ($line =~ m/^pt_step \+?(-?\d+)/o)
+      {
+        next unless (($pos + $1 >= 0) && ($pos + $1 <= $#file));
+        $pos += $1;
+        $fh = 'FileHandle'->new ($file[$pos], 'r');
+      }
+    elsif ($line =~ m/seek ([\d.]+) 2$/o)
+      {
+        exit (0) if ($1 == 999);   # the tests use this position to simulate the death of mplayer
+        $time = $1;
+      }
+    elsif ($line =~ m/^loadfile "(.*)" 1$/o)
+      {
+        (my $name = $1) =~ s/\\(.)/$1/go;
+        push (@file, $name);
+      }
+  }

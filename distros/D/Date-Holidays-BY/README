@@ -9,35 +9,21 @@ Install from CPAN:
 
 	cpan Date::Holidays::BY
 
-or use cpanminus:
+or use cpanminus / cpm:
 
 	cpanm Date::Holidays::BY
+	cpm install Date::Holidays::BY
 
+To install from source or GitHub:
 
-To install this package from source:
+	cpanm https://github.com/bes-internal/Date-Holidays-BY.git
+	cpanm .
+
+or manually (requires Module::Build::Tiny):
 
 	perl Build.PL
 	./Build
 	./Build install
-
-or use cpanminus:
-
-	cpanm .
-
-
-DEVELOP CPAN RELEASE
-
-Install cpm ( https://metacpan.org/pod/App::cpm  ), then dependencies:
-	cpanm App::cpm
-	perl dev/dev.pl
-Do something with code and test:
-	perl dev/exec.pl dzil test
-	(don't forget to change: dist.ini copyright_year and release; .pm copyright year; Changes)
-	perl dev/exec.pl dzil build
-	(git commit/push)
-	perl dev/exec.pl dzil release (sets the tag verstion in git)
-Clean dependencies and build:
-	perl dev/clean-dev.pl
 
 
 SUPPORT AND DOCUMENTATION
@@ -54,7 +40,7 @@ You can also look for information at:
 
 COPYRIGHT AND LICENCE
 
-Copyright © 2017-2026 Vladimir Varlamov <bes.internal@gmail.com>
+Copyright © 2017-2027 Vladimir Varlamov <bes.internal@gmail.com>
 This module is adapted copy of Date-Holidays-RU:
 Copyright © 2014 Alexander Nalobin <alexander@nalobin.ru>
 

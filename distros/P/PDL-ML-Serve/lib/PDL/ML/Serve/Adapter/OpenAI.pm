@@ -7,7 +7,7 @@ use Carp qw(croak);
 use JSON::PP ();
 use PDL::ML::Serve::Schema;
 
-our $VERSION = '0.017';
+our $VERSION = '0.018';
 
 my $_ID_SEQ = 0;
 
@@ -116,3 +116,152 @@ sub format_error {
 }
 
 1;
+
+<<<<<<< HEAD
+=pod
+
+=head1 FUNCTIONS
+=======
+__END__
+
+=head1 NAME
+
+PDL::ML::Serve::Adapter::OpenAI - Convert between the OpenAI chat API and plain Perl data
+
+=head1 SYNOPSIS
+
+    use PDL::ML::Serve::Adapter::OpenAI;
+
+    my $adapter = PDL::ML::Serve::Adapter::OpenAI->new(model => 'my-model');
+    my ($messages, $options) = $adapter->request_to_internal($request);
+    my $response = $adapter->format_chat_response($text);
+
+=head1 DESCRIPTION
+
+Reads requests and builds responses in the form of the OpenAI chat completions
+API. The caller handles HTTP. For a complete web server, see
+L<PDL::ML::Serve::OpenAI>.
+
+=head1 METHODS
+>>>>>>> upstream/main
+
+=head2 new
+
+=for ref
+
+<<<<<<< HEAD
+C<new> in L<PDL::ML::Serve::Adapter::OpenAI> (PDL::ML::Serve::Adapter::OpenAI public interface).
+=======
+Make an adapter.
+
+=for usage
+
+    my $adapter = PDL::ML::Serve::Adapter::OpenAI->new(model => 'my-model');
+
+C<model> is the name to use in responses, C<pdl-ml-local> by default.
+>>>>>>> upstream/main
+
+=head2 request_to_internal
+
+=for ref
+
+<<<<<<< HEAD
+C<request_to_internal> in L<PDL::ML::Serve::Adapter::OpenAI> (PDL::ML::Serve::Adapter::OpenAI public interface).
+=======
+Take the messages and options out of a request.
+
+=for usage
+
+    my ($messages, $options) = $adapter->request_to_internal($request);
+
+The request is a hashref with an arrayref of C<messages>, which is returned as it
+is. C<$options> is a hashref with C<model>, C<stream> (1 or 0), and those of
+C<max_tokens>, C<temperature>, and C<top_p> that the request sets. Other fields,
+such as C<max_completion_tokens>, are ignored.
+
+If the request has a C<response_format>, the option of that name is a hashref
+whose C<mode> is C<text>, C<json_object>, or C<json_schema>. The last one also
+has C<name>, C<strict> (1 or 0), and the normalized C<schema>.
+
+Dies if the request is not a hashref, if there are no messages, if the
+C<response_format> has another type or no schema, or if
+L<PDL::ML::Serve::Schema/new> does not accept the schema.
+>>>>>>> upstream/main
+
+=head2 format_chat_response
+
+=for ref
+
+<<<<<<< HEAD
+C<format_chat_response> in L<PDL::ML::Serve::Adapter::OpenAI> (PDL::ML::Serve::Adapter::OpenAI public interface).
+=======
+Build the response for a complete answer.
+
+=for usage
+
+    my $response = $adapter->format_chat_response($text, model => 'my-model');
+
+Returns a hashref with one choice, whose C<finish_reason> is always C<stop>. The
+options are C<model> and C<id>. By default they are the name from L</new> and a
+new id. There are no token counts in the response.
+>>>>>>> upstream/main
+
+=head2 internal_to_stream_chunk
+
+=for ref
+
+<<<<<<< HEAD
+C<internal_to_stream_chunk> in L<PDL::ML::Serve::Adapter::OpenAI> (PDL::ML::Serve::Adapter::OpenAI public interface).
+=======
+Build one piece of a streamed answer.
+
+=for usage
+
+    my $chunk = $adapter->internal_to_stream_chunk($text, $usage, $is_final);
+
+Returns a hashref with one choice. The C<finish_reason> is C<stop> if
+C<$is_final> is true, and C<undef> otherwise. C<$usage> is a hashref that is put
+into the chunk as it is, and is left out if it is empty. Every chunk gets a new
+C<id>: to give all chunks of an answer the same one, set it in the result.
+>>>>>>> upstream/main
+
+=head2 format_sse_chunk
+
+=for ref
+
+<<<<<<< HEAD
+C<format_sse_chunk> in L<PDL::ML::Serve::Adapter::OpenAI> (PDL::ML::Serve::Adapter::OpenAI public interface).
+=======
+Turn a chunk into the text of a server-sent event.
+
+=for usage
+
+    my $bytes = $adapter->format_sse_chunk($chunk);
+    my $bytes = $adapter->format_sse_chunk($chunk, 1);    # the last one
+
+Returns C<data:>, the chunk as UTF-8 JSON, and an empty line. The event for
+C<[DONE]> follows if the second argument is true.
+>>>>>>> upstream/main
+
+=head2 format_error
+
+=for ref
+
+<<<<<<< HEAD
+C<format_error> in L<PDL::ML::Serve::Adapter::OpenAI> (PDL::ML::Serve::Adapter::OpenAI public interface).
+=======
+Build the response for a request that failed.
+
+=for usage
+
+    my $response = $adapter->format_error(429, 'queue full', 'rate_limit_error');
+
+The arguments are the HTTP status, which becomes the C<code>, a message, and the
+type of error. The defaults are C<request failed> and C<invalid_request_error>.
+
+=head1 COPYRIGHT AND LICENSE
+
+Copyright (c) 2026 by Google LLC. Same terms as Perl itself.
+>>>>>>> upstream/main
+
+=cut

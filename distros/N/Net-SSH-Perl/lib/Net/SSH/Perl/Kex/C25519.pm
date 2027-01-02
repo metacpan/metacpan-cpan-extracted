@@ -10,9 +10,9 @@ use Carp qw( croak );
 use Crypt::Digest::SHA256 qw( sha256 );
 use Scalar::Util qw(weaken);
 use Crypt::PRNG qw( random_bytes );
-use Crypt::Curve25519 qw( curve25519_secret_key
-                          curve25519_public_key
-                          curve25519_shared_secret );
+use Crypt::Curve25519 0.07 qw( curve25519_secret_key
+                               curve25519_public_key
+                               curve25519_shared_secret );
 
 use base qw( Net::SSH::Perl::Kex );
 
@@ -46,7 +46,7 @@ sub exchange {
         SSH2_MSG_KEX_ECDH_REPLY);
 
     my $host_key_blob = $packet->get_str;
-    my $s_host_key = Net::SSH::Perl::Key->new_from_blob($host_key_blob);
+    my $s_host_key = $kex->_host_key($host_key_blob);
     $ssh->debug("Received host key, type '" . $s_host_key->ssh_name . "'.");
 
     $ssh->check_host_key($s_host_key);
@@ -117,6 +117,11 @@ __END__
 
 Net::SSH::Perl::Kex::C25519 - Elliptical Curve 25519 Key Exchange
 using SHA256 hashing.
+
+=head1 DEPRECATED
+
+B<This module is part of Net::SSH::Perl, which is deprecated.> Use
+L<Net::OpenSSH> instead.
 
 =head1 SYNOPSIS
 

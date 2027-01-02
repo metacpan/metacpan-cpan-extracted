@@ -31,6 +31,11 @@ __END__
 Net::SSH::Perl::Kex::DH14SHA256 - Diffie-Hellman Group 14 SHA256 Key Exchange
 (RFC3526 "2048-bit MODP Group")
 
+=head1 DEPRECATED
+
+B<This module is part of Net::SSH::Perl, which is deprecated.> Use
+L<Net::OpenSSH> instead.
+
 =head1 SYNOPSIS
 
     use Net::SSH::Perl::Kex;

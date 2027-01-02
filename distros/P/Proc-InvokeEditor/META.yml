@@ -18,7 +18,7 @@ name: Proc-InvokeEditor
 provides:
   Proc::InvokeEditor:
     file: lib/Proc/InvokeEditor.pm
-    version: '1.14'
+    version: '1.15'
 requires:
   File::Spec: '0.82'
   File::Temp: '0.12'
@@ -28,7 +28,7 @@ resources:
   bugtracker: https://github.com/mstevens/Proc--InvokeEditor/issues
   homepage: http://search.cpan.org/~mstevens/Proc-InvokeEditor-1.02/lib/Proc/InvokeEditor.pm
   repository: git://github.com/mstevens/Proc--InvokeEditor.git
-version: '1.14'
+version: '1.15'
 x_generated_by_perl: v5.44.0
 x_serialization_backend: 'YAML::Tiny version 1.77'
 x_spdx_expression: 'Artistic-1.0-Perl OR GPL-1.0-or-later'

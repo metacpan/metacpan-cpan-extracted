@@ -5,6 +5,7 @@ use warnings;
 use Net::SSH::Perl::Cipher;
 use Net::SSH::Perl::Mac;
 use Net::SSH::Perl::Comp;
+use Net::SSH::Perl::Key;
 use Net::SSH::Perl::Packet;
 use Net::SSH::Perl::Buffer;
 use Net::SSH::Perl::Constants qw(
@@ -80,7 +81,7 @@ sub exchange {
         $proposal[ PROPOSAL_COMP_ALGS_STOC ] = "none";
     }
     if (my $algos = $ssh->config->get('host_key_algorithms')) {
-        $proposal[ PROPOSAL_SERVER_HOST_KEY_ALGS ] = $algos;
+        $proposal[ PROPOSAL_SERVER_HOST_KEY_ALGS ] = $kex->_supported_host_keys($algos);
     }
     if (my $algos = $ssh->config->get('kex_algorithms')) {
         $proposal[ PROPOSAL_KEX_ALGS ] = $algos;
@@ -215,7 +216,7 @@ sub choose_conf {
 sub choose_kex {
     my $kex = shift;
     my $name = _get_match(@_);
-    croak "No kex algorithm" unless $name;
+    _no_match('kex algorithm', 'KexAlgorithms', KEX_ALL_KEX, @_) unless $name;
     $kex->{algorithm} = $name;
     my %kexmap = (
         &KEX_CURVE25519_SHA256 => 'C25519',
@@ -231,12 +232,37 @@ sub choose_kex {
     );
     if (my $pkg = $kexmap{$name}) {
         $kex->{ssh}->debug("Using $name for key exchange");
-        eval "use Net::SSH::Perl::Kex::$pkg";
+        eval "use Net::SSH::Perl::Kex::$pkg; 1"
+            or die "Can't use $name for key exchange: $@";
         $kex->{class_name} = __PACKAGE__ . '::' . $pkg;
     } else {
         croak "Bad kex algorithm $name";
     }
 }
+
+# The setting can have types that ssh supports but we don't, such as
+# certificates. If we offer one, the server might choose it.
+sub _supported_host_keys {
+    my($kex, $algos) = @_;
+    my %supported = map { $_ => 1 } split /,/, KEX_ALL_PK_ALG;
+    my @algos = split /,/, $algos;
+    my $supported = join ',', grep { $supported{$_} } @algos;
+    croak "None of the HostKeyAlgorithms are supported: $algos" unless $supported;
+    $kex->{ssh}->debug("Skipping unsupported host key algorithm: $_")
+        for grep { !$supported{$_} } @algos;
+    $supported;
+    }
+
+# The server has to use the type that we agreed on. All of the RSA
+# algorithms have the same type of key.
+sub _host_key {
+    my($kex, $blob, @args) = @_;
+    ( my $expected = $kex->{hostkeyalg} ) =~ s/^rsa-sha2-(?:256|512)\z/ssh-rsa/;
+    ( my $type = unpack 'N/a', $blob ) =~ s/[^ -~]/?/g;
+    croak "key type does not match: expected $expected, but the server sent $type"
+        unless $type eq $expected;
+    Net::SSH::Perl::Key->new_from_blob($blob, @args);
+    }
 
 sub choose_hostkeyalg {
     my $kex = shift;
@@ -250,8 +276,7 @@ sub choose_ciph {
     my $kex = shift;
     my $mode = shift;
     my $name = _get_match(@_);
-    croak "No matching cipher found: client ", $_[0], " server ", $_[1]
-        unless $name;
+    _no_match('cipher', 'Ciphers', KEX_ALL_ENCRYPT, @_) unless $name;
     $kex->{ciph_name}[$mode] = $name;
     $kex->{ciph}[$mode] = Net::SSH::Perl::Cipher->new($name);
 }
@@ -260,8 +285,7 @@ sub choose_mac {
     my $kex = shift;
     my $mode = shift;
     my $name = _get_match(@_);
-    croak "No matching mac found: client ", $_[0], " server ", $_[1]
-        unless $name;
+    _no_match('mac', 'MACs', KEX_ALL_MAC, @_) unless $name;
     $kex->{mac_name}[$mode] = $name;
     my $mac = $kex->{mac}[$mode] = Net::SSH::Perl::Mac->new($name);
     $mac->key_len(
@@ -286,12 +310,31 @@ sub _get_match {
     }
 }
 
+# Nothing in the client's list matched, so anything that both the module
+# and the server support is turned off
+sub _no_match {
+    my($what, $option, $all, $client, $server) = @_;
+    my $message = "No matching $what found: client $client server $server";
+    my %server = map { $_ => 1 } split /,/, $server;
+    if (my @off = grep { $server{$_} } split /,/, $all) {
+        $message .= '. The server has some that are turned off in this module.'
+            . ' To turn one on, use one of these options: '
+            . join ', ', map { qq("$option +$_") } @off;
+        }
+    croak $message;
+    }
+
 1;
 __END__
 
 =head1 NAME
 
 Net::SSH::Perl::Kex - SSH2 Key Exchange
+
+=head1 DEPRECATED
+
+B<This module is part of Net::SSH::Perl, which is deprecated.> Use
+L<Net::OpenSSH> instead.
 
 =head1 SYNOPSIS
 

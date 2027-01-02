@@ -8,7 +8,7 @@ use HTTP::Tiny;
 use JSON::PP qw(encode_json decode_json);
 use PDL::ML::A2A::AgentCard;
 
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 
 sub new {
     my ($class, %args) = @_;
@@ -16,7 +16,7 @@ sub new {
     (my $base = $args{base_url}) =~ s{/$}{};
     return bless {
         base_url => $base,
-        http     => $args{http} // HTTP::Tiny->new(timeout => 30),
+        http     => $args{http} // HTTP::Tiny->new(timeout => 30, verify_SSL => 1),
         next_id  => 1,
     }, $class;
 }
@@ -51,3 +51,45 @@ sub get_task    { my ($self, $id)     = @_; return $self->rpc('tasks/get', { id 
 sub cancel_task { my ($self, $id)     = @_; return $self->rpc('tasks/cancel', { id => $id }); }
 
 1;
+
+=pod
+
+=head1 FUNCTIONS
+
+=head2 new
+
+=for ref
+
+C<new> in L<PDL::ML::A2A::Client> (PDL::ML::A2A::Client public interface).
+
+=head2 fetch_agent_card
+
+=for ref
+
+C<fetch_agent_card> in L<PDL::ML::A2A::Client> (PDL::ML::A2A::Client public interface).
+
+=head2 rpc
+
+=for ref
+
+C<rpc> in L<PDL::ML::A2A::Client> (PDL::ML::A2A::Client public interface).
+
+=head2 send_task
+
+=for ref
+
+C<send_task> in L<PDL::ML::A2A::Client> (PDL::ML::A2A::Client public interface).
+
+=head2 get_task
+
+=for ref
+
+C<get_task> in L<PDL::ML::A2A::Client> (PDL::ML::A2A::Client public interface).
+
+=head2 cancel_task
+
+=for ref
+
+C<cancel_task> in L<PDL::ML::A2A::Client> (PDL::ML::A2A::Client public interface).
+
+=cut

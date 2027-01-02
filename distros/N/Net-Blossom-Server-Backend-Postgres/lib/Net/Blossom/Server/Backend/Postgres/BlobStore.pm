@@ -5,7 +5,9 @@ use strictures 2;
 use Carp qw(croak);
 use Class::Tiny qw(dbh schema);
 use File::Temp qw(tempfile);
-use Scalar::Util qw(blessed);
+use Net::Blossom::Server::Backend::Postgres::_Handle qw(
+    _validate_dbh _require_idle _require_transaction _require_placeholders
+);
 
 sub BUILDARGS {
     my $class = shift;
@@ -20,8 +22,11 @@ sub BUILDARGS {
 
 sub deploy_schema {
     my ($self) = @_;
+    my $dbh = $self->dbh;
+    _require_idle($dbh, "schema deployment requires AutoCommit");
+    local @{$dbh}{qw(RaiseError PrintError HandleError)} = (1, 0, undef);
     my $data = $self->_table('blossom_blob_data');
-    $self->dbh->do(qq{
+    $dbh->do(qq{
         CREATE TABLE IF NOT EXISTS $data (
             storage_key text PRIMARY KEY NOT NULL,
             body_oid    oid NOT NULL
@@ -98,8 +103,7 @@ sub _open_blob_stream {
 
 sub delete_blob {
     my ($self, $storage_key) = @_;
-    croak "blob deletion requires an active transaction"
-        if $self->dbh->{AutoCommit};
+    _require_transaction($self->dbh, 'blob deletion');
     my $data = $self->_table('blossom_blob_data');
     my ($body_oid) = $self->dbh->selectrow_array(
         qq{SELECT body_oid FROM $data WHERE storage_key = ?},
@@ -121,11 +125,13 @@ sub _unlink_body {
 
 sub _reader_dbh {
     my ($self) = @_;
+    _require_placeholders($self->dbh);
     my $dbh = $self->dbh->clone({
-        AutoCommit     => 1,
-        RaiseError     => 1,
-        PrintError     => 0,
-        pg_enable_utf8 => 0,
+        AutoCommit                => 1,
+        RaiseError                => 1,
+        PrintError                => 0,
+        pg_enable_utf8            => 0,
+        pg_placeholder_dollaronly => 0,
     });
     croak "unable to clone Postgres DBI handle for blob stream" unless defined $dbh;
     return $dbh;
@@ -134,19 +140,6 @@ sub _reader_dbh {
 sub _table {
     my ($self, $name) = @_;
     return $self->dbh->quote_identifier($self->schema, $name);
-}
-
-sub _validate_dbh {
-    my ($dbh) = @_;
-    croak "dbh must be a DBI database handle"
-        unless blessed($dbh) && $dbh->can('do') && $dbh->can('selectrow_array');
-    my $driver = eval { $dbh->{Driver}{Name} };
-    croak "dbh must be a Postgres DBI handle" unless defined $driver && $driver eq 'Pg';
-    croak "dbh must have AutoCommit enabled" unless $dbh->{AutoCommit};
-    $dbh->{RaiseError} = 1;
-    $dbh->{PrintError} = 0;
-    eval { $dbh->{pg_enable_utf8} = 0 };
-    return $dbh;
 }
 
 sub _changed_rows {
@@ -179,6 +172,7 @@ sub _range_options {
     use strictures 2;
 
     use Carp qw(croak);
+    use Net::Blossom::Server::Backend::Postgres::_Handle qw(_require_transaction);
     use Class::Tiny qw(store fh path storage_key), {
         prepared => 0,
         committed => 0,
@@ -207,8 +201,7 @@ sub _range_options {
         croak "upload is already prepared" if $self->{prepared};
         croak "upload is already committed" if $self->{committed};
         croak "upload is aborted" if $self->{aborted};
-        croak "blob preparation requires an active transaction"
-            if $self->{store}->dbh->{AutoCommit};
+        _require_transaction($self->{store}->dbh, 'blob preparation');
         $self->_close;
 
         my $body_oid = $self->{store}->dbh->pg_lo_import($self->{path});
@@ -393,12 +386,12 @@ sub _range_options {
             my $committed = eval { $self->{dbh}->commit; 1 };
             if (!$committed) {
                 push @errors, $@;
-                eval { $self->{dbh}->rollback };
+                eval { $self->{dbh}->rollback unless $self->{dbh}{AutoCommit} };
                 push @errors, $@ if $@;
             }
         }
         else {
-            eval { $self->{dbh}->rollback };
+            eval { $self->{dbh}->rollback unless $self->{dbh}{AutoCommit} };
             push @errors, $@ if $@;
         }
 
@@ -441,8 +434,16 @@ one transaction.
         dbh => $dbh,
     );
 
-Creates a blob store in the current PostgreSQL schema using a PostgreSQL DBI
-handle with C<AutoCommit> enabled.
+Uses the current schema of a connected, idle PostgreSQL handle with
+C<AutoCommit> enabled. The store enables C<RaiseError> and disables
+C<PrintError> and C<pg_enable_utf8>. The caller owns the primary connection.
+Each download owns a separate clone and releases it on EOF, close, read
+failure or destruction.
+
+The store requires question-mark placeholders. It rejects a handle with
+C<pg_placeholder_dollaronly> enabled at construction, before deployment
+and before blob reads and writes. Download clones explicitly disable
+C<pg_placeholder_dollaronly>.
 
 =head1 METHODS
 
@@ -456,13 +457,15 @@ Returns the schema selected when the component was created.
 
 =head2 deploy_schema
 
-Creates the storage-key to large-object table.
+Creates the storage-key to large-object table. Requires an idle handle with
+C<AutoCommit> enabled.
 
 =head2 begin_upload
 
 Starts a staged upload implementing the L<Net::Blossom::Server::BlobStore>
-upload contract. Its C<prepare> method requires an active transaction on C<dbh>;
-the top-level PostgreSQL backend manages this transaction.
+upload contract. Call C<prepare> inside the paired metadata store's
+C<with_transaction> callback on the same handle. A manual C<begin_work>
+does not authorize blob preparation.
 
 =head2 get_blob
 
@@ -476,8 +479,8 @@ When C<size> is supplied, a range beyond that size is rejected.
 
 =head2 delete_blob
 
-Unlinks and removes a large object by storage key. It requires an active
-transaction on C<dbh>.
+Unlinks and removes a large object by storage key. Call this inside the paired
+metadata store's C<with_transaction> callback on the same handle.
 
 =head2 BUILDARGS
 

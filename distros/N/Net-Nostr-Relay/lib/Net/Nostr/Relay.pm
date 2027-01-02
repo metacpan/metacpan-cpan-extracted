@@ -2,7 +2,7 @@ package Net::Nostr::Relay;
 
 use strictures 2;
 
-our $VERSION = '1.002000';
+our $VERSION = '1.004000';
 
 use Net::Nostr::_ConstructorArgs ();
 
@@ -183,21 +183,35 @@ sub _websocket_path {
     return '/';
 }
 
+sub _with_transaction {
+    my ($self, $code) = @_;
+    my $store = $self->store;
+    my $method = Net::Nostr::RelayStore::_transaction_method($store);
+    return $store->$method($code) if $method;
+    return $code->();  # Legacy stores provide their own per-method guarantees.
+}
+
 sub events {
     my ($self, @args) = @_;
     if (@args) {
         # Setter: clear store and re-populate (backward compat)
-        $self->store->clear;
         my $events = $args[0] // [];
-        $self->store->store($_) for @$events;
-        return $events;
+        # Even a partial reset or an unconfirmed commit may change access.
+        $self->_neg_sessions({}) if $self->groups;
+        return $self->_with_transaction(sub {
+            $self->store->clear;
+            $self->store->store($_) for @$events;
+            return $events;
+        });
     }
     return $self->store->all_events;
 }
 
 sub inject_event {
     my ($self, $event) = @_;
-    $self->store->store($event);
+    # Any insertion can evict group metadata or membership records.
+    $self->_neg_sessions({}) if $self->groups;
+    return $self->_with_transaction(sub { $self->store->store($event) });
 }
 
 sub start {
@@ -403,11 +417,15 @@ sub broadcast {
     for my $entry (values %candidates) {
         my ($conn_id, $sub_id) = @$entry;
         my $conn = $self->_connections->{$conn_id} or next;
-        next unless $self->_can_read($conn_id, $event);
         my $filters = $subs->{$conn_id}{$sub_id} or next;
-        if (Net::Nostr::Filter->matches_any($event, @$filters)) {
-            $conn->send(Net::Nostr::Message->new(type => 'EVENT', subscription_id => $sub_id, event => $event)->serialize);
-        }
+        eval {
+            if ($self->_can_read($conn_id, $event) && Net::Nostr::Filter->matches_any($event, @$filters)) {
+                $conn->send(Net::Nostr::Message->new(
+                    type => 'EVENT', subscription_id => $sub_id, event => $event,
+                )->serialize);
+            }
+            1;
+        } or warn "EVENT delivery failed: $@";
     }
 }
 
@@ -755,79 +773,99 @@ sub _handle_event {
         return;
     }
 
-    # duplicate detection
-    if ($self->store->get_by_id($event->id)) {
-        $conn->send(Net::Nostr::Message->new(type => 'OK', event_id => $event->id, accepted => 1, message => 'duplicate: already have this event')->serialize);
-        return;
-    }
+    # No messages or subscription changes until the backend confirms commit.
+    my $result;
+    my $apply = sub {
+        $result = $self->_apply_event($event);
+        return 1;
+    };
+    my $committed = eval {
+        $event->is_ephemeral ? $apply->() : $self->_with_transaction($apply);
+    };
+    my $write_error = $@;
 
-    my $group_plan;
-    if ($self->groups) {
-        $group_plan = eval { $self->groups->prepare($event,$self->store) };
-        if ($@) {
-            my $reason = $@;
-            $reason =~ s/ at .*//s;
-            $reason = "invalid: $reason" unless $reason =~ /\A[\w-]+:/;
-            $conn->send(Net::Nostr::Message->new(type=>'OK',event_id=>$event->id,
-                accepted=>0,message=>$reason)->serialize);
-            return;
+    # A commit error after the callback returned can mean that the new
+    # permissions are already durable. Never reuse an older access snapshot.
+    my $plan = $result && $result->{group_plan};
+    $self->_neg_sessions({}) if $plan && (@{$plan->{events}} || @{$plan->{delete_ids}});
+
+    if (!$result || !$committed) {
+        my $policy = blessed($write_error) && $write_error->isa('Net::Nostr::RelayGroups::_Rejection');
+        # A legacy store may have written part of a group change before
+        # throwing, so even a failed callback can invalidate permissions.
+        $self->_neg_sessions({}) if !$policy && $self->groups
+            && !Net::Nostr::RelayStore::_transaction_method($self->store);
+        $conn->send(Net::Nostr::Message->new(
+            type => 'OK', event_id => $event->id, accepted => 0,
+            message => $policy ? "$write_error" : 'error: event storage failed',
+        )->serialize);
+        unless ($policy) {
+            my $detail = defined($write_error) && length("$write_error") ? "$write_error" : 'missing transaction result';
+            chomp $detail;
+            warn "EVENT storage failed: $detail\n";
         }
-    }
-
-    # ephemeral events: broadcast but don't store
-    if ($event->is_ephemeral) {
-        $conn->send(Net::Nostr::Message->new(type => 'OK', event_id => $event->id, accepted => 1, message => '')->serialize);
-        $self->broadcast($event);
         return;
     }
 
-    # replaceable events: keep only latest per pubkey+kind
+    if ($plan) {
+        $self->_deliver_event($_) for @{$plan->{events}};
+    }
+    $conn->send(Net::Nostr::Message->new(
+        type => 'OK', event_id => $event->id, accepted => 1,
+        message => $result->{duplicate} // '',
+    )->serialize);
+    $self->_deliver_event($event) unless $result->{duplicate};
+}
+
+# An access lookup or subscriber send can fail after a successful commit.
+# This cannot change the publication result.
+sub _deliver_event {
+    my ($self, $event) = @_;
+    eval { $self->broadcast($event); 1 } or warn "EVENT delivery failed: $@";
+}
+
+sub _apply_event {
+    my ($self, $event) = @_;
+    my $store = $self->store;
+    return {duplicate => 'duplicate: already have this event'} if $store->get_by_id($event->id);
+
+    my $plan = $self->groups ? $self->groups->prepare($event, $store) : undef;
+    return {} if $event->is_ephemeral;
+
+    my $existing;
     if ($event->is_replaceable) {
-        my $existing = $self->store->find_replaceable($event->pubkey, $event->kind);
-        if ($existing) {
-            if (_is_newer($event, $existing)) {
-                $self->store->delete_by_id($existing->id);
-            } else {
-                $conn->send(Net::Nostr::Message->new(type => 'OK', event_id => $event->id, accepted => 1, message => 'duplicate: have a newer version')->serialize);
-                return;
-            }
+        $existing = $store->find_replaceable($event->pubkey, $event->kind);
+    }
+    elsif ($event->is_addressable) {
+        $existing = $store->find_addressable($event->pubkey, $event->kind, $event->d_tag);
+    }
+    if ($existing) {
+        return {duplicate => 'duplicate: have a newer version'} unless _is_newer($event, $existing);
+        $store->delete_by_id($existing->id) or die "replacement delete conflict";
+    }
+
+    $self->_handle_deletion($event) if $event->kind == 5;
+    # A duplicate after the initial lookup is a conflict. Do not commit
+    # preceding deletes or publish the event as a successful insertion.
+    $store->store($event) or die "event insert conflict";
+    if ($plan) {
+        for my $id (@{$plan->{delete_ids}}) {
+            # Inserting the moderation request can already have evicted it.
+            next if $store->delete_by_id($id);
+            die "group delete conflict" if $store->get_by_id($id);
         }
-    }
-
-    # addressable events: keep only latest per pubkey+kind+d_tag
-    if ($event->is_addressable) {
-        my $existing = $self->store->find_addressable($event->pubkey, $event->kind, $event->d_tag);
-        if ($existing) {
-            if (_is_newer($event, $existing)) {
-                $self->store->delete_by_id($existing->id);
-            } else {
-                $conn->send(Net::Nostr::Message->new(type => 'OK', event_id => $event->id, accepted => 1, message => 'duplicate: have a newer version')->serialize);
-                return;
-            }
-        }
-    }
-
-    # deletion requests: remove matching events, but not other kind 5 events
-    if ($event->kind == 5) {
-        $self->_handle_deletion($event);
-    }
-
-    $self->store->store($event);
-    if ($group_plan) {
-        # Reconciliation snapshots must not outlive changes to group access.
-        $self->_neg_sessions({}) if @{$group_plan->{events}} || @{$group_plan->{delete_ids}};
-        $self->store->delete_by_id($_) for @{$group_plan->{delete_ids}};
-        for my $generated (@{$group_plan->{events}}) {
+        for my $generated (@{$plan->{events}}) {
             if ($generated->is_addressable) {
-                my $previous = $self->store->find_addressable($generated->pubkey,$generated->kind,$generated->d_tag);
-                $self->store->delete_by_id($previous->id) if $previous;
+                my $previous = $store->find_addressable(
+                    $generated->pubkey, $generated->kind, $generated->d_tag);
+                if ($previous) {
+                    $store->delete_by_id($previous->id) or die "generated event delete conflict";
+                }
             }
-            $self->store->store($generated);
+            $store->store($generated) or die "generated event insert conflict";
         }
-        $self->broadcast($_) for @{$group_plan->{events}};
     }
-    $conn->send(Net::Nostr::Message->new(type => 'OK', event_id => $event->id, accepted => 1, message => '')->serialize);
-    $self->broadcast($event);
+    return {group_plan => $plan};
 }
 
 sub _handle_deletion {
@@ -921,32 +959,201 @@ sub _auth_may_help {
     return 0;
 }
 
-# Apply authorization before per-filter limits and union the results. Backends
-# must honor an absent limit by returning the complete matching stored set.
-sub _query_visible {
-    my ($self, $conn_id, $filters, $ignore_limits) = @_;
-    my (%selected, %available);
+sub _unlimited_filter {
+    my ($filter) = @_;
+    my $hash = $filter->_copy_args;
+    delete $hash->{limit};
+    return Net::Nostr::Filter->new(%$hash);
+}
+
+# Charge limits only after authorization. With NIP-67, include ties at a
+# positive boundary while they fit the relay's hard cap.
+sub _select_visible {
+    my ($self, $stream, $event, $hints) = @_;
+    my $limit = $stream->{limit};
+    return 1 unless defined $limit;
+    if ($stream->{n} >= $limit) {
+        return 0 unless $hints && $stream->{n}
+            && $stream->{boundary} == $event->created_at
+            && (!defined($self->max_limit) || $stream->{n} < $self->max_limit);
+    }
+    $stream->{n}++;
+    $stream->{boundary} = $event->created_at if $hints;
+    return 1;
+}
+
+# Legacy stores return arrays. Release each before issuing the next query.
+# Keep omitted IDs only when needed to distinguish "more" from "finish".
+sub _each_materialized {
+    my ($self, $conn_id, $filters, $ignore_limits, $emit, $hints) = @_;
+    my (%selected, %omitted);
     for my $filter (@$filters) {
-        my $hash = $filter->to_hash;
-        delete $hash->{limit};
-        my $all = $self->store->query([Net::Nostr::Filter->new(%$hash)]);
-        my @visible = grep { $self->_can_read($conn_id, $_) } @$all;
-        $available{$_->id} = 1 for @visible;
         my $limit = $ignore_limits ? undef : $filter->limit;
-        my $n = defined($limit) && $limit < @visible ? $limit : scalar @visible;
-        if (!$ignore_limits && $self->eose_hints && $n > 0) {
-            my $boundary = $visible[$n - 1]->created_at;
-            while ($n < @visible && $visible[$n]->created_at == $boundary
-                && (!defined($self->max_limit) || $n < $self->max_limit)) {
-                $n++;
+        next if !$hints && defined($limit) && !$limit;
+        my $stream = { limit => $limit, n => 0 };
+        my $rows = $self->store->query([_unlimited_filter($filter)]);
+        for my $event (@$rows) {
+            next unless $self->_can_read($conn_id, $event);
+            my $id = $event->id;
+            if ($self->_select_visible($stream, $event, $hints)) {
+                $selected{$id} = $event;
+                delete $omitted{$id} if $hints;
+                last if !$hints && defined($limit) && $stream->{n} >= $limit;
+            }
+            elsif (!exists $selected{$id}) {
+                $omitted{$id} = 1;
             }
         }
-        for my $i (0 .. $n - 1) {
-            $selected{$visible[$i]->id} = $visible[$i];
+    }
+    for my $event (sort { _event_order($a, $b) } values %selected) {
+        # Access or expiration may have changed since selection.
+        next if $event->is_expired || !$self->_can_read($conn_id, $event);
+        $emit->($event);
+    }
+    return keys(%omitted) ? 1 : 0;
+}
+
+sub _event_order {
+    return $_[1]->created_at <=> $_[0]->created_at || $_[0]->id cmp $_[1]->id;
+}
+
+# Binary heap of distinct current events. Filters sharing the same head
+# advance together, so no set of previously emitted IDs is needed.
+sub _advance_cursor {
+    my ($heap, $matching, $stream) = @_;
+    my $event = $stream->{next}->();
+    return unless defined $event;
+    my $streams = $matching->{$event->id} //= [];
+    push @$streams, $stream;
+    return if @$streams > 1;
+
+    my $i = @$heap;
+    while ($i) {
+        my $parent = int(($i - 1) / 2);
+        last if _event_order($heap->[$parent], $event) <= 0;
+        $heap->[$i] = $heap->[$parent];
+        $i = $parent;
+    }
+    $heap->[$i] = $event;
+}
+
+sub _pop_event {
+    my ($heap) = @_;
+    my $event = $heap->[0];
+    my $last = pop @$heap;
+    return $event unless @$heap;
+    my $i = 0;
+    while (2 * $i + 1 < @$heap) {
+        my $child = 2 * $i + 1;
+        $child++ if $child + 1 < @$heap && _event_order($heap->[$child + 1], $heap->[$child]) < 0;
+        last if _event_order($last, $heap->[$child]) <= 0;
+        $heap->[$i] = $heap->[$child];
+        $i = $child;
+    }
+    $heap->[$i] = $last;
+    return $event;
+}
+
+sub each_visible {
+    my $self = shift;
+    my %args = Net::Nostr::_ConstructorArgs::normalize(@_);
+    my $conn_id = delete $args{connection_id};
+    my $filters = delete $args{filters};
+    my $emit = delete $args{emit};
+    my $ignore = exists $args{ignore_limits} ? delete $args{ignore_limits} : 0;
+    croak 'unknown argument(s): ' . join(', ', sort keys %args) if keys %args;
+    croak 'connection_id must be a non-empty string'
+        if defined($conn_id) && (ref($conn_id) || !length($conn_id));
+    croak 'filters must be a non-empty array of Net::Nostr::Filter objects'
+        unless ref($filters) eq 'ARRAY' && @$filters
+            && !grep { !blessed($_) || !$_->isa('Net::Nostr::Filter') } @$filters;
+    croak 'emit must be a code reference' unless ref($emit) eq 'CODE';
+    croak 'ignore_limits must be 0 or 1'
+        unless defined $ignore && !ref($ignore) && $ignore =~ /\A[01]\z/;
+
+    my $count = 0;
+    $self->_each_visible($conn_id // '', $filters, $ignore, sub {
+        $emit->($_[0]);
+        $count++;
+    });
+    return $count;
+}
+
+sub _each_visible {
+    my ($self, $conn_id, $filters, $ignore_limits, $emit) = @_;
+    my $hints = !$ignore_limits && $self->eose_hints;
+    my $store = $self->store;
+    return $self->_each_materialized($conn_id, $filters, $ignore_limits, $emit, $hints)
+        unless $store->can('query_cursor');
+
+    my (@heap, %matching, @streams);
+    my $combined = @$filters > 1 && $store->can('_matching_cursor');
+    for my $filter (@$filters) {
+        my $limit = $ignore_limits ? undef : $filter->limit;
+        next if !$hints && defined($limit) && !$limit;
+        my $unlimited = _unlimited_filter($filter);
+        if ($combined) {
+            push @streams, { filter => $unlimited, limit => $limit, n => 0 };
+        } else {
+            my $next = $store->query_cursor($unlimited);
+            _advance_cursor(\@heap, \%matching, { next => $next, limit => $limit, n => 0 });
         }
     }
-    my @results = sort { $b->created_at <=> $a->created_at || $a->id cmp $b->id } values %selected;
-    return (\@results, scalar(keys %selected) < scalar(keys %available));
+    # PostgreSQL can stream all matching filters from a single snapshot.
+    # Either source supplies one event and the streams that share it.
+    my $next = @streams ? $store->_matching_cursor(\@streams) : undef;
+    my $more = 0;
+    while ($next || @heap) {
+        my ($event, $streams);
+        if ($next) {
+            ($event, $streams) = $next->();
+            last unless $event;
+        } else {
+            $event = _pop_event(\@heap);
+            $streams = delete $matching{$event->id};
+        }
+        if (!$event->is_expired && $self->_can_read($conn_id, $event)) {
+            my $selected = 0;
+            for my $stream (@$streams) {
+                if ($self->_select_visible($stream, $event, $hints)) {
+                    $selected = 1;
+                }
+                else {
+                    $stream->{omitted} = 1;
+                }
+            }
+            if ($selected) { $emit->($event) }
+            else { $more = 1 }
+        }
+        # A full stream may still reveal an omission until we know "more".
+        for my $stream (@$streams) {
+            if (($more && $stream->{omitted})
+                || (!$hints && defined($stream->{limit}) && $stream->{n} >= $stream->{limit})) {
+                $stream->{done} = 1;
+                next;
+            }
+            _advance_cursor(\@heap, \%matching, $stream) unless $next;
+        }
+    }
+    return $more;
+}
+
+# A failed read can follow already-sent EVENTs. End only the affected
+# operation and keep backend diagnostics out of the protocol response.
+sub _serve_visible {
+    my ($self, $type, $conn_id, $sub_id, $filters, $emit) = @_;
+    my $more = eval { $self->_each_visible($conn_id, $filters, $type ne 'REQ', $emit) };
+    return $more if defined $more;
+
+    my $error = "$@";
+    $self->_handle_close($conn_id, $sub_id) if $type eq 'REQ';
+    $self->_connections->{$conn_id}->send(Net::Nostr::Message->new(
+        type => $type eq 'NEG-OPEN' ? 'NEG-ERR' : 'CLOSED',
+        subscription_id => $sub_id, message => 'error: stored event query failed',
+    )->serialize);
+    chomp $error;
+    warn "$type stored event query failed: $error\n";
+    return undef;
 }
 
 sub _handle_req {
@@ -994,11 +1201,11 @@ sub _handle_req {
     $self->_subscriptions->{$conn_id}{$sub_id} = \@filters;
     $self->_add_to_sub_index($conn_id, $sub_id, \@filters);
 
-    my ($results, $more) = $self->_query_visible($conn_id, \@filters);
-
-    for my $event (@$results) {
+    my $more = $self->_serve_visible('REQ', $conn_id, $sub_id, \@filters, sub {
+        my ($event) = @_;
         $conn->send(Net::Nostr::Message->new(type => 'EVENT', subscription_id => $sub_id, event => $event)->serialize);
-    }
+    });
+    return unless defined $more;
 
     my @hints;
     if ($self->eose_hints) {
@@ -1021,8 +1228,8 @@ sub _handle_count {
         return;
     }
 
-    my ($visible) = $self->_query_visible($conn_id, \@filters, 1);
-    my $count = scalar @$visible;
+    my $count = 0;
+    return unless defined $self->_serve_visible('COUNT', $conn_id, $sub_id, \@filters, sub { $count++ });
 
     $conn->send(Net::Nostr::Message->new(
         type => 'COUNT', subscription_id => $sub_id, count => $count,
@@ -1047,17 +1254,11 @@ sub _handle_neg_open {
     # the existing subscription is first closed.
     delete $self->_neg_sessions->{$conn_id}{$sub_id};
 
-    # Build server-side Negentropy from ALL matching events.
-    # Negentropy requires the complete set, so strip any limit from the filter.
-    my $filter_hash = $msg->filter->to_hash;
-    delete $filter_hash->{limit};
-    my $unlimited_filter = Net::Nostr::Filter->new(%$filter_hash);
-
     my $ne = Net::Nostr::Negentropy->new;
-    my ($events) = $self->_query_visible($conn_id, [$unlimited_filter], 1);
-    for my $ev (@$events) {
+    return unless defined $self->_serve_visible('NEG-OPEN', $conn_id, $sub_id, [$msg->filter], sub {
+        my ($ev) = @_;
         $ne->add_item($ev->created_at, $ev->id);
-    }
+    });
     $ne->seal;
 
     my ($response, $have, $need) = eval { $ne->reconcile($msg->neg_msg) };
@@ -1364,11 +1565,62 @@ interface as L<Net::Nostr::RelayStore> (duck-typed). When provided,
 C<max_events> is ignored (configure it on the store directly). Default: a new
 L<Net::Nostr::RelayStore> instance.
 
-Queries without a limit must return the complete matching stored set, ordered
-by descending timestamp and ascending ID. The relay applies owner visibility
-before per-filter limits and deduplication, including COUNT and negentropy.
-This may read more records than the requested limit; custom backends must
-not silently cap unlimited queries.
+If the store implements L<Net::Nostr::RelayStore/with_transaction>, the
+relay uses one transaction per non-ephemeral publication. Validation and
+C<on_event> run before the transaction. Duplicate and replacement checks,
+NIP-09 deletions, NIP-29 permission checks and generated group events share
+the transaction with the submitted event. The relay waits for commit
+before sending a successful C<OK> or broadcasting any of these events.
+Subclasses of the in-memory store must override C<with_transaction> to
+opt in. Other stores retain their per-operation guarantees.
+
+A storage exception produces a negative C<OK> with C<error: event storage
+failed> and a local warning with the diagnostic. The relay does not retry
+or broadcast the event. If commit confirmation was lost, the write may
+already be durable. The relay discards reconciliation snapshots if a group
+update may have committed, including after a partial write to a legacy
+store. Delivery errors after commit warn locally and do not change the
+publication result.
+
+The relay checks read access before applying each initial C<REQ> limit.
+Overlapping filters count the same event toward each applicable limit but
+deliver it only once. C<COUNT> and C<NEG-OPEN> ignore limits and use the
+complete authorized set. Unlimited queries must return all matching,
+unexpired events in descending C<created_at> order, breaking ties by
+ascending C<id>. A store must never silently cap an unlimited query.
+
+By default the relay calls C<query> for one unlimited filter at a time.
+It releases each result array before querying the next filter, retaining
+the selected events and, when needed for C<EOSE> hints, omitted IDs.
+
+A store can implement C<query_cursor($filter)> to stream candidates instead.
+The argument is a single L<Net::Nostr::Filter> with its limit removed.
+Return a code reference that takes no arguments. The relay calls it
+synchronously in scalar context. Each call must return the next matching
+L<Net::Nostr::Event> or C<undef> at exhaustion (a bare C<return> works).
+Yield the same events in the same order as C<query>, each ID once per
+cursor.
+
+The optional L<Net::Nostr::RelayStore::Postgres> backend uses one ordered
+cursor for all filters in a stored C<REQ> or C<COUNT>. The relay still
+checks access before charging limits to each matching filter.
+
+The relay can interleave multiple cursors on the same store. With C<groups>
+enabled, it can also call C<find_addressable> to check access while cursors
+are open. NIP-29 timeline checks can open a cursor inside a publication
+transaction and stop as soon as all C<previous> references are found.
+Release resources when the callback is destroyed, even if the
+relay stops early. The merge keeps at most one pending event per filter.
+It may read past a limit to skip inaccessible events or determine completeness.
+Backend buffers, socket queues and the Negentropy reconciliation set can
+consume additional memory.
+
+Raise an exception on a store read failure, including errors opening or
+advancing a cursor. The relay warns locally and sends a generic C<CLOSED>
+for C<REQ> or C<COUNT>, or C<NEG-ERR> for C<NEG-OPEN>. A failed C<REQ>
+may have delivered some events already. The relay removes that subscription
+and sends no C<EOSE>. A failed C<COUNT> or C<NEG-OPEN> leaves a C<REQ>
+with the same ID active.
 
     use Net::Nostr::RelayStore;
 
@@ -1553,9 +1805,10 @@ clients time to reconnect to another relay.
 
     $relay->broadcast($event);
 
-Sends the event to all connected clients whose subscriptions match.
-Normally called internally when a new event is accepted. Does not store
-the event -- use L</inject_event> for storing without broadcasting, or
+Sends the supplied event to authorized matching subscriptions without
+validating or storing it. An authorization or send exception skips that
+delivery, warns locally and leaves other subscriptions eligible for
+delivery. Use L</inject_event> for storing without broadcasting, or
 publish via the normal EVENT protocol flow for both.
 
 =head2 connections
@@ -1581,19 +1834,70 @@ IDs, values are arrayrefs of L<Net::Nostr::Filter> objects.
 
 Returns the storage backend object (L<Net::Nostr::RelayStore> by default).
 
+=head2 each_visible
+
+    my @events;
+    my $count = $relay->each_visible(
+        connection_id => $connection_id,
+        filters => \@filters,
+        emit => sub { push @events, $_[0] },
+    );
+
+Iterates over stored events visible to a connection. Accepts named
+arguments as a list or hash reference. Requires a nonempty C<filters>
+array reference of L<Net::Nostr::Filter> objects and an C<emit> code
+reference. Supply a trusted local C<connection_id> from L</connections>
+to use that connection's authenticated identities. Omit it or pass
+C<undef> for anonymous access. A defined ID must be a nonempty string.
+Never accept a connection ID from a remote requester.
+
+Calls C<emit> synchronously once per distinct visible event, newest first
+and then lowest ID first. Returns the number delivered. The callback's
+return value is ignored. The example collects the selected events. Process
+them directly in the callback to avoid retaining them.
+
+The relay checks access and expiration again at delivery. Events that
+expire or become private during an earlier callback are skipped. If a
+store cannot establish current access and throws, delivery stops.
+Materialized queries do not refill slots already counted toward a limit.
+Avoid modifying the store from a callback, as a backend may invalidate
+its open cursors.
+
+Expired and unauthorized events are skipped before applying each filter's
+limit. Removing a limit for an authorized scan preserves decimal time
+bounds even when they exceed the native integer range.
+The caller supplies the effective limits. The relay does not apply
+C<default_limit> or rewrite the filters here. With C<eose_hints> enabled
+the normal boundary tie rules apply. Set C<ignore_limits> to 1 for a
+complete authorized scan. The default is 0. Invalid options croak before
+iteration.
+
+This method uses streaming cursors when available and otherwise materializes
+queries. With L<Net::Nostr::RelayStore::Postgres>, all filters in one call
+share a candidate snapshot. Outside a write transaction, group access
+checks still see newly committed changes during delivery.
+
+This method does not register subscriptions, send wire messages or invoke
+application service policies. The caller handles those steps. A storage,
+authorization or callback exception propagates even after partial delivery.
+Do not expose backend diagnostics to remote clients.
+
 =head2 events
 
     my $events = $relay->events;  # arrayref of Net::Nostr::Event
 
 Returns a snapshot (array copy) of stored events, sorted by C<created_at>
 DESC then C<id> ASC. Mutating the returned arrayref does not affect the
-store. Reflects replaceable/addressable semantics (only the latest version
-of each replaceable or addressable event is retained). Ephemeral events
-are never stored.
+store. Normal publications retain only the latest replaceable or addressable
+event for each key and omit ephemeral events.
 
-Can also be used as a setter for backward compatibility. The setter clears
-the store and re-stores each event individually (duplicates are silently
-skipped, and C<max_events> eviction applies):
+The setter clears the store and inserts the supplied events as a single
+transaction when supported. It returns the supplied array reference and
+propagates storage exceptions. Like L</inject_event>, this bypasses
+validation, replacement rules, ephemeral filtering and broadcasts.
+Duplicate IDs are skipped and C<max_events> eviction applies. With group
+policy enabled, the setter closes all Negentropy sessions before attempting
+the reset, including when the outcome of the write is uncertain.
 
     $relay->events([]);                   # clear all events
     $relay->events([$event1, $event2]);   # replace with given events
@@ -1603,8 +1907,11 @@ skipped, and C<max_events> eviction applies):
     my $ok = $relay->inject_event($event);
 
 Stores an event directly into the store without validation or broadcasting.
-Returns 1 on success, 0 if the event is a duplicate. Useful for tests and
-programmatic seeding of relay state.
+Returns 1 on success, 0 if the event is a duplicate. Uses a transaction
+when supported and propagates storage exceptions. This is for seeding
+trusted data and bypasses the relay's publication rules. An insert may
+evict group access records. With group policy enabled, every attempt
+closes all Negentropy sessions, even on a duplicate or storage failure.
 
     my $relay = Net::Nostr::Relay->new(verify_signatures => 0);
     $relay->inject_event($event);  # 1

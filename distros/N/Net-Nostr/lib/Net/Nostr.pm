@@ -2,7 +2,7 @@ package Net::Nostr;
 
 use strictures 2;
 
-our $VERSION = '2.003000';
+our $VERSION = '2.004000';
 
 use Net::Nostr::Client;
 use Net::Nostr::Relay;

@@ -1,5 +1,48 @@
 Revision history for Net::SSH::Perl
 
+2.145 2027-01-01T20:20:43Z
+	* support certificates from ssh-agent and from files, with instructions (#33)
+	* support the CertificateFile option (#33)
+	* say what type each ssh-agent key is in the debugging messages
+	* list IdentitiesOnly in the options
+	* expand a ~ only at the start of an IdentityFile path
+	* move the example programs from eg/ to examples/
+
+2.144_02 2026-12-21T09:00:29Z
+	* deprecate Net::SSH::Perl in favor of Net::OpenSSH (#73)
+	* support ProxyCommand, with a warning about ssh.exe on Windows (#28)
+	* support ServerAliveInterval and ServerAliveCountMax
+	* answer sshd's keepalives, so ClientAliveInterval doesn't drop us
+	* connect with IPv6 (#49)
+	* make ConnectTimeout work, and default to 30 seconds (#32, #70, #22)
+	* support servers that allow only one session (#41)
+	* put the terminal in raw mode in shell (#65)
+	* use the null device when STDIN isn't a real file (#31)
+	* don't hang when a command gets a lot of input (#3)
+	* don't hang when a command sends a lot to STDERR
+	* send the whole packet when the socket is busy (#43)
+	* don't use a whole CPU after STDIN ends (#62)
+	* don't hang in SSH1 on Windows (#19)
+	* read any type of key in the OpenSSH format (#74)
+	* sign with SHA-2 for RSA keys in ssh-agent
+	* fix write_private for Ed25519 keys and with no file name (#76, #59)
+	* check the types of host keys, and let + and - take several (#61)
+	* skip known_hosts lines that don't have a key we can use (#50)
+	* check the IP address of any host name with CheckHostIP
+	* say how to turn on an algorithm when none match (#54)
+	* say why a key exchange can't load (#71)
+	* stop if the server has a different protocol (#60)
+	* return 1 from login, and document how to catch errors (#21)
+	* let the user passed to login override the config (#7)
+	* send the terminal size in the right order (#42)
+	* send TERM as it is when asking for a pty (#29)
+	* ignore messages that SSH doesn't define (#9)
+	* warn about commands that aren't encoded (#18)
+	* free everything when a connection is done (#5)
+	* skip a local port that's in use, in any language (#16)
+	* make the socket non-blocking on older perls too (#39)
+	* document how to use a SOCKS proxy (#8)
+
 2.144 2026-01-14T19:45:53Z
 	* fix an XS problem that prevented building the module (#75)
 
@@ -8,12 +51,10 @@ Revision history for Net::SSH::Perl
 
 2.142 2023-08-07T18:22:52Z
 	* Yank out the SIGNATURES stuff. This is something you can do locally
-	if you need that.
-	(#63)
+	if you need that (#63)
 	* Update the license files for those in Perl (#67, Paul Howart)
 
 2.141 2023-07-25T19:00:02Z
-	3
 	* Add IdentitiesOnly patch from Craig Votava
 	* The code in now hosted at https://github.com/briandfoy/net-ssh-perl ,
 	with all of the open/unresolved RT issues imported
@@ -67,7 +108,7 @@ Revision history for Net::SSH::Perl
     - Fix blowfish compilation on SunOS [CPAN bug #116323]
     - Fix bug in Packet [CPAN bug #118335]
     - Add support for '+' syntax in MACs option
-    - Remove hmac-sha1 from default MACs. It can re-enabled 
+    - Remove hmac-sha1 from default MACs. It can re-enabled
       by passing the option: 'MACs +hmac-sha1'
 
 2.06 2016.10.04
@@ -111,7 +152,7 @@ Revision history for Net::SSH::Perl
     - Implement HashKnownHosts, KexAlgorithms, MACs config directives
     - Add XS code for Chacha20, BSD Blowfish, Ed25519 routines
     - Properly handle and create known_hosts entries when port is specified
-    - Remove obsolete ciphers, MACs, Kex from default list to duplicate 
+    - Remove obsolete ciphers, MACs, Kex from default list to duplicate
       upcoming OpenSSH behavior
     - Bug fixes
 
@@ -219,13 +260,13 @@ Revision history for Net::SSH::Perl
     - New co-maintainer, Greg Sabino Mullane (TURNSTEP).
     - Prevent t/03-packet.t from hanging due to high file descriptor.
       (altblue at n0i.net, rt.cpan.org #6101)
-    - Skip some tests if Math::GMP not installed (e.g. from choosing only 
-      protocol 2 in Makefile.PL) (Greg Sabino Mullane, reported in 
+    - Skip some tests if Math::GMP not installed (e.g. from choosing only
+      protocol 2 in Makefile.PL) (Greg Sabino Mullane, reported in
       rt.cpan.org #25152)
-    - If ENV{HOME} is not set, use getpwuid. If both fail and the dir 
-      is needed, we croak. (Greg Sabino Mullane, expanded from patch 
+    - If ENV{HOME} is not set, use getpwuid. If both fail and the dir
+      is needed, we croak. (Greg Sabino Mullane, expanded from patch
       by dgehl at inverse.ca in rt.cpan.org #25174)
-    - Fix incorrect logical/bitwise AND mixup (Peter.Haydon at uk.fujitsu.com, 
+    - Fix incorrect logical/bitwise AND mixup (Peter.Haydon at uk.fujitsu.com,
       rt.cpan.org #31490)
     - Allow empty stdin for SSH2 (rcp at rcable.co.uk, rt.cpan.org #32730)
     - Adjust terminal dimensions dynamically if Term::ReadKey is available

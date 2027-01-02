@@ -9,7 +9,7 @@ use JSON::PP qw(encode_json);
 use PDL::ML::Agent::Context;
 use PDL::ML::Agent::ToolRegistry;
 
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 
 sub new {
     my ($class, %args) = @_;
@@ -76,3 +76,21 @@ sub run {
 }
 
 1;
+
+=pod
+
+=head1 FUNCTIONS
+
+=head2 new
+
+=for ref
+
+C<new> in L<PDL::ML::Agent::Loop> (PDL::ML::Agent::Loop public interface).
+
+=head2 run
+
+=for ref
+
+C<run> in L<PDL::ML::Agent::Loop> (PDL::ML::Agent::Loop public interface).
+
+=cut

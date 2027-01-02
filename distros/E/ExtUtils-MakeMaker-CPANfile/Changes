@@ -1,5 +1,21 @@
 Revision history for Perl extension ExtUtils-MakeMaker-CPANfile
 
+0.13  2027/01/02
+    With the help of Claude Code
+    - keep the version in a release's META when configuring it (GH#7, miyagawa++),
+      and only when the META is of the release being configured
+      (i.e. its version is the same as VERSION/VERSION_FROM)
+    - fixed to keep all prereqs with EUMM < 6.67_04 when recommends,
+      suggests or conflicts are given
+    - fixed to merge prereqs in META_MERGE with those in cpanfile
+      without breaking their structure
+    - fixed to keep TEST_REQUIRES with EUMM 6.63_03 to 6.66, where
+      test requires were moved into BUILD_REQUIRES
+    - fixed crash with an empty or undefined version in WriteMakefile
+      params (with older CPAN::Meta::Requirements, e.g. perl 5.18).
+    - fixed crash with an unparsable version in WriteMakefile params.
+    - use the minimum version of a version range with EUMM < 7.05_01
+
 0.12  2026/12/25
     - Fix crash with EUMM < 6.66_03 (perl 5.18 and older) (GH#6, miyagawa++)
 

@@ -67,7 +67,7 @@ my $makefile = do { local $/; open my $fh, '<', "Makefile"; <$fh> };
 ok $makefile && $makefile =~ /(?:_REQUIRES|PREREQ_PM)\s*=>\s*{\s*[^{]*ExtUtils::MakeMaker\s*=>\s*q\[/, "EUMM is listed as some kind of prereqs";
 ok $makefile && $makefile =~ /(?:_REQUIRES|PREREQ_PM)\s*=>\s*{\s*[^{]*Test::More\s*=>\s*q\[/, "Test::More is listed as some kind of prereqs";
 
-note do { local $/; open my $fh, '<', "$testdir/MYMETA.json"; <$fh> };
+note do { local $/; open my $fh, '<', "$testdir/MYMETA.json"; <$fh> } if -f "$testdir/MYMETA.json";
 done_testing;
 
 END {

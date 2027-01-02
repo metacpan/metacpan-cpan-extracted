@@ -2,6 +2,7 @@ Changes
 lib/Net/Blossom/Server/Backend/Postgres.pm
 lib/Net/Blossom/Server/Backend/Postgres/BlobStore.pm
 lib/Net/Blossom/Server/Backend/Postgres/MetadataStore.pm
+lib/Net/Blossom/Server/Backend/Postgres/_Handle.pm
 LICENSE
 Makefile.PL
 MANIFEST			This list of files

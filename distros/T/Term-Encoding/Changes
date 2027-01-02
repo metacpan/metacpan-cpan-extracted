@@ -1,5 +1,9 @@
 Revision history for Perl extension Term::Locale
 
+0.04  2027-01-01 16:40:08 PST
+        - Drop the unused ExtUtils::MakeMaker build prerequisite from cpanfile
+        - Declare x_static_install in META.json so cpanm and Caravan can install it without running Makefile.PL
+
 0.03  2019-03-21 23:25:34 PDT
         - Repackaged with Milla
 

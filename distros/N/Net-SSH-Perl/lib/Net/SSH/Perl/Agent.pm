@@ -8,6 +8,12 @@ use Net::SSH::Perl::Constants qw( :agent SSH_COM_AGENT2_FAILURE );
 use Net::SSH::Perl::Buffer;
 use Net::SSH::Perl::Key;
 
+# Without a flag, the agent signs with SHA-1 for an RSA key
+my %sign_flags = (
+    'rsa-sha2-256' => 2,
+    'rsa-sha2-512' => 4,
+    );
+
 sub new {
     my $class = shift;
     my $agent = bless {}, $class;
@@ -113,7 +119,7 @@ sub next_identity {
     else {
         my $blob = $ident->get_str;
         $comment = $ident->get_str;
-        $key = Net::SSH::Perl::Key->new_from_blob($blob);
+        $key = Net::SSH::Perl::Key->new_identity_from_blob($blob);
     }
     $agent->{num}--;
     wantarray ? ($key, $comment) : $key;
@@ -127,7 +133,9 @@ sub sign {
     $r->put_int8(SSH2_AGENTC_SIGN_REQUEST);
     $r->put_str($blob);
     $r->put_str($data);
-    $r->put_int32(0);
+    # A certificate signs with the algorithm of the key in it
+    ( my $alg = $key->ssh_name ) =~ s/-cert-v01\@openssh\.com\z//s;
+    $r->put_int32( $sign_flags{$alg} || 0 );
 
     my $reply = $agent->request($r);
     my $type = $reply->get_int8;
@@ -180,6 +188,11 @@ __END__
 =head1 NAME
 
 Net::SSH::Perl::Agent - Client for agent authentication
+
+=head1 DEPRECATED
+
+B<This module is part of Net::SSH::Perl, which is deprecated.> Use
+L<Net::OpenSSH> instead.
 
 =head1 SYNOPSIS
 

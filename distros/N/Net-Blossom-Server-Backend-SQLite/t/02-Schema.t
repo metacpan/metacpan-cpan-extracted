@@ -102,6 +102,21 @@ subtest 'legacy combined schema is migrated without data loss' => sub {
         dbh      => $legacy_dbh,
         base_url => 'https://cdn.example.test',
     );
+    $legacy_dbh->do('PRAGMA journal_mode = DELETE');
+    $legacy_dbh->sqlite_busy_timeout(10);
+    my $reader = $legacy_dbh->clone;
+    $reader->do('BEGIN DEFERRED');
+    $reader->selectrow_array('SELECT count(*) FROM blossom_blobs');
+    my $error = dies { $legacy->deploy_schema };
+    $reader->do('ROLLBACK');
+
+    like($error, qr/commit failed.*locked/i, 'migration reports the failed commit');
+    ok($legacy_dbh->sqlite_get_autocommit, 'migration leaves no pending transaction');
+    is($legacy_dbh->selectrow_array('PRAGMA foreign_keys'), 1,
+        'foreign keys are enabled after commit failure');
+    is_deeply([_column_names($legacy_dbh, 'blossom_blobs')],
+        [qw(sha256 body size type uploaded)], 'original schema survives failed commit');
+
     ok($legacy->deploy_schema, 'legacy schema migration succeeds');
     ok($legacy->deploy_schema, 'migrated schema remains idempotent');
     is_deeply(

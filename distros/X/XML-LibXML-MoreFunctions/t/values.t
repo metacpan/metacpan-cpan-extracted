@@ -18,7 +18,9 @@ EOX
 sub check
 {
   my ($xpath, $expect) = @_;
-  is ($xpc->findvalue ($xpath, $doc), $expect, $xpath);
+  # Without string, the result is a number of Perl, printed with more digits (0.119999999999999996)
+  # if Perl uses long double or quadmath
+  is ($xpc->findvalue ("string ($xpath)", $doc), $expect, $xpath);
 }
 
 sub fails
@@ -50,7 +52,7 @@ for (
       ['abs (-2.5)',                                 '2.5'],
       ['abs (//n[2])',                               '1.5'],
       ['abs ("x")',                                  'NaN'],
-      ['string (abs (-1 div 0))',                     'Infinity'],
+      ['abs (-1 div 0)',                             'Infinity'],
       ['round-half-to-even (0.5)',                   '0'],
       ['round-half-to-even (1.5)',                   '2'],
       ['round-half-to-even (2.5)',                   '2'],
@@ -65,7 +67,7 @@ for (
       ['round-half-to-even (0.125,2)',               '0.12'],
       ['round-half-to-even (0.1,5000)',              '0.1'],
       ['round-half-to-even ("x")',                   'NaN'],
-      ['string (round-half-to-even (1 div 0,2))',             'Infinity'],
+      ['round-half-to-even (1 div 0,2)',             'Infinity'],
     );
 
 &fails ('distinct-values ("a")', qr/Invalid type/);

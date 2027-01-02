@@ -9,10 +9,6 @@ use ExtUtils::MakeMaker;
 my %WriteMakefileArgs = (
   "ABSTRACT" => "Supports app to run as a reverse proxy backend",
   "AUTHOR" => "Tatsuhiko Miyagawa",
-  "BUILD_REQUIRES" => {
-    "ExtUtils::MakeMaker" => "6.59",
-    "Test::More" => 0
-  },
   "CONFIGURE_REQUIRES" => {
     "ExtUtils::MakeMaker" => 0
   },
@@ -26,7 +22,10 @@ my %WriteMakefileArgs = (
     "Plack::Request" => 0,
     "parent" => 0
   },
-  "VERSION" => "0.17",
+  "TEST_REQUIRES" => {
+    "Test::More" => 0
+  },
+  "VERSION" => "0.18",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -34,7 +33,6 @@ my %WriteMakefileArgs = (
 
 
 my %FallbackPrereqs = (
-  "ExtUtils::MakeMaker" => "6.59",
   "Plack" => "0.9988",
   "Plack::Middleware" => 0,
   "Plack::Request" => 0,

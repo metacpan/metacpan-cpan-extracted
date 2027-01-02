@@ -8,7 +8,7 @@ use lib "$FindBin::Bin/../lib";
 use_ok('Net::Blossom::Server::Backend::Filesystem');
 use_ok('Net::Blossom::Server::Backend::Filesystem::BlobStore');
 
-is($Net::Blossom::Server::Backend::Filesystem::VERSION, '0.001001',
+is($Net::Blossom::Server::Backend::Filesystem::VERSION, '0.001002',
     'distribution version is declared');
 
 done_testing;

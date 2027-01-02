@@ -9,7 +9,7 @@ use Fcntl qw(O_WRONLY O_CREAT O_TRUNC);
 use File::Basename qw(dirname basename);
 use File::Spec;
 
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 
 sub new {
     my ($class, %args) = @_;
@@ -173,3 +173,39 @@ sub register_core_tools {
 }
 
 1;
+
+=pod
+
+=head1 FUNCTIONS
+
+=head2 new
+
+=for ref
+
+C<new> in L<PDL::ML::Agent::ToolRegistry> (PDL::ML::Agent::ToolRegistry public interface).
+
+=head2 register
+
+=for ref
+
+C<register> in L<PDL::ML::Agent::ToolRegistry> (PDL::ML::Agent::ToolRegistry public interface).
+
+=head2 schemas
+
+=for ref
+
+C<schemas> in L<PDL::ML::Agent::ToolRegistry> (PDL::ML::Agent::ToolRegistry public interface).
+
+=head2 execute
+
+=for ref
+
+C<execute> in L<PDL::ML::Agent::ToolRegistry> (PDL::ML::Agent::ToolRegistry public interface).
+
+=head2 register_core_tools
+
+=for ref
+
+C<register_core_tools> in L<PDL::ML::Agent::ToolRegistry> (PDL::ML::Agent::ToolRegistry public interface).
+
+=cut

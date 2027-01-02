@@ -1,3 +1,6 @@
+0.001005 2027-01-01
+    - Raise the minimum supported Perl version from 5.16 to 5.36.
+
 0.001004 2026-07-17
     - Improve the backend discovery link in the POD.
     - Strengthen storage tests with split metadata and blob components.

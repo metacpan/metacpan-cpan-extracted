@@ -119,6 +119,11 @@ __END__
 Net::SSH::Perl::Cipher::ChachaPoly - provides Chacha20 encryption
 with Poly1305 Authentication support for I<Net::SSH::Perl>.
 
+=head1 DEPRECATED
+
+B<This module is part of Net::SSH::Perl, which is deprecated.> Use
+L<Net::OpenSSH> instead.
+
 =head1 SYNOPSIS
 
     use Net::SSH::Perl::Cipher;

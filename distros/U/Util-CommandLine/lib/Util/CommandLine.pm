@@ -10,7 +10,7 @@ use Pod::Usage 'pod2usage';
 use Proc::PID::File;
 use Term::ReadKey 'ReadMode';
 
-our $VERSION = '1.10'; # VERSION
+our $VERSION = '1.11'; # VERSION
 
 use constant EXPORT_OK => [ qw( options pod2usage singleton readmode ) ];
 
@@ -65,12 +65,14 @@ sub options {
     my $settings = {};
     GetOptions(
         map {
+            # A leading + is an option prefix, a trailing + is a counter.
+            my ($name) = /^[-+]*([^|=:!+]*)/;
             if (/\{/) {
-                $settings->{ ( split(/[|=]/) )[0] } = [];
-                $_ => $settings->{ ( split(/[|=]/) )[0] };
+                $settings->{$name} = [];
+                $_ => $settings->{$name};
             }
             else {
-                $_ => \$settings->{ ( split(/[|=]/) )[0] };
+                $_ => \$settings->{$name};
             }
         } map { split(/\s+/) } @_, qw( help man )
     ) || pod2usage(0);
@@ -114,7 +116,7 @@ Util::CommandLine - Command-line interface helper utility
 
 =head1 VERSION
 
-version 1.10
+version 1.11
 
 =for markdown [![test](https://github.com/gryphonshafer/Util-CommandLine/workflows/test/badge.svg)](https://github.com/gryphonshafer/Util-CommandLine/actions?query=workflow%3Atest)
 [![codecov](https://codecov.io/gh/gryphonshafer/Util-CommandLine/graph/badge.svg)](https://codecov.io/gh/gryphonshafer/Util-CommandLine)

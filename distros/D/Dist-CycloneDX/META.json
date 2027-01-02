@@ -110,9 +110,11 @@
       "test" : {
          "recommends" : {
             "CPAN::Meta" : "2.120900",
+            "Devel::PPPort" : "3.41",
             "Digest::SHA" : "5.96"
          },
          "requires" : {
+            "Devel::PPPort" : "0",
             "Digest::SHA" : "0",
             "File::Spec" : "0",
             "HTTP::Response" : "0",
@@ -133,7 +135,7 @@
    "provides" : {
       "Dist::CycloneDX" : {
          "file" : "lib/Dist/CycloneDX.pm",
-         "version" : "v0.4.5"
+         "version" : "v0.4.6"
       }
    },
    "release_status" : "stable",
@@ -148,7 +150,7 @@
       },
       "x_security_contact" : "https://github.com/robrwo/perl-Dist-CycloneDX/security/advisories"
    },
-   "version" : "v0.4.5",
+   "version" : "v0.4.6",
    "x_authority" : "cpan:RRWO",
    "x_contributors" : [
       "Leon Timmermans <fawaka@gmail.com>"

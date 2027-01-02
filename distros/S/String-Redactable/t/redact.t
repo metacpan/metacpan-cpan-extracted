@@ -5,6 +5,8 @@ use open qw(:std :utf8);
 use Test::More;
 use Data::Dumper;
 
+use String::Redactable; # for its warnings category
+
 my $class = require './Makefile.PL';
 
 my $warnings;
@@ -132,6 +134,61 @@ subtest 'comparisons' => sub {
 		}
 	};
 
+subtest 'numbers' => sub {
+	require Tie::String::Redactable;
+	my $obj = $class->new('4711');
+	tie my $tied, 'Tie::String::Redactable', '4711';
+	my @array = ( 'first', 'second' );
+	my %uses = (
+		'int'         => sub { int $obj },
+		'int tied'    => sub { int $tied },
+		'sprintf'     => sub { sprintf '%d', $obj },
+		'array index' => sub { $array[$obj] },
+		'repeat'      => sub { 'a' x $obj },
+		'range'       => sub { my @range = 1 .. $obj },
+		'no warnings' => sub { no warnings; int $obj },
+		);
+	foreach my $name ( sort keys %uses ) {
+		ok ! eval { $uses{$name}->(); 1 }, "$name dies";
+		like $@, qr/\ACan't use a redactable string as a number\N+redact\.t line \d+\.$/, "$name error says why and where";
+		unlike $@, qr/4711/, "$name error does not show the secret";
+		}
+
+	ok ! eval { my $sum = $obj + 5; 1 }, 'addition dies';
+	unlike $@, qr/4711/, 'addition error does not show the secret';
+	ok $obj ? 1 : 0, 'the object is still true';
+	};
+
+subtest 'fatal warnings' => sub {
+	my $obj = $class->new('hunter2');
+	my $re = qr/\APossible unintended interpolation\N+redact\.t line \d+\.$/;
+	{
+	use warnings FATAL => 'String::Redactable';
+	my %uses = (
+		'interpolation' => sub { "x$obj" },
+		'regex'         => sub { 'x' =~ /\Q$obj/ },
+		'lc'            => sub { lc $obj },
+		'hash key'      => sub { my %hash = ( $obj => 1 ) },
+		);
+	foreach my $name ( sort keys %uses ) {
+		ok ! eval { $uses{$name}->(); 1 }, "$name dies";
+		like $@, $re, "$name error says why and where";
+		}
+
+	ok ! eval { $class->new(''); 1 }, 'new with an empty string dies';
+	like $@, qr/is zero length/, 'new error says why';
+	}
+
+	{
+	use warnings FATAL => 'all';
+	ok ! eval { my $string = "x$obj"; 1 }, 'interpolation dies for FATAL all';
+	like $@, $re, 'error says why and where';
+
+	no warnings 'String::Redactable';
+	is eval { "x$obj" }, 'x<redacted data>', 'no warnings turns it off';
+	}
+	};
+
 subtest 'no key' => sub {
 	my $obj = $class->new('abcdef');
 	# the same thing that Clone::clone does
@@ -189,6 +246,28 @@ subtest 'other serializers' => sub {
 			unlike $dump, qr/abcdef/, "$module does not show the secret";
 			}
 		}
+	};
+
+subtest 'serializer hooks do not warn' => sub {
+	use warnings;
+	require JSON;
+	my $obj = $class->new('abcdef');
+	my %hooks = (
+		'JSON' => sub { JSON->new->convert_blessed->allow_nonref->encode($obj) },
+		map { my $hook = $_; $hook => sub { $obj->$hook(0) } }
+			qw(STORABLE_freeze TO_JSON FREEZE TO_CBOR _data_printer)
+		);
+	foreach my $name ( sort keys %hooks ) {
+		undef $warnings;
+		like $hooks{$name}->(), qr/\A"?<redacted data>"?\z/, "$name gives the placeholder";
+		ok ! defined $warnings, "$name does not warn" or diag $warnings;
+		}
+
+	use warnings FATAL => 'all';
+	foreach my $hook ( qw(STORABLE_freeze TO_JSON FREEZE TO_CBOR _data_printer) ) {
+		is eval { $obj->$hook(0) }, '<redacted data>', "$hook does not die for fatal warnings";
+		}
+	like eval { JSON->new->convert_blessed->encode([$obj]) }, qr/<redacted data>/, 'JSON does not die for fatal warnings';
 	};
 
 subtest 'trailing NULs' => sub {

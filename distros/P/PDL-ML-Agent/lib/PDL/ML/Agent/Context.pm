@@ -5,7 +5,7 @@ use strict;
 use warnings;
 use JSON::PP qw(encode_json decode_json);
 
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 
 sub new {
     my ($class, %args) = @_;
@@ -59,3 +59,33 @@ sub compact_if_needed {
 }
 
 1;
+
+=pod
+
+=head1 FUNCTIONS
+
+=head2 new
+
+=for ref
+
+C<new> in L<PDL::ML::Agent::Context> (PDL::ML::Agent::Context public interface).
+
+=head2 append
+
+=for ref
+
+C<append> in L<PDL::ML::Agent::Context> (PDL::ML::Agent::Context public interface).
+
+=head2 messages
+
+=for ref
+
+C<messages> in L<PDL::ML::Agent::Context> (PDL::ML::Agent::Context public interface).
+
+=head2 compact_if_needed
+
+=for ref
+
+C<compact_if_needed> in L<PDL::ML::Agent::Context> (PDL::ML::Agent::Context public interface).
+
+=cut

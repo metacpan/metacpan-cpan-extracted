@@ -33,7 +33,7 @@ use experimental qw( lexical_subs signatures );
 
 use namespace::autoclean;
 
-our $VERSION = 'v0.6.3';
+our $VERSION = 'v0.6.4';
 
 
 has resolver => (
@@ -699,7 +699,7 @@ Robots::Validate - Validate that IP addresses are associated with known robots
 
 =head1 VERSION
 
-version v0.6.3
+version v0.6.4
 
 =head1 SYNOPSIS
 
@@ -1123,7 +1123,7 @@ Some of the development of this module was sponsored by Science Photo Library L<
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is Copyright (c) 2018-2026 by Robert Rothenberg.
+This software is Copyright (c) 2018-2027 by Robert Rothenberg.
 
 This is free software, licensed under:
 

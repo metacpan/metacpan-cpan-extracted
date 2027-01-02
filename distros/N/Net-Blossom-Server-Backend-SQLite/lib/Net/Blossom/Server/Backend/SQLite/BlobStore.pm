@@ -5,7 +5,7 @@ use strictures 2;
 use Carp qw(croak);
 use Class::Tiny qw(dbh);
 use File::Temp qw(tempfile);
-use Scalar::Util qw(blessed);
+use Net::Blossom::Server::Backend::SQLite::_Handle qw(_validate_dbh _require_idle _require_transaction);
 
 sub BUILDARGS {
     my $class = shift;
@@ -17,7 +17,10 @@ sub BUILDARGS {
 
 sub deploy_schema {
     my ($self) = @_;
-    $self->dbh->do(q{
+    my $dbh = $self->dbh;
+    _require_idle($dbh, "schema deployment requires AutoCommit");
+    local @{$dbh}{qw(RaiseError PrintError HandleError)} = (1, 0, undef);
+    $dbh->do(q{
         CREATE TABLE IF NOT EXISTS blossom_blob_data (
             storage_key TEXT PRIMARY KEY NOT NULL,
             body        BLOB NOT NULL
@@ -70,27 +73,13 @@ sub get_blob_range {
 
 sub delete_blob {
     my ($self, $storage_key) = @_;
-    croak "blob deletion requires an active transaction"
-        if $self->dbh->{AutoCommit};
+    _require_transaction($self->dbh, 'blob deletion');
     my $rows = $self->dbh->do(
         q{DELETE FROM blossom_blob_data WHERE storage_key = ?},
         undef,
         $storage_key,
     );
     return _changed_rows($rows) ? 1 : 0;
-}
-
-sub _validate_dbh {
-    my ($dbh) = @_;
-    croak "dbh must be a DBI database handle"
-        unless blessed($dbh) && $dbh->can('do') && $dbh->can('selectrow_array');
-    my $driver = eval { $dbh->{Driver}{Name} };
-    croak "dbh must be a SQLite DBI handle"
-        unless defined $driver && $driver eq 'SQLite';
-    croak "dbh must have AutoCommit enabled" unless $dbh->{AutoCommit};
-    $dbh->{RaiseError} = 1;
-    $dbh->{PrintError} = 0;
-    return $dbh;
 }
 
 sub _changed_rows {
@@ -123,6 +112,8 @@ sub _range_options {
     use strictures 2;
 
     use Carp qw(croak);
+    use DBI qw(SQL_BLOB);
+    use Net::Blossom::Server::Backend::SQLite::_Handle qw(_require_transaction);
     use Class::Tiny qw(store fh path storage_key), {
         prepared => 0,
         committed => 0,
@@ -151,8 +142,7 @@ sub _range_options {
         croak "upload is already prepared" if $self->{prepared};
         croak "upload is already committed" if $self->{committed};
         croak "upload is aborted" if $self->{aborted};
-        croak "blob preparation requires an active transaction"
-            if $self->{store}->dbh->{AutoCommit};
+        _require_transaction($self->{store}->dbh, 'blob preparation');
 
         $self->_close;
         open my $fh, '<:raw', $self->{path}
@@ -161,12 +151,12 @@ sub _range_options {
         close $fh or croak "unable to close upload temp file: $!";
 
         my $storage_key = $metadata{sha256};
-        $self->{store}->dbh->do(
-            q{INSERT OR IGNORE INTO blossom_blob_data (storage_key, body) VALUES (?, CAST(? AS BLOB))},
-            undef,
-            $storage_key,
-            $body,
+        my $sth = $self->{store}->dbh->prepare(
+            q{INSERT OR IGNORE INTO blossom_blob_data (storage_key, body) VALUES (?, ?)}
         );
+        $sth->bind_param(1, $storage_key);
+        $sth->bind_param(2, $body, SQL_BLOB);
+        $sth->execute;
         $self->{storage_key} = $storage_key;
         $self->{prepared} = 1;
         return $storage_key;
@@ -242,7 +232,14 @@ one transaction.
         dbh => $dbh,
     );
 
-Creates a blob store using a SQLite DBI handle with C<AutoCommit> enabled.
+Requires a connected SQLite handle with C<AutoCommit> enabled and no open
+transaction. The store enables C<RaiseError> and disables C<PrintError>.
+The caller owns the connection. Uploads use C<SQL_BLOB> binding so the
+handle's text encoding does not change the payload.
+
+The handle must have no C<HandleSetErr> callback and must report that
+C<PRAGMA count_changes> is off. These conditions are checked at construction,
+before schema deployment and before blob preparation and deletion.
 
 =head1 METHODS
 
@@ -252,13 +249,15 @@ Returns the SQLite DBI handle.
 
 =head2 deploy_schema
 
-Creates the blob byte table.
+Creates the blob byte table. Requires an idle handle with C<AutoCommit>
+enabled.
 
 =head2 begin_upload
 
 Starts a staged upload implementing the L<Net::Blossom::Server::BlobStore>
-upload contract. Its C<prepare> method requires an active transaction on C<dbh>;
-the top-level SQLite backend manages this transaction.
+upload contract. Call C<prepare> inside the paired metadata store's
+C<with_transaction> callback on the same handle. A manual C<begin_work>
+does not authorize blob preparation.
 
 =head2 get_blob
 
@@ -273,8 +272,9 @@ rejected.
 
 =head2 delete_blob
 
-Deletes bytes by storage key and reports whether they existed. It requires an
-active transaction on C<dbh>.
+Deletes bytes by storage key and reports whether they existed. Call this
+inside the paired metadata store's C<with_transaction> callback on the same
+handle.
 
 =head2 BUILDARGS
 

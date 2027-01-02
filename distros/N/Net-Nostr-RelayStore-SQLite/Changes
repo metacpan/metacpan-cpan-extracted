@@ -1,0 +1,14 @@
+0.001000   2027-01-01
+
+  - Add an optional SQLite relay store with explicit schema deployment,
+    application SQL on a shared DBI handle, atomic writes, ordered query
+    cursors and local scans of retained history.
+
+  - Release SQLite read snapshots between pages so group access checks
+    see committed revocations. Stop scans before mixing database versions.
+
+  - Reject count_changes, detect suppressed event deletes and respect
+    caller-defined DBI fetch key casing during schema checks.
+
+  - Keep ordered scans within SQLite's bind parameter budget and
+    preserve large decimal bounds and limits when copying filters.

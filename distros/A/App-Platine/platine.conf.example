@@ -1,0 +1,37 @@
+# Copy to platine.conf (same directory) and remove the # of the
+# settings to change, then restart the server. All the settings are explained in README.md.
+# The command line has priority: bin/platine --port 8080
+# bin/platine --show prints the settings in use.
+
+# Player: mplayer or mpv
+# player = mplayer
+
+# Address to listen on (all by default); 127.0.0.1 = this machine only
+# host  = 127.0.0.1
+# port  = 8282
+
+# Music; data/ at the top of the repository by default
+# data  = ~/music
+
+# Web radios, lines "URL name"; radio.txt at the top of the repository by default
+# radio = ~/radio.txt
+
+# Sound card (aplay -l) and its volume control (amixer -c CARD scontrols).
+# Prefer the name of the card, such as CODEC: its number can change when the machine restarts
+# card  = 1
+# mixer = PCM
+
+# Audio output of the player; ALSA, on the card, by default
+# ao    = pulse
+
+# Password asked once to each browser (none by default); then: chmod 600 platine.conf
+# password = something
+
+# Command of the page /shutdown, which powers off the machine (no such page by default)
+# shutdown = /usr/bin/sudo /sbin/shutdown -h now
+
+# Character set of old names and tags, which are not UTF-8 nor Latin 1
+# charset = cp1251
+
+# Reduced pictures
+# cache = ~/.cache/platine

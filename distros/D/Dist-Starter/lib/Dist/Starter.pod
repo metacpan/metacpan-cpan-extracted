@@ -115,6 +115,10 @@ L<Distribution::Cooker>
 
 =item *
 
+L<Dist::Setup>
+
+=item *
+
 L<Module::New>
 
 =item *

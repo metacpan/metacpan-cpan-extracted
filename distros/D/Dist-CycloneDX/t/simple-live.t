@@ -5,6 +5,9 @@ use Test2::Require::Internet qw( fastapi.metacpan.org 443 );
 
 use Dist::CycloneDX;
 
+use Devel::PPPort ();
+use Module::CoreList ();
+
 use version;
 
 subtest "dist + version" => sub {
@@ -126,8 +129,15 @@ subtest "dual life module" => sub {
     ok $cdx;
 
     my $ver = version->parse($])->normal;
+    my $mod = Devel::PPPort->VERSION;
 
-    like $cdx->component->purl, qr/\A pkg:cpan\/perl\@${ver}#(cpan|dist)\/Devel-PPPort \z/ax;
+    my $core = Module::CoreList->find_version($]);
+    if ( version->parse($mod) > version->parse( $core->{"Devel::PPPort"} ) ) {
+        is $cdx->comonent->purl, "pkg:cpan/Devel-PPPort\@${mod}";
+    }
+    else {
+        like $cdx->component->purl, qr/\A pkg:cpan\/perl\@${ver}#(cpan|dist)\/Devel-PPPort \z/ax;
+    }
 
     is $cdx->component->type, 'platform';
 

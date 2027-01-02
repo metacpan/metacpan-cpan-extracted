@@ -1,5 +1,8 @@
 Revision history for Perl extension Devel::StackTrace::AsHTML
 
+0.16  2027-01-01 16:40:57 PST
+        - Declare x_static_install in META.json so cpanm and Caravan can install it without running Makefile.PL
+
 0.15  2016-04-01 12:23:25 PDT
         - Switch to Milla (haarg)
 

@@ -20,6 +20,16 @@ my $append_script_path = sub {
   $inherited
 };
 
+# https://metacpan.org/pod/ExtUtils::MM_Any#dist_test
+sub dist_test {
+  my ( $self ) = @_;
+
+  my $inherited = $self->SUPER::dist_test;
+  # https://github.com/Perl-Toolchain-Gang/toolchain-site/blob/master/oslo-consensus.md#release_testing
+  $inherited =~ s/( test )/$1TEST_FILES='\$(TEST_FILES) xt\/*.t' /m;
+  $inherited
+}
+
 # https://metacpan.org/pod/ExtUtils::MM_Any#postamble-(o)
 sub postamble {
   my ( $self ) = @_;
@@ -34,8 +44,8 @@ sub postamble {
 sub test_via_harness {
   my ( $self, $perl, $tests ) = @_;
 
-  my $tlib = rel2abs( catdir( qw( t lib ) ) );
-  $perl .= " -I$tlib" if -d $tlib;
+  $perl .= " -I$_"
+    for grep { -d } map { rel2abs( catdir( @$_ ) ) } ( [ qw( t lib ) ], [ qw( t data ) ] );
 
   my $inherited = $self->SUPER::test_via_harness( $perl, $tests );
 
@@ -47,8 +57,8 @@ sub test_via_harness {
 sub test_via_script {
   my ( $self, $perl, $test ) = @_;
 
-  my $tlib = rel2abs( catdir( qw( t lib ) ) );
-  $perl .= " -I$tlib" if -d $tlib;
+  $perl .= " -I$_"
+    for grep { -d } map { rel2abs( catdir( @$_ ) ) } ( [ qw( t lib ) ], [ qw( t data ) ] );
 
   my $inherited = $self->SUPER::test_via_script( $perl, $test );
 

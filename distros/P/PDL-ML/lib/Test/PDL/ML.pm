@@ -10,7 +10,7 @@ use Scalar::Util qw(blessed looks_like_number);
 use Test::More;
 use PDL::Types ();
 
-our $VERSION = '0.009';
+our $VERSION = '0.010';
 our @EXPORT  = qw(
     is_runner_compliant
     is_estimator_compliant

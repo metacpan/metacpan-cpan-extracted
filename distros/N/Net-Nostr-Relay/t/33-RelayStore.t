@@ -1,6 +1,7 @@
 #!/usr/bin/perl
 
 use strictures 2;
+use Scalar::Util qw(dualvar);
 
 use Test2::V0 -no_srand => 1;
 
@@ -102,6 +103,9 @@ subtest 'find_replaceable' => sub {
     ok defined $found, 'found replaceable event';
     is $found->id, $e->id, 'correct event';
 
+    is $store->find_replaceable($PK1, '000'), $e, 'padded zero identifies kind 0';
+    is $store->find_replaceable($PK1, '0.0'), undef, 'no fractional kind coercion';
+    is $store->find_replaceable($PK1, dualvar(0, '3')), undef, 'inconsistent kind cannot match zero';
     is $store->find_replaceable($PK2, 0), undef, 'different pubkey not found';
     is $store->find_replaceable($PK1, 3), undef, 'different kind not found';
 };
@@ -120,6 +124,8 @@ subtest 'find_addressable' => sub {
     ok defined $found, 'found addressable event';
     is $found->id, $e->id, 'correct event';
 
+    is $store->find_addressable($PK1, '030023', 'my-article'), $e, 'decimal kind lookup';
+    is $store->find_addressable($PK1, '30023x', 'my-article'), undef, 'no partial numeric match';
     is $store->find_addressable($PK1, 30023, 'other'), undef, 'different d_tag not found';
     is $store->find_addressable($PK2, 30023, 'my-article'), undef, 'different pubkey not found';
 };
@@ -435,6 +441,67 @@ subtest 'query per-filter limit' => sub {
     # newest first due to sort order
     is $results->[0]->content, 'e5', 'newest first';
     is $results->[1]->content, 'e4', 'second newest';
+};
+
+subtest 'limited reads and counts avoid sorting popular indexes' => sub {
+    my $store = Net::Nostr::RelayStore->new;
+    my @rows = map { make_event(pubkey => $PK1, kind => 1, created_at => int($_/2),
+        content => "row $_", tags => [['t','common']]) } 1..100;
+    $store->store($_) for reverse @rows;
+    $store->store(make_event(pubkey => $PK1, kind => 1, created_at => 100,
+        tags => [['expiration', '1']]));
+    $store->store(make_event(pubkey => $PK2, kind => 7, created_at => 99));
+    my @ordered = sort { $b->created_at <=> $a->created_at || $a->id cmp $b->id } @rows;
+    my $calls = 0;
+    my $created = Net::Nostr::Event->can('created_at');
+    no warnings 'redefine';
+    local *Net::Nostr::Event::created_at = sub { $calls++; $created->(@_) };
+    my @filters = map { Net::Nostr::Filter->new(%$_, limit => 3) }
+        ({kinds => [1]}, {authors => [$PK1]});
+    is($store->query(\@filters), [@ordered[0..2]], 'skip unrelated and expired rows before limits');
+    ok($calls < 100, 'limited query does not order the entire bucket');
+    $calls = 0;
+    is($store->count([@filters, Net::Nostr::Filter->new('#t' => ['common'])]), 100,
+        'count ignores limits and deduplicates unsorted candidates');
+    is($calls, 0, 'count needs no ordering comparisons');
+    is($store->query([Net::Nostr::Filter->new(kinds => [1], until => 2, limit => 2)]),
+        [grep { $_->created_at == 2 } @ordered], 'time restriction still applies when walking history');
+};
+
+subtest 'a second ticking over cannot empty a limited result' => sub {
+    my $store = Net::Nostr::RelayStore->new;
+    my $older = make_event(created_at => 1, kind => 1, tags => [['t', 'x']]);
+    my $newer = make_event(created_at => 2, kind => 1, tags => [['t', 'x'], ['expiration', '100']]);
+    $store->store($_) for ($older, $newer);
+    my $expired = Net::Nostr::Event->can('is_expired');
+    for my $field ({kinds => [1]}, {authors => [$older->pubkey]}, {'#t' => ['x']}) {
+        my $filter = Net::Nostr::Filter->new(%$field, limit => 1);
+        my $now = 100;
+        no warnings 'redefine';
+        local *Net::Nostr::Event::is_expired = sub { $expired->($_[0], $now++) };
+        is($store->query([$filter]), [$newer], 'keep the event selected before expiry');
+        is($now, 101, 'check expiration once for the selected row');
+        is($store->query([$filter]), [$older], 'next query passes the expired row');
+    }
+};
+
+subtest 'limited tag queries handle both recent and distant matches' => sub {
+    my $store = Net::Nostr::RelayStore->new;
+    my @rows = map { make_event(created_at => $_, tags => [['t', $_ % 5 ? 'other' : 'topic']]) } 1..500;
+    $store->store($_) for reverse @rows;
+    my $calls = 0;
+    my $created = Net::Nostr::Event->can('created_at');
+    no warnings 'redefine';
+    local *Net::Nostr::Event::created_at = sub { $calls++; $created->(@_) };
+    my $recent = Net::Nostr::Filter->new('#t' => ['topic'], limit => 2);
+    is($store->query([$recent]), [@rows[499,494]], 'newest two matches');
+    ok($calls < 100, 'no sort of the entire tag bucket');
+    $calls = 0;
+    my $repeated = Net::Nostr::Filter->new('#t' => [('topic') x 32], limit => 2);
+    is($store->query([$repeated]), [@rows[499,494]], 'duplicate values preserve matches');
+    ok($calls < 100, 'repeated values still use a single ordered lookup');
+    my $older = Net::Nostr::Filter->new('#t' => ['topic'], until => 19, limit => 2);
+    is($store->query([$older]), [@rows[14,9]], 'older matches outside the recent prefix');
 };
 
 subtest 'query multiple filters deduplicates' => sub {
@@ -1166,6 +1233,65 @@ subtest 'delete_matching: a-tag deletion of replaceable respects pubkey' => sub 
     my $count = $store->delete_matching($PK2, [], ["10000:${PK1}:"], 2000);
     is $count, 0, 'cannot delete another pubkey replaceable event';
     is $store->event_count, 1, 'event still in store';
+};
+
+subtest 'with_transaction commits normal returns and rejects nesting' => sub {
+    my $store = Net::Nostr::RelayStore->new;
+    my $event = make_event(kind => 1);
+    like dies { $store->with_transaction() }, qr/code reference/, 'missing callback';
+    like dies { $store->with_transaction([]) }, qr/code reference/, 'invalid callback';
+    my $stored = $store->with_transaction(sub { $store->store($event) });
+    is $stored, 1, 'returns the callback result';
+    is $store->get_by_id($event->id), $event, 'insert committed';
+    my @values = $store->with_transaction(sub { return (1, 2) });
+    is \@values, [1, 2], 'list context preserved';
+    my $calls = 0;
+    my $error = dies {
+        $store->with_transaction(sub {
+            $store->delete_by_id($event->id);
+            $store->with_transaction(sub { $calls++ });
+        });
+    };
+    like $error, qr/nested/, 'no nested transactions';
+    is $calls, 0, 'nested callback never runs';
+    is $store->get_by_id($event->id), $event, 'outer transaction rolled back';
+    my $false = $store->with_transaction(sub { $store->clear; return 0 });
+    is $false, 0, 'a false return is not an exception';
+    is $store->event_count, 0, 'clear committed';
+};
+
+subtest 'rollback restores all indexes, evictions and clear in reverse order' => sub {
+    my $store = Net::Nostr::RelayStore->new(max_events => 3);
+    my ($old, $new, $address) = (
+        make_event(kind => 0, created_at => 10, tags => [['t','old']]),
+        make_event(kind => 0, created_at => 20),
+        make_event(kind => 30023, created_at => 30, tags => [['d','id']]),
+    );
+    $store->store($_) for $old, $new, $address;
+    my $other = make_event(kind => 1, created_at => 40, tags => [['t','other']]);
+    my $error = bless {}, 'Local::Cause';
+    my $caught = dies {
+        $store->with_transaction(sub {
+            $store->store($other);
+            ok !$store->get_by_id($old->id), 'oldest evicted inside transaction';
+            $store->delete_matching($new->pubkey, [$new->id], ['30023:' . $address->pubkey . ':id'], 30);
+            is $store->all_events, [$other], 'read own deletes';
+            $store->clear;
+            $store->store($old);
+            die $error;
+        });
+    };
+    is $caught, $error, 'original exception preserved';
+    is $store->all_events, [$address, $new, $old], 'restores order and retention';
+    is $store->find_replaceable($new->pubkey, 0), $new, 'replacement index';
+    is $store->find_addressable($address->pubkey, 30023, 'id'), $address, 'address index';
+    is $store->get_by_id($other->id), undef, 'aborted insertion removed';
+    for my $filter ({'#t'=>['old']}, {kinds=>[0]}, {authors=>[$old->pubkey]}, {'#t'=>['other']}) {
+        my $f = Net::Nostr::Filter->new(%$filter);
+        is $store->query([$f]), [grep { $f->matches($_) } ($address, $new, $old)], 'secondary index';
+    }
+    $store->with_transaction(sub { $store->store($other) });
+    is $store->all_events, [$other, $address, $new], 'next commit still enforces capacity';
 };
 
 done_testing;

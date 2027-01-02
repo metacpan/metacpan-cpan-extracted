@@ -1,6 +1,7 @@
 #!/usr/bin/perl
 
 use strictures 2;
+use Scalar::Util qw(dualvar);
 
 use Test2::V0 -no_srand => 1;
 # use Test2::Plugin::BailOnFail; # bail out of testing on the first failure
@@ -14,6 +15,7 @@ use TestFixtures qw(%FIATJAF_EVENT @REAL_EVENTS);
 
 use Net::Nostr::Key;
 use Net::Nostr::Event;
+use Net::Nostr::Filter;
 use Crypt::PK::ECC;
 
 my $EVENT = Net::Nostr::Event->new(%FIATJAF_EVENT);
@@ -36,6 +38,34 @@ subtest 'new()' => sub {
     );
     is($event->created_at, time(), 'automatically determines created_at');
 
+};
+
+subtest 'decimal kinds have one representation before and after signing' => sub {
+    my $key = Net::Nostr::Key->new;
+    for my $kind (0, 1, 30023, 65535) {
+        my $padded = "000$kind";
+        my %args = (pubkey => $key->pubkey_hex, created_at => 10,
+                    tags => [['d', '001']], content => '001');
+        my $event = Net::Nostr::Event->new(%args, kind => $padded);
+        my $canonical = Net::Nostr::Event->new(%args, kind => $kind);
+        is('' . $event->kind, "$kind", "$padded has the canonical kind");
+        is($padded, "000$kind", 'caller scalar unchanged');
+        is($event->json_serialize, $canonical->json_serialize, 'same signing bytes');
+        is($event->id, $canonical->id, 'same event ID');
+        $key->sign_event($event);
+        my $copy = Net::Nostr::Event->from_wire(JSON::decode_json(JSON::encode_json($event->to_hash)));
+        ok($copy->validate, 'signature survives round trip');
+        is($copy->to_hash, $event->to_hash, 'all signed fields preserved');
+        my $filter = Net::Nostr::Filter->new(kinds => [$kind]);
+        ok($filter->matches($event), 'numeric filter matches before serialization');
+        ok($filter->matches($copy), 'numeric filter matches after serialization');
+    }
+    for my $bad ('065536', '01x', '-01', '1.0', "0\x{661}", JSON::true, JSON::false,
+                 dualvar(-1, '1'), dualvar(5.5, '5')) {
+        my %args = (%FIATJAF_EVENT, kind => $bad);
+        like(dies { Net::Nostr::Event->new(%args) }, qr/kind must be/, 'reject before conversion');
+        like(dies { Net::Nostr::Event->from_wire(\%args) }, qr/kind must be/, 'reject invalid wire kind');
+    }
 };
 
 subtest 'event hashes retain numeric JSON field types' => sub {

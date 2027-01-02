@@ -1,0 +1,21 @@
+# systemd user service: starts platine with the machine
+#
+#   cp platine.service ~/.config/systemd/user/     (then correct the path in ExecStartPre and ExecStart)
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now platine
+#   sudo loginctl enable-linger $USER              (start without login)
+#
+# Log: journalctl --user -u platine           More: README.md, "Start with the machine"
+
+[Unit]
+Description=Web remote control for MPlayer and mpv
+
+[Service]
+# Waits for the music disk, which may be mounted by hand after the start of the machine
+TimeoutStartSec=infinity
+ExecStartPre=/bin/sh -c 'until [ -x %h/platine/bin/platine ] && [ -d %h/platine/data/ ]; do sleep 5; done'
+ExecStart=%h/platine/bin/platine --fifo %t/platine.fifo
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

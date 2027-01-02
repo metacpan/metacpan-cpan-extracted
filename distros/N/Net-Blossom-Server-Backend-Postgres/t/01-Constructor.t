@@ -17,6 +17,7 @@ sub dies(&) {
     package Local::FakeDBH;
     use strictures 2;
 
+    sub pg_ping { 1 }
     sub do {}
     sub selectrow_array { return 'public' }
     sub selectrow_hashref {}
@@ -37,18 +38,22 @@ sub dies(&) {
 }
 
 my $fake_pg = bless {
+    Active     => 1,
     Driver     => { Name => 'Pg' },
     AutoCommit => 1,
 }, 'Local::FakeDBH';
 my $fake_sqlite = bless {
+    Active     => 1,
     Driver     => { Name => 'SQLite' },
     AutoCommit => 1,
 }, 'Local::FakeDBH';
 my $manual_transaction_pg = bless {
+    Active     => 1,
     Driver     => { Name => 'Pg' },
     AutoCommit => 0,
 }, 'Local::FakeDBH';
 my $no_schema_pg = bless {
+    Active     => 1,
     Driver     => { Name => 'Pg' },
     AutoCommit => 1,
 }, 'Local::NoSchemaDBH';
@@ -165,6 +170,18 @@ like(dies {
         connect_attrs => [],
     );
 }, qr/connect_attrs must be a hash reference/, 'connect_attrs must be a hash reference');
+
+{
+    no warnings 'redefine';
+    local *DBI::connect = sub { die "unexpected connection attempt" };
+    like(dies {
+        Net::Blossom::Server::Backend::Postgres->new(
+            dsn           => 'dbi:Pg:dbname=unused',
+            base_url      => 'https://cdn.example.test',
+            connect_attrs => { pg_placeholder_dollaronly => 1 },
+        );
+    }, qr/pg_placeholder_dollaronly/, 'reject dollar-only mode before connecting');
+}
 
 my $storage = Net::Blossom::Server::Backend::Postgres->new(
     dbh      => $fake_pg,

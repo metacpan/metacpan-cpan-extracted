@@ -1,5 +1,16 @@
 Revision history for PDL-ML-Vision
 
+{{$NEXT}}
+    - Fix SYNOPSIS in PDL::ML::Vision to wrap eager resize()/normalize() calls in closures with strict/warnings/PDL boilerplate.
+    - Add imread/imwrite (pure-Perl PNM fast path, PDL::OpenCV::Imgcodecs, and PDL::IO::Pic) with t/02-io.t coverage.
+    - Wire the opencv backend registry entry to PDL::Transform::OpenCV.
+    - Document every public function under FUNCTIONS or METHODS with a =for ref line, so that pdldoc lists it, and test this in t/pdldoc.t.
+    - Remove t/00-load.t from MANIFEST: there is no such file.
+    - Add the issue-notify workflow, which reports issues and pull requests in #pdl.
+
+0.003  2027-01-01
+    - Document public functions with =for ref under =head1 FUNCTIONS for PDL::Doc indexing.
+
 0.002  2026-12-24
     - feat(Transforms): add fusable PDL::Transform ChannelAffine with try_fuse()
     - chore: apply PDLPorters review hygiene (tests, pdldoc_add, ndarray wording, CI)
